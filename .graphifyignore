@@ -1,0 +1,7 @@
+﻿.claude/
+.impeccable/
+graphify-out/
+.next/
+*.tsbuildinfo
+package-lock.json
+public/

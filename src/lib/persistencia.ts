@@ -1,0 +1,21 @@
+// Salvamento automático no navegador (localStorage). Os dados ficam NESTE computador/navegador.
+import type { State } from "../domain/types";
+
+export const CHAVE_SALVO = "autogestao:dados:v1";
+
+/** Confere o formato mínimo antes de aceitar dados salvos/importados (evita quebrar a tela com arquivo errado). */
+export function estadoValido(d: unknown): d is State {
+  if (!d || typeof d !== "object") return false;
+  const s = d as Partial<State>;
+  return Array.isArray(s.funcionarios) && Array.isArray(s.alunos) && Array.isArray(s.catalogo) && !!s.cadastro && Array.isArray(s.cadastro.cidades)
+    && !!s.agenda && !!s.frota && !!s.fin && !!s.config && typeof s.seq === "number";
+}
+
+export function lerSalvo(): State | null {
+  try {
+    const txt = localStorage.getItem(CHAVE_SALVO);
+    if (!txt) return null;
+    const d = JSON.parse(txt);
+    return estadoValido(d) ? d : null;
+  } catch { return null; }
+}

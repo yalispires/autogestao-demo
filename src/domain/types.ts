@@ -1,0 +1,322 @@
+// Modelos da Fase 2. Valores SEMPRE em centavos inteiros. Dados em memória (simulado).
+export type Cargo = "gestor" | "gerente" | "atendente" | "instrutor";
+export type TipoVenda = "matricula_completa" | "venda_rapida";
+export type GrupoCatalogo = "pacote" | "avulso" | "taxa";
+
+export interface Funcionario {
+  id: string; nome: string; cargo: Cargo; unidade: string;
+  ativo: boolean; // inativos permanecem em históricos e relatórios
+  /** Cidades onde o instrutor pode dar aula. Sem isso, vale só a cidade da unidade. */
+  cidades?: Cidade[];
+}
+
+export interface ItemCatalogo {
+  id: string; nome: string; grupo: GrupoCatalogo; precoCents: number;
+  tipoVenda: TipoVenda; // taxas são repasse e nunca contam como venda comercial
+  creditos?: { servico: ServicoCredito; qtd: number; categoria?: string; cambio?: Cambio }[]; // créditos que o item gera (valores ILUSTRATIVOS)
+  categoria?: string;  // categoria de habilitação do item (vazio = serve para todas)
+  material?: boolean;  // material didático: controla o protocolo de entrega
+  ativo?: boolean;     // false = fora das telas de venda (histórico preservado)
+}
+
+export type EtapaFunil =
+  | "novo" | "em_atendimento" | "orcamento" | "negociacao" | "aguardando" | "convertido" | "perdido";
+
+export interface Interacao { em: string; texto: string }
+export interface Lead {
+  id: string; nome: string; whatsapp: string; categoria: string; unidade: string; origem: string;
+  indicadoPor?: string; // preenchido quando a origem é "Indicação"
+  cpf?: string; email?: string; telefone?: string; // vindos do orçamento
+  responsavelId: string; etapa: EtapaFunil; proximoContato?: string; obs: string; historico: Interacao[];
+}
+
+export interface LinhaItem { itemId: string; qtd: number }
+export interface Aprovacao { porId: string; em: string; justificativa: string }
+export interface OrcVersao {
+  n: number; itens: LinhaItem[]; descontoCents: number; entradaCents: number; parcelas: number;
+  validade: string; criadoEm: string; criadoPorId: string; aprovacaoDesconto?: Aprovacao;
+}
+export type StatusOrc = "rascunho" | "enviado" | "aprovado" | "convertido";
+export interface Orcamento {
+  id: string; leadId: string; responsavelId: string; status: StatusOrc;
+  versoes: OrcVersao[]; vendaId?: string;
+}
+
+export interface Endereco { cep: string; rua: string; numero: string; complemento?: string; bairro: string; cidade: string; uf: string }
+export interface Documento { tipo: string; numero: string; orgao: string; uf: string; expedicao?: string }
+export interface Aluno {
+  /** ID permanente: gerado pelo sistema, único, NUNCA editável nem reaproveitável por outra pessoa. */
+  codigo: string;
+  id: string; nome: string; cpf: string; telefone: string; unidade: string;
+  nascimento?: string; email?: string; endereco?: Endereco;
+  toxicologicoColeta?: string; toxicologicoVenc?: string;
+  documentos?: { id: string; nome: string; tipo: string; categoria: string; tamanho: number; em: string; porId: string; obs?: string }[]; // arquivos enviados (o conteúdo fica no armazenamento de arquivos)
+  anotacoes?: { em: string; texto: string; porId: string }[]; // observações internas sobre o aluno
+  foto?: string; // foto 3x4 (JPEG em texto base64), opcional
+  nomeSocial?: string; nomeMae?: string; nomePai?: string; sexo?: string; nacionalidade?: string;
+  documento?: Documento; naturalidade?: { estado: string; cidade: string };
+}
+/** Dados para cadastrar um aluno: id e código são gerados pelo sistema. */
+export type NovoAluno = Omit<Aluno, "id" | "codigo">;
+export type FormaPagamento = "dinheiro" | "pix" | "cartao" | "boleto" | "promissoria";
+/** Condição de pagamento ACORDADA. A confirmação do recebimento é tratada na Fase 3. */
+export interface Pagamento { entradaCents: number; entradaForma: FormaPagamento; parcelas: number; restanteForma: FormaPagamento }
+export type StatusMatricula = "ativa" | "concluida" | "cancelada";
+export interface Matricula {
+  id: string; alunoId: string; categoria: string; tipoProcesso: string;
+  status: StatusMatricula; vendaId: string;
+}
+
+export interface AlteracaoAutoria { em: string; deId: string; paraId: string; justificativa: string; aprovadorId: string }
+export interface Venda {
+  id: string; alunoId: string; tipo: TipoVenda; itens: LinhaItem[];
+  comercialCents: number;   // valor comercial já com desconto (comissionável conforme política)
+  taxasCents: number;       // taxas oficiais a repassar — fora das vendas comerciais
+  descontoCents: number;
+  negociadorId: string;     // crédito comercial
+  participantesIds: string[]; // sem duplicar valor
+  operadorId: string;       // quem concluiu a matrícula
+  caixaId: string;          // quem recebeu — NÃO transfere o crédito comercial
+  orcamentoId?: string; matriculaId?: string; criadaEm: string; unidade: string;
+  pagamento?: Pagamento;
+  /** Compra registrada, mas a forma de pagamento ainda será definida no Caixa do aluno. */
+  pagamentoPendente?: boolean;
+  /** Protocolo de entrega de material didático, por item da compra. */
+  entregas?: Record<string, { entregue: boolean; porId?: string; em?: string; obs?: string }>;
+  autoria: AlteracaoAutoria[];
+}
+
+export interface State {
+  funcionarios: Funcionario[]; catalogo: ItemCatalogo[]; leads: Lead[]; orcamentos: Orcamento[];
+  alunos: Aluno[]; matriculas: Matricula[]; vendas: Venda[]; seq: number;
+  fin: Fin;
+  agenda: Agenda;
+  preferencias: Preferencias;
+  frota: Frota;
+  config: Regras;
+  cadastro: Cadastro;
+  pendencias: PendenciaManual[];
+  prelista: PreItem[];
+  /** Permissões ajustadas pelo gestor (por cargo e por pessoa). Ausente = padrões do sistema. */
+  permissoes?: Permissoes;
+  /** Registro geral de auditoria (só cresce). Ausente em dados antigos. */
+  auditoria?: RegistroAuditoria[];
+}
+
+export type AreaAuditoria = "recebimento" | "parcela" | "conta_pagar" | "caixa" | "repasse" | "conta" | "venda" | "contrato" | "credito" | "regras" | "dados";
+/** Uma alteração registrada: quem, quando, o quê, antes e depois. */
+export interface RegistroAuditoria {
+  id: string;
+  em: string;                // "AAAA-MM-DD HH:MM"
+  porId: string;             // quem estava usando o sistema
+  area: AreaAuditoria;
+  acao: string;              // ex.: "Recebimento confirmado"
+  refId: string;             // registro alterado (movimento, parcela, venda...)
+  resumo: string;            // frase legível
+  valorCents?: number;
+  antes?: string; depois?: string;
+  unidade?: string; alunoId?: string;
+}
+
+export type Resultado = { ok: true; state: State; id?: string } | { ok: false; erro: string };
+
+// ======================= Fase 3 — Financeiro, créditos e contratos =======================
+/** Câmbio do veículo/aula/exame: manual ou automático. Vale para qualquer categoria (carro, moto…). */
+export type Cambio = "manual" | "automatico";
+export type ServicoCredito = "aula_pratica" | "exame_teorico" | "exame_pratico";
+export type ContaTipo = "caixa" | "cofre" | "banco" | "pix" | "cartao";
+export interface Conta { id: string; nome: string; tipo: ContaTipo; donoId?: string; unidade?: string; saldoInicialCents: number; /** false = inativa (some das escolhas, mantém o histórico). */ ativa?: boolean }
+
+/** Recebimento no cartão: débito, crédito à vista ou parcelado (a taxa é absorvida ou repassada ao aluno). */
+export interface CartaoRecebimento { modo: "debito" | "credito"; parcelas: number; /** taxa da maquininha em centésimos de % (199 = 1,99%) */ taxaBp: number; /** acréscimo cobrado do aluno no parcelado (centavos) */ acrescimoCents: number }
+
+/** Parcela/entrada a receber. Só movimentos CONFIRMADOS contam em pagoCents. */
+export interface Recebivel {
+  id: string; vendaId: string; alunoId: string; unidade: string; descricao: string;
+  valorCents: number; vencimento: string; meio: FormaPagamento; pagoCents: number;
+  cancelado?: boolean; substituidoPor?: string; // renegociado: deixa de ser cobrado, pagamentos feitos permanecem
+}
+
+export type TipoMov = "entrada" | "saida" | "transferencia" | "estorno";
+export interface Movimento {
+  id: string; data: string; tipo: TipoMov; valorCents: number; unidade: string;
+  contaOrigemId?: string; contaDestinoId?: string; categoria: string; descricao: string; usuarioId: string;
+  confirmado: boolean;         // Pix/comprovante NÃO é confirmação: nasce pendente (exceto dinheiro em mãos)
+  meio?: FormaPagamento; recebivelId?: string; repasseId?: string; contaPagarId?: string;
+  estornoDe?: string; justificativa?: string; rejeitado?: boolean; // rejeitado = Pix/comprovante que não foi confirmado
+  cartao?: CartaoRecebimento;
+}
+
+/** Taxa oficial recebida de aluno para repasse ao Detran: obrigação de terceiros, NÃO despesa. */
+export interface Repasse { id: string; vendaId: string; unidade: string; valorCents: number; pago: boolean; movimentoId?: string; contaPagamentoId?: string }
+
+export interface ContaPagar {
+  id: string; fornecedor: string; categoria: string; unidade: string; descricao: string; competencia: string;
+  vencimento: string; valorCents: number; pagoCents: number; recorrente: boolean; cancelada?: boolean; responsavelId: string; comprovante?: boolean;
+  /** Forma e conta previstas para o pagamento (usadas no fluxo projetado). */
+  formaPrevista?: FormaPagamento; contaPrevistaId?: string;
+  /** Gerada por uma despesa recorrente. */
+  recorrenciaId?: string;
+}
+
+/** Despesa recorrente (aluguel, internet...): o sistema gera as contas a pagar com antecedência, sem duplicar. */
+export interface Recorrencia {
+  id: string; descricao: string; fornecedor: string; categoria: string; unidade: string; valorCents: number;
+  frequencia: "semanal" | "mensal" | "anual";
+  /** Primeiro vencimento. Os seguintes repetem o dia (mensal), o dia da semana (semanal) ou o dia e mês (anual). */
+  inicio: string; fim?: string; ativa: boolean;
+  formaPrevista?: FormaPagamento; contaPrevistaId?: string; responsavelId: string;
+}
+
+/** Abertura do caixa do dia: o que a atendente contou no início e o que o sistema esperava. Reabrir depois de fechado exige gerência. */
+export interface AberturaCaixa { id: string; contaId: string; data: string; esperadoCents: number; informadoCents: number; diferencaCents: number; justificativa?: string; porId: string; reabertura?: boolean }
+
+export type StatusEnvelope = "lacrado" | "no_cofre" | "depositado";
+export interface Fechamento {
+  id: string; contaId: string; data: string; esperadoCents: number; contadoCents: number; diferencaCents: number; valorEnvelopeCents: number;
+  justificativa?: string; fechadoPorId: string; status: StatusEnvelope; conferidoPorId?: string; bancoId?: string;
+}
+
+export type StatusAssinatura = "rascunho" | "enviado" | "assinado";
+export type ProrrogacaoTipo = "gratuita" | "paga";
+export interface Prorrogacao { em: string; meses: number; tipo: ProrrogacaoTipo; valorCents: number; aprovadorId: string }
+export interface Contrato {
+  id: string; matriculaId: string; alunoId: string; pacote: string; valorCents: number;
+  inicio: string; fim: string; assinatura: StatusAssinatura;
+  zapsign?: { docId: string; link: string }; // SIMULADO (sandbox) — integração real pendente
+  prorrogacoes: Prorrogacao[];
+}
+
+export interface Credito { alunoId: string; matriculaId?: string; vendaId: string; servico: ServicoCredito; categoria?: string; cambio?: Cambio; contratado: number; utilizado: number; estornado: number }
+
+export interface Fin {
+  contas: Conta[]; recebiveis: Recebivel[]; movimentos: Movimento[]; repasses: Repasse[];
+  contasPagar: ContaPagar[]; fechamentos: Fechamento[]; contratos: Contrato[]; creditos: Credito[];
+  /** Créditos não usados que foram removidos do aluno (podem ser devolvidos). */
+  recorrencias?: Recorrencia[];
+  aberturas?: AberturaCaixa[];
+  creditosRemovidos?: { id: string; alunoId: string; vendaId: string; servico: ServicoCredito; categoria?: string; cambio?: Cambio; qtd: number; motivo: string; em: string; porId: string; devolvido: boolean }[];
+}
+
+// ======================= Fase 4 — Operação: agenda por veículo, frota, viagens, exames, pendências =======================
+/** Nome de uma cidade cadastrada (as cidades são um cadastro editável da empresa). */
+export type Cidade = string;
+
+export type TipoVeiculo = "carro" | "moto" | "carreta" | "onibus" | "simulador";
+export interface Veiculo {
+  id: string; tipo: TipoVeiculo; categoria: string; marca: string; modelo: string; placa: string;
+  automatico: boolean; cidadeBase: Cidade; kmAtual: number; ativo: boolean;
+}
+/** Grade = janela de aulas de um veículo (como no sistema atual): início, fim, 50 min de aula + 10 de intervalo. */
+export interface Grade { veiculoId: string; horaInicio: string; horaFim: string; duracaoMin: number; intervaloMin: number; bloqueada?: boolean }
+/** Instrutor padrão do veículo (pode ser trocado em cada aula). */
+export interface Vinculo { veiculoId: string; instrutorId: string }
+export type StatusViagem = "planejada" | "concluida" | "cancelada";
+export type MeioRetorno = "rodoviario" | "carona" | "outro_veiculo" | "volta_no_veiculo";
+export interface Viagem {
+  id: string; veiculoId: string; origem: Cidade; destino: Cidade; saida: string; chegada: string; // "AAAA-MM-DD HH:MM"
+  motoristaIdaId: string; motoristaVoltaId?: string; meioRetorno: MeioRetorno;
+  motivo: "prova" | "aulas" | "treinamento" | "operacional"; status: StatusViagem; obs?: string;
+  /** Programação ida + volta: as duas pernas têm o mesmo programaId. */
+  programaId?: string; perna?: "ida" | "volta";
+  /** O que acontece no destino (ex.: "Prova 09:30–10:30"). Fica na perna de ida. */
+  atividade?: string;
+  /** Instrutores que ficam no destino entre a ida e a volta (para avisar ao marcar aula com eles em outra cidade). */
+  instrutoresFora?: string[];
+}
+export interface RegistroKm { veiculoId: string; data: string; km: number; porId: string }
+/** Abastecimento registrado pelo instrutor (litros, valor pago e KM do painel). */
+export interface Abastecimento { id: string; veiculoId: string; instrutorId: string; data: string; litros: number; valorCents: number; km: number; obs?: string }
+export type TipoManutencao = "revisao" | "pneu" | "freio" | "oleo" | "eletrica" | "lataria" | "outro";
+/** Problema/solicitação de manutenção aberto pelo instrutor; a gerência acompanha. */
+export interface Manutencao { id: string; veiculoId: string; instrutorId: string; data: string; tipo: TipoManutencao; descricao: string; status: "aberta" | "em_andamento" | "resolvida"; resolvidaEm?: string; resolvidaPorId?: string; nota?: string }
+export interface Frota {
+  veiculos: Veiculo[]; grades: Grade[]; vinculos: Vinculo[]; viagens: Viagem[]; kms: RegistroKm[];
+  abastecimentos?: Abastecimento[]; manutencoes?: Manutencao[];
+}
+
+export type StatusAula = "agendada" | "realizada" | "falta" | "cancelada";
+export interface Aula {
+  id: string; alunoId: string; instrutorId: string; veiculoId: string; cidade: Cidade;
+  data: string; hora: string; duracaoMin: number; status: StatusAula; criadaPorId: string;
+  cancelamento?: { em: string; porId: string; justificativa: string };
+  remarcacoes?: { em: string; porId: string; de: string }[]; // "de" = "AAAA-MM-DD HH:MM" anterior
+  /** Aula lançada em data que já passou (retroativa): quem lançou e quem autorizou. */
+  retroativo?: { porId: string; autorizadoPorId?: string };
+}
+
+export type TipoExame = "medico" | "psicologico" | "teorico" | "pratico" | "toxicologico";
+export type StatusExame = "marcado" | "aprovado" | "reprovado" | "ausente" | "desmarcado";
+export interface Exame {
+  id: string; alunoId: string; tipo: TipoExame; categoria?: string; data: string; hora: string; cidade: string; local: string;
+  veiculoId?: string; protocolo: string; status: StatusExame; novaTentativaPendente?: boolean; criadoPorId: string;
+  avisado?: boolean;                                  // aluno foi avisado da data
+  instrutorId?: string;                               // instrutor que acompanha o exame (lança o resultado no portal dele)
+  historico?: { em: string; texto: string }[];        // o que aconteceu com este exame
+}
+/** Horário bloqueado de um veículo (ex.: manutenção, feriado). */
+export interface Bloqueio { id: string; veiculoId: string; data: string; hora: string; porId: string; motivo?: string; tipoId?: string }
+/** Horário em que o instrutor não pode dar aula (ex.: compromisso, aula em outra cidade). */
+export interface BloqueioInstrutor { id: string; instrutorId: string; data: string; hora: string; duracaoMin: number; porId: string; motivo?: string; tipoId?: string }
+/** Tipo de bloqueio cadastrado pela gerência (Feriado, Manutenção, Aula em VJ...). */
+export interface TipoBloqueio { id: string; nome: string; alcance: "veiculo" | "instrutor" | "ambos" }
+export interface Agenda { aulas: Aula[]; exames: Exame[]; bloqueios: Bloqueio[]; bloqueiosInstrutor?: BloqueioInstrutor[] }
+/** Preferências de tela por usuário: quais veículos cada pessoa quer ver na agenda. */
+export interface Preferencias { veiculosExibidos: Record<string, string[]> }
+
+/** Pré-lista: aluno aguardando marcação oficial. NÃO consome crédito (só a marcação oficial consome). */
+export interface PreItem { id: string; alunoId: string; tipo: "teorico" | "pratico"; criadoEm: string; criadoPorId: string; dataPrevista?: string; status: "aguardando" | "marcado" | "removido" }
+
+/** Regras configuráveis por empresa. Valores iniciais ILUSTRATIVOS (decisões pendentes: política de cancelamento etc.). */
+export interface Regras {
+  prazoDesmarcarHoras: number;       // desmarcar com menos que isso exige autorização
+  maxAulasDia: number;               // por aluno
+  maxConsecutivas: number;           // aulas seguidas por aluno
+  simultaneasPorCategoria: Record<string, number>; // quantas aulas do mesmo instrutor ao mesmo tempo (ex.: moto)
+  maxAulasPorCategoria: Record<string, number>;    // 0 = sem limite
+  aulasMinimasParaExamePratico: number;
+  /** Atendente pode lançar e alterar aulas em datas que já passaram sem pedir autorização (padrão: desligado). */
+  atendentePodeRetroativo?: boolean;
+  exigirTeoricoParaAula?: boolean;   // aulas só após o teórico aprovado (primeira habilitação); ausente = ligado
+  exigirMedicoParaTeorico?: boolean; // teórico só após o exame médico e psicológico apto; ausente = ligado
+  exigirProcessoNoExame: boolean;
+  /** Taxas da maquininha (centésimos de %): débito e crédito à vista a empresa absorve; parcelado é repassado ao aluno. Ausente = sem taxa. */
+  /** Cenários do fluxo projetado: % das parcelas a vencer que se espera receber. Ausente = 70 / 85 / 100. */
+  cenariosFluxo?: { conservador: number; base: number; otimista: number };
+  taxasCartao?: { debitoBp: number; creditoVistaBp: number; parceladoBp: Record<string, number> };    // exame só com número de processo/protocolo
+  indicadoPorObrigatorio: boolean;
+  concluirProcessoAutomatico: boolean;
+  mostrarDomingo: boolean;
+  alteracoes: { em: string; porId: string; texto: string }[]; // auditoria das mudanças de regra
+}
+
+export type PrioridadePend = "alta" | "media" | "baixa";
+export type StatusPend = "aberta" | "em_andamento" | "concluida" | "cancelada";
+export interface HistoricoPend { em: string; porId: string; texto: string }
+export interface PendenciaManual {
+  id: string; titulo: string; descricao?: string; alunoId?: string; unidade: string; responsavelId: string;
+  prazo: string; prioridade: PrioridadePend; status: StatusPend; historico: HistoricoPend[];
+}
+
+// ======================= Cadastros da empresa (cidades, distâncias, locais de prova) =======================
+/** Cidade cadastrada. "unidade" = a empresa tem unidade nela (pode ter funcionários e veículos); senão é só destino (ex.: cidade de banca ou prova). */
+export interface CidadeCad { nome: string; unidade: boolean }
+export type TipoLocal = "teorica" | "pratica";
+/** Local de prova: UAI (prova escrita) ou local de banca prática, sempre dentro de uma cidade. */
+export interface LocalProva { id: string; tipo: TipoLocal; nome: string; cidade: Cidade }
+export interface Cadastro {
+  cidades: CidadeCad[];
+  distancias: Record<string, number>; // chave "CidadeA|CidadeB" (ordem alfabética), em km
+  locais: LocalProva[];
+  velocidadeMediaKmH: number;         // para o tempo médio de viagem
+  tiposBloqueio?: TipoBloqueio[];     // ausente = tipos padrão
+  /** Dados da empresa para os relatórios impressos (logo no canto esquerdo). */
+  empresa?: { nome?: string; logo?: string };
+}
+
+/** Ajuste sobre o padrão: o que foi concedido ou negado de forma explícita. */
+export interface AjustePermissao { conceder: string[]; negar: string[] }
+export interface Permissoes {
+  cargos: Record<string, AjustePermissao>;
+  pessoas: Record<string, AjustePermissao & { /** Unidades que a pessoa pode consultar nas telas de indicadores, relatórios e financeiro. Vazio/ausente = todas. */ unidades?: string[] }>;
+}

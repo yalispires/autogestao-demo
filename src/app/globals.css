@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --fundo: #f6f5f3;
+  --tinta: #1c1917;
+  --marca: #ea580c;
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--fundo);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--tinta);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgba(249, 115, 22, 0.22); }
+:focus-visible { outline: 2px solid #ea580c; outline-offset: 2px; border-radius: 8px; }
+input, select, textarea { transition: border-color .15s, box-shadow .15s; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: #f97316; box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18); }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+/* números de tabelas alinhados em coluna */
+td, th { font-variant-numeric: tabular-nums; }
+tbody tr { transition: background-color .12s; }
+tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition-duration: .01ms !important; } }

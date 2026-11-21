@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "autogestao", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "pinheirense", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "4173", "--directory", "pinheirense"], "port": 4173 }
+  ]
+}

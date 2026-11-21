@@ -1,0 +1,105 @@
+// Negociação do Caixa do aluno: acréscimo/desconto e VÁRIAS linhas de recebimento (pagamento misto).
+// Ex.: parte em dinheiro, parte no cartão, parte no Pix, parte em promissória. A soma das linhas precisa fechar o total.
+import { addDays } from "../lib/money";
+import { ALCADA_DESCONTO_PCT } from "./engine";
+import { registrarRecebimento } from "./finance";
+import type { FormaPagamento, Recebivel, Resultado, State } from "./types";
+
+const erro = (m: string): Resultado => ({ ok: false, erro: m });
+export const NOME_FORMA: Record<FormaPagamento, string> = { dinheiro: "Dinheiro", pix: "Pix", cartao: "Cartão", boleto: "Boleto", promissoria: "Promissória" };
+
+export interface LinhaNegociacao {
+  valorCents: number; forma: FormaPagamento; vencimento: string;
+  /** Só para promissória: em quantas parcelas (a 1ª vence em "vencimento", as demais de 30 em 30 dias). */
+  parcelas?: number;
+  /** Só para à vista: dar baixa no caixa na hora (vale quando o vencimento é hoje). */
+  baixar?: boolean;
+}
+export interface PreviaParcela { descricao: string; vencimento: string; valorCents: number; forma: FormaPagamento }
+
+export const totalLinhas = (linhas: LinhaNegociacao[]) => linhas.reduce((a, l) => a + (l.valorCents || 0), 0);
+
+/** O que vai ser cobrado, linha a linha (usado para “Visualizar parcelas” e para gerar as cobranças). */
+export function previaNegociacao(linhas: LinhaNegociacao[]): PreviaParcela[] {
+  const aVista = linhas.filter((l) => l.forma !== "promissoria");
+  const temProm = linhas.some((l) => l.forma === "promissoria");
+  const out: PreviaParcela[] = [];
+  let k = 0;
+  for (const l of linhas) {
+    if (l.forma !== "promissoria") {
+      k++;
+      const base = temProm ? "Entrada" : "À vista";
+      out.push({ descricao: aVista.length > 1 ? `${base} ${k} — ${NOME_FORMA[l.forma]}` : `${base} — ${NOME_FORMA[l.forma]}`, vencimento: l.vencimento, valorCents: l.valorCents, forma: l.forma });
+    } else {
+      const n = Math.max(1, Math.floor(l.parcelas ?? 1));
+      const base = Math.floor(l.valorCents / n), resto = l.valorCents - base * n;
+      for (let i = 0; i < n; i++) out.push({ descricao: `Promissória ${i + 1}/${n}`, vencimento: addDays(l.vencimento, 30 * i), valorCents: base + (i === 0 ? resto : 0), forma: "promissoria" });
+    }
+  }
+  return out;
+}
+
+export function definirNegociacao(
+  s: State, vendaId: string,
+  d: { acrescimoCents: number; descontoCents: number; linhas: LinhaNegociacao[]; usuarioId: string; hoje: string },
+): Resultado {
+  const v = s.vendas.find((x) => x.id === vendaId);
+  if (!v) return erro("Compra não encontrada.");
+  if (!v.pagamentoPendente) return erro("O pagamento desta compra já foi definido.");
+  const user = s.funcionarios.find((f) => f.id === d.usuarioId && f.ativo);
+  if (!user) return erro("Usuário inválido.");
+  if (d.acrescimoCents < 0 || d.descontoCents < 0) return erro("Acréscimo e desconto não podem ser negativos.");
+  if (d.descontoCents > v.comercialCents + d.acrescimoCents) return erro("O desconto não pode ser maior que o valor da compra.");
+  const alcada = Math.floor((v.comercialCents * ALCADA_DESCONTO_PCT[user.cargo]) / 100);
+  if (d.descontoCents > alcada) return erro(`Desconto acima da sua alçada (${ALCADA_DESCONTO_PCT[user.cargo]}%): peça a um gerente/gestor.`);
+
+  const comercial = v.comercialCents + d.acrescimoCents - d.descontoCents;
+  const total = comercial + v.taxasCents;
+  if (d.linhas.length === 0) return erro("Informe como será pago.");
+  for (const l of d.linhas) {
+    if (!Number.isInteger(l.valorCents) || l.valorCents <= 0) return erro("Cada linha de pagamento precisa de um valor maior que zero.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(l.vencimento)) return erro("Informe a data de vencimento de cada linha.");
+    if (l.forma === "promissoria" && (!Number.isInteger(l.parcelas ?? 1) || (l.parcelas ?? 1) < 1 || (l.parcelas ?? 1) > 36)) return erro("Promissória: parcelas de 1 a 36.");
+    if (l.forma === "boleto") return erro("Forma de pagamento não disponível.");
+  }
+  const soma = totalLinhas(d.linhas);
+  if (soma !== total) return erro(soma < total ? "Ainda falta distribuir parte do valor nas formas de pagamento." : "As formas de pagamento passam do valor total.");
+
+  // gera as cobranças
+  const previa = previaNegociacao(d.linhas);
+  let st: State = s;
+  const novos: Recebivel[] = [];
+  for (const p of previa) {
+    st = { ...st, seq: st.seq + 1 };
+    novos.push({ id: `R${st.seq}`, vendaId, alunoId: v.alunoId, unidade: v.unidade, descricao: p.descricao, valorCents: p.valorCents, vencimento: p.vencimento, meio: p.forma, pagoCents: 0 });
+  }
+  const aVista = d.linhas.filter((l) => l.forma !== "promissoria");
+  const proms = d.linhas.filter((l) => l.forma === "promissoria");
+  const pagamento = { entradaCents: totalLinhas(aVista), entradaForma: aVista[0]?.forma ?? "dinheiro", parcelas: proms.reduce((a, l) => a + Math.max(1, l.parcelas ?? 1), 0) || 1, restanteForma: "promissoria" as FormaPagamento };
+  const v2 = { ...v, comercialCents: comercial, descontoCents: v.descontoCents + d.descontoCents, pagamento, pagamentoPendente: false };
+  st = {
+    ...st,
+    vendas: st.vendas.map((x) => (x.id === vendaId ? v2 : x)),
+    fin: {
+      ...st.fin, recebiveis: [...st.fin.recebiveis, ...novos],
+      contratos: st.fin.contratos.map((c) => (v2.matriculaId && c.matriculaId === v2.matriculaId ? { ...c, valorCents: comercial } : c)),
+    },
+  };
+
+  // baixa imediata das linhas à vista marcadas (vencendo hoje ou antes)
+  const caixa = st.fin.contas.find((c) => c.tipo === "caixa" && c.donoId === d.usuarioId) ?? st.fin.contas.find((c) => c.tipo === "caixa");
+  const banco = st.fin.contas.find((c) => c.tipo === "banco");
+  const baixados = new Set<string>();
+  for (const l of d.linhas) {
+    if (l.forma === "promissoria" || !l.baixar || l.vencimento > d.hoje) continue;
+    const rec = novos.find((r) => r.valorCents === l.valorCents && r.meio === l.forma && r.vencimento === l.vencimento && !baixados.has(r.id));
+    if (!rec) continue;
+    baixados.add(rec.id);
+    const conta = l.forma === "dinheiro" ? caixa : banco;
+    if (!conta) return erro("Não há caixa ou conta bancária cadastrados para dar baixa.");
+    const r = registrarRecebimento(st, { recebivelId: rec.id, valorCents: rec.valorCents, meio: l.forma, contaId: conta.id, hoje: d.hoje, usuarioId: d.usuarioId });
+    if (!r.ok) return r;
+    st = r.state;
+  }
+  return { ok: true, state: st };
+}
