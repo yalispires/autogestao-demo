@@ -193,7 +193,8 @@ export interface Prorrogacao { em: string; meses: number; tipo: ProrrogacaoTipo;
 export interface Contrato {
   id: string; matriculaId: string; alunoId: string; pacote: string; valorCents: number;
   inicio: string; fim: string; assinatura: StatusAssinatura;
-  zapsign?: { docId: string; link: string }; // SIMULADO (sandbox) — integração real pendente
+  /** Assinatura eletrônica. Sem "real": simulada (nada saiu do sistema). Com "real": o documento existe no ZapSign. */
+  zapsign?: { docId: string; link: string; real?: boolean; ambiente?: "sandbox" | "producao"; emailEnviado?: boolean; confirmadoEm?: string };
   prorrogacoes: Prorrogacao[];
 }
 

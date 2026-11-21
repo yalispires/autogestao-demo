@@ -49,3 +49,4 @@ next-env.d.ts
 /graphify-out/
 /.impeccable/config.local.json
 /.impeccable/hook.cache.json
+!.env.example

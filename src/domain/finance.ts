@@ -420,9 +420,28 @@ export function enviarParaAssinatura(s: State, contratoId: string): Resultado {
   return ok(withFin(s, { contratos: s.fin.contratos.map((x) => x.id === contratoId ? { ...x, assinatura: "enviado", zapsign: { docId: `SIM-${contratoId}`, link: `simulado://sandbox/${contratoId}` } } : x) }));
 }
 
+/** Registra que o contrato foi criado DE VERDADE no ZapSign (sandbox ou produção) e guarda o código e o link de assinatura. */
+export function registrarEnvioZapsign(s: State, contratoId: string, d: { docToken: string; signUrl?: string | null; ambiente: "sandbox" | "producao"; emailEnviado: boolean }): Resultado {
+  const c = s.fin.contratos.find((x) => x.id === contratoId);
+  if (!c) return erro("Contrato não encontrado.");
+  if (c.assinatura !== "rascunho") return erro("Contrato já foi enviado para assinatura.");
+  if (!d.docToken.trim()) return erro("O ZapSign não devolveu o código do documento.");
+  return ok(withFin(s, { contratos: s.fin.contratos.map((x) => x.id === contratoId ? { ...x, assinatura: "enviado", zapsign: { docId: d.docToken, link: d.signUrl ?? "", real: true, ambiente: d.ambiente, emailEnviado: d.emailEnviado } } : x) }));
+}
+
+/** Confirma a assinatura de um contrato do ZapSign de verdade, a partir da situação que o próprio ZapSign informou. */
+export function confirmarAssinaturaZapsign(s: State, contratoId: string, d: { situacao: string; em: string }): Resultado {
+  const c = s.fin.contratos.find((x) => x.id === contratoId);
+  if (!c?.zapsign?.real) return erro("Este contrato não foi enviado ao ZapSign de verdade.");
+  if (c.assinatura === "assinado") return ok(s);
+  if (d.situacao !== "assinado") return erro("O ZapSign ainda não registrou a assinatura.");
+  return ok(withFin(s, { contratos: s.fin.contratos.map((x) => x.id === contratoId ? { ...x, assinatura: "assinado", zapsign: { ...x.zapsign!, confirmadoEm: d.em } } : x) }));
+}
+
 export function registrarAssinatura(s: State, contratoId: string): Resultado {
   const c = s.fin.contratos.find((x) => x.id === contratoId);
   if (!c || c.assinatura !== "enviado") return erro("Só contratos enviados podem receber a assinatura.");
+  if (c.zapsign?.real) return erro("Este contrato está no ZapSign de verdade: a assinatura só vale quando o ZapSign confirmar (botão “Atualizar situação”).");
   return ok(withFin(s, { contratos: s.fin.contratos.map((x) => x.id === contratoId ? { ...x, assinatura: "assinado" } : x) }));
 }
 

@@ -431,3 +431,12 @@ Planejamento, decisões e blocos: `docs/FASE6-DIAGNOSTICO.md`. Fórmulas: `docs/
 - **Ao concluir a matrícula, vai direto para "Emitir contrato"**, já no contrato dessa matrícula, com o aviso "Matrícula concluída — ID do aluno…" e o botão Enviar para assinatura. "Ver todos os contratos" volta à lista. A antiga tela de "próximos passos" saiu.
 - Testes: 8 novos em `src/domain/wizard.test.ts` (nada preenchido, entrada, fechar o total, campos de cada parte, cobranças geradas, orçamento). Total: 298. Verificado no navegador do começo ao fim, e o build de produção passa.
 - A base inicial de demonstração (`seed-inicial`) continua com entrada de R$ 300 no Pix e o restante em 6 promissórias, agora escolhidas explicitamente no código.
+
+## ZapSign (assinatura eletrônica) — integração com o sandbox
+- **Contratos** agora podem ser criados de verdade no ZapSign. Guia completo e segurança: `docs/ZAPSIGN.md`. Sem token, tudo continua simulado.
+- **Token só no servidor:** `ZAPSIGN_API_TOKEN` (e `ZAPSIGN_AMBIENTE`, padrão sandbox) no arquivo `.env.local`, ignorado pelo git. O navegador fala com rotas do próprio sistema (`/api/zapsign/config`, `/enviar`, `/status`); só elas falam com o ZapSign.
+- **Fluxo na tela:** Enviar para assinatura (ZapSign) → link de assinatura (abrir ou copiar; e-mail opcional) → Atualizar situação → contrato assinado e link do arquivo assinado (60 min). Contrato real não aceita o botão manual de assinatura.
+- **Texto do contrato** gerado com os dados do sistema (partes, objeto, valores, cada parte do pagamento, vigência). Modelo simples: as cláusulas jurídicas ainda precisam ser definidas e revisadas pela empresa.
+- **Cuidados implementados:** o pedido do navegador é validado (tamanhos, e-mail, telefone, formato JSON); o código do documento é conferido (UUID) antes de montar o endereço; as respostas do ZapSign são reduzidas ao essencial; os erros viram mensagens claras sem vazar o token; ambiente padrão é sandbox e produção só por escolha explícita.
+- **Limites:** sem login ainda, as rotas ficam abertas: não colocar o token na Vercel sem proteção de acesso. Sem webhook (a situação só atualiza no botão). Sem WhatsApp automático.
+- Testes: 15 novos (`src/lib/zapsign.test.ts` com o ZapSign simulado, `src/domain/contrato-zapsign.test.ts`). Total: 313. Verificado no navegador: modo simulado sem token e o fluxo completo com as respostas do servidor simuladas na tela. **Ainda não testado com o ZapSign de verdade** (falta o token no `.env.local`).
