@@ -3,7 +3,8 @@
 // Nomes "Gestor", "Gerente" e "Atendente" são provisórios: troque em Cadastros → Funcionários.
 import { catalogoPadrao, regrasPadrao } from "./padroes";
 import { HOJE } from "./relogio";
-import { finalizarMatricula, novoRascunho, type Rascunho } from "./wizard";
+import { addDays, toInput } from "../lib/money";
+import { finalizarMatricula, novoRascunho, totais, type Rascunho } from "./wizard";
 import type { Funcionario, LocalProva, Resultado, State } from "./types";
 
 const JP = "João Pinheiro", LOW = "Luizlândia do Oeste", SGA = "São Gonçalo do Abaeté", VM = "Varjão de Minas", PM = "Patos de Minas", PAR = "Paracatu";
@@ -69,8 +70,11 @@ function montar(b: State): State {
     const r: Rascunho = {
       ...novoRascunho(), unidade: c.unidade, nome: c.nome, cpf: c.cpf, nascimento: c.nasc, telefone: c.tel,
       cep: "38770000", rua: c.rua, numero: "100", bairro: c.bairro, cidade: c.cidade, uf: "MG", categoria: c.cat, nomeMae: c.mae, email: c.email, naturalEstado: "MG", naturalCidade: c.cidade,
-      itens: [{ itemId: c.pacote, qtd: 1 }, { itemId: "T1", qtd: 1 }], entrada: "300,00", parcelas: "6",
+      itens: [{ itemId: c.pacote, qtd: 1 }, { itemId: "T1", qtd: 1 }],
+      temEntrada: "sim", entrada: "300,00", entradaForma: "pix",
     };
+    // restante em 6 promissórias (base de demonstração)
+    r.restante = [{ id: 1, forma: "promissoria", valor: toInput(totais(s, r).total - 30000), parcelas: "6", venc: addDays(HOJE, 30) }];
     const x: Resultado = finalizarMatricula(s, r, HOJE);
     if (x.ok) s = x.state;
   }

@@ -60,7 +60,17 @@ export interface Aluno {
 export type NovoAluno = Omit<Aluno, "id" | "codigo">;
 export type FormaPagamento = "dinheiro" | "pix" | "cartao" | "boleto" | "promissoria";
 /** Condição de pagamento ACORDADA. A confirmação do recebimento é tratada na Fase 3. */
-export interface Pagamento { entradaCents: number; entradaForma: FormaPagamento; parcelas: number; restanteForma: FormaPagamento }
+/** Uma parte do pagamento combinado: entrada (paga na hora) ou um bloco de parcelas, cada um com a sua forma. */
+export interface LinhaPagamento {
+  forma: FormaPagamento; valorCents: number; parcelas: number;
+  /** Vencimento da 1ª parcela (AAAA-MM-DD); as demais vencem de 30 em 30 dias. */
+  vencimento: string; entrada?: boolean;
+}
+export interface Pagamento {
+  entradaCents: number; entradaForma: FormaPagamento; parcelas: number; restanteForma: FormaPagamento;
+  /** Pagamento em várias partes (entrada + blocos). Os campos acima ficam preenchidos como resumo, para telas e dados antigos. */
+  linhas?: LinhaPagamento[];
+}
 export type StatusMatricula = "ativa" | "concluida" | "cancelada";
 export interface Matricula {
   id: string; alunoId: string; categoria: string; tipoProcesso: string;

@@ -36,6 +36,8 @@ export const abertoRecebivel = (r: Recebivel) => (r.cancelado || r.substituidoPo
 export const pendenteDe = (s: State, recebivelId: string) =>
   s.fin.movimentos.filter((m) => m.recebivelId === recebivelId && !m.confirmado && !m.rejeitado && m.tipo === "entrada").reduce((a, m) => a + m.valorCents, 0);
 
+const NOME_FORMA_COBRANCA: Record<FormaPagamento, string> = { dinheiro: "Dinheiro", pix: "Pix", cartao: "Cartão", boleto: "Boleto", promissoria: "Promissória" };
+
 /** Gera recebíveis (entrada + parcelas), obrigação de repasse das taxas e créditos contratados de uma venda. */
 export function gerarFinanceiro(s: State, v: Venda, opts: { primeiroVencDias?: number; semRecebiveis?: boolean; somenteRecebiveis?: boolean } = {}): State {
   const total = v.comercialCents + v.taxasCents;
@@ -46,9 +48,18 @@ export function gerarFinanceiro(s: State, v: Venda, opts: { primeiroVencDias?: n
     let id: string; [st, id] = nid(st, "R");
     novos.push({ id, vendaId: v.id, alunoId: v.alunoId, unidade: v.unidade, descricao, valorCents, vencimento, meio, pagoCents: 0 });
   };
-  const entrada = Math.min(pag.entradaCents, total);
+  const entrada = pag.linhas?.length ? 0 : Math.min(pag.entradaCents, total);
+  if (!opts.semRecebiveis && pag.linhas?.length) {
+    // Pagamento em várias partes: cada parte gera as suas cobranças, na sua forma e com o seu vencimento.
+    const ents = pag.linhas.filter((l) => l.entrada), blocos = pag.linhas.filter((l) => !l.entrada);
+    ents.forEach((l, k) => add(ents.length > 1 ? `Entrada ${k + 1}` : "Entrada", l.valorCents, l.vencimento, l.forma));
+    for (const l of blocos) {
+      const n = Math.max(1, l.parcelas), base = Math.floor(l.valorCents / n), resto = l.valorCents - base * n;
+      for (let i = 0; i < n; i++) add(`${blocos.length > 1 ? `${NOME_FORMA_COBRANCA[l.forma]} ` : "Parcela "}${i + 1}/${n}`, base + (i === 0 ? resto : 0), addDays(l.vencimento, 30 * i), l.forma);
+    }
+  }
   if (!opts.semRecebiveis && entrada > 0) add("Entrada", entrada, v.criadaEm, pag.entradaForma);
-  const restante = total - entrada;
+  const restante = pag.linhas?.length ? 0 : total - entrada;
   if (!opts.semRecebiveis && restante > 0) {
     const n = Math.max(1, pag.parcelas);
     const base = Math.floor(restante / n), resto = restante - base * n;

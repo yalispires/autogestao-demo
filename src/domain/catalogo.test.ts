@@ -230,7 +230,7 @@ describe("documentos do aluno (uploads)", () => {
 describe("matrícula completa: filiação, nacionalidade e naturalidade", () => {
   it("grava mãe, pai, nacionalidade e naturalidade no aluno e completa só o que estava vazio", async () => {
     const { finalizarMatricula, novoRascunho } = await import("./wizard");
-    const r = { ...novoRascunho(), unidade: "Unidade João Pinheiro", nome: "Carlos Teste", email: "carlos@exemplo.test", cpf: "168.995.350-09", nascimento: "2000-05-10", telefone: "(38) 99111-2233", cep: "38770-000", rua: "Rua A", numero: "10", bairro: "Centro", cidade: "João Pinheiro", uf: "MG", itens: [{ itemId: "P1", qtd: 1 }, { itemId: "T1", qtd: 1 }], entrada: "0", parcelas: "1", nomeMae: "Maria Teste", nomePai: "José Teste", nacionalidade: "Brasileira", naturalEstado: "MG", naturalCidade: "João Pinheiro" };
+    const r = { ...novoRascunho(), unidade: "Unidade João Pinheiro", nome: "Carlos Teste", email: "carlos@exemplo.test", cpf: "168.995.350-09", nascimento: "2000-05-10", telefone: "(38) 99111-2233", cep: "38770-000", rua: "Rua A", numero: "10", bairro: "Centro", cidade: "João Pinheiro", uf: "MG", itens: [{ itemId: "P1", qtd: 1 }, { itemId: "T1", qtd: 1 }], temEntrada: "nao" as const, restante: [{ id: 1, forma: "dinheiro" as const, valor: "3100,00", parcelas: "1", venc: HOJE }], nomeMae: "Maria Teste", nomePai: "José Teste", nacionalidade: "Brasileira", naturalEstado: "MG", naturalCidade: "João Pinheiro" };
     const s = must(finalizarMatricula(seedInicial, r, HOJE));
     const a = s.alunos.at(-1)!;
     expect(a).toMatchObject({ nomeMae: "Maria Teste", nomePai: "José Teste", nacionalidade: "Brasileira", naturalidade: { estado: "MG", cidade: "João Pinheiro" } });

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips, Mais, Simulado, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
@@ -14,25 +14,35 @@ const TOM: Record<StatusAssinatura, "baixa" | "media" | "ok"> = { rascunho: "bai
 const FILTROS = [{ id: "todos", label: "Todos" }, { id: "assinar", label: "A assinar" }, { id: "vencidos", label: "Vencidos" }] as const;
 
 export function ContratosView() {
-  const { state, run } = useStore();
+  const { state, run, intencao, setIntencao } = useStore();
   const u = useUsuarioAtual();
+  // Vindo da matrícula concluída: abre só o contrato dessa matrícula ("Ver todos" volta à lista).
+  const [foco, setFoco] = useState<string | null>(() => (intencao?.startsWith("contrato:") ? intencao.slice(9) : null));
+  useEffect(() => { if (intencao?.startsWith("contrato:")) setIntencao(null); }, [intencao, setIntencao]);
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("todos");
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const [pr, setPr] = useState<{ id: string; meses: string; tipo: ProrrogacaoTipo; valor: string } | null>(null);
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 
-  const doFiltro = state.fin.contratos.filter((c) => filtro === "todos" ? true : filtro === "assinar" ? c.assinatura !== "assinado" : contratoVencido(c, HOJE));
+  const doFiltro = state.fin.contratos.filter((c) => foco ? c.id === foco : filtro === "todos" ? true : filtro === "assinar" ? c.assinatura !== "assinado" : contratoVencido(c, HOJE));
   const busca = useBusca(doFiltro, (c) => { const a = state.alunos.find((x) => x.id === c.alunoId); return [a?.nome, a?.cpf, a?.codigo, c.id]; });
-  const lista = busca.visiveis;
+  const lista = foco ? doFiltro : busca.visiveis;
+  const alunoFoco = foco ? state.alunos.find((a) => a.id === state.fin.contratos.find((c) => c.id === foco)?.alunoId) : undefined;
 
   return (
     <div className="space-y-4">
-      <PageHeader titulo="Contratos" />
+      <PageHeader titulo={foco ? "Emitir contrato" : "Contratos"} />
+      {foco && alunoFoco && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <p><strong>Matrícula concluída</strong> — {alunoFoco.nome} (ID <span className="font-mono">{alunoFoco.codigo}</span>). Agora emita o contrato: confira os dados abaixo e clique em <strong>Enviar para assinatura</strong>.</p>
+          <button type="button" className={btn2Cls} onClick={() => setFoco(null)}>Ver todos os contratos</button>
+        </div>
+      )}
       <Simulado>Assinatura eletrônica SIMULADA (sandbox): nenhuma chamada real à ZapSign. Decisão pendente: conta própria de cada autoescola ou integração centralizada; custos e modelos jurídicos a validar.</Simulado>
-      <Chips small label="Filtro" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: f.label }))} />
+      {!foco && <Chips small label="Filtro" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: f.label }))} />}
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
-      <CampoBusca b={busca} placeholder="Nome, CPF ou ID do aluno, ou nº do contrato" />
-      {busca.modo !== "curto" && lista.length === 0 && <p className="text-sm text-slate-500">Nenhum contrato nesta pesquisa.</p>}
+      {!foco && <CampoBusca b={busca} placeholder="Nome, CPF ou ID do aluno, ou nº do contrato" />}
+      {!foco && busca.modo !== "curto" && lista.length === 0 && <p className="text-sm text-slate-500">Nenhum contrato nesta pesquisa.</p>}
       {lista.map((c) => {
         const venc = contratoVencido(c, HOJE);
         return (
@@ -67,7 +77,7 @@ export function ContratosView() {
           </Card>
         );
       })}
-      <MaisResultados b={busca} />
+      {!foco && <MaisResultados b={busca} />}
     </div>
   );
 }

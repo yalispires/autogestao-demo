@@ -419,3 +419,15 @@ Planejamento, decisões e blocos: `docs/FASE6-DIAGNOSTICO.md`. Fórmulas: `docs/
 - `e2e/agenda.spec.ts`: bloqueio por atraso, marcar e desmarcar aula, presença no horário, exames, regras, pendências.
 - `e2e/operacao.spec.ts`: viagem, veículo, portal do instrutor (abastecer, problema, indicar), portal do aluno, cadastros, backup e restauração.
 - Correção encontrada pelos testes: o Caixa fixava o caixa escolhido antes de carregar os dados salvos (agora confere se ainda existe).
+
+## Ajuste — Pagamento da matrícula em etapas, e ida ao contrato
+- **Pagamento (matrícula completa, passo 5) agora aparece conforme a pessoa escolhe; nada vem preenchido.** Antes abria com Pix na entrada e promissória no restante, já prontos.
+  1. **"Vai ter entrada?"** Sim / Não (nenhum marcado no início).
+  2. **Sim:** aparece o valor da entrada (com atalhos de 30% e 50%) e, depois do valor, "Como a entrada será paga?" (Dinheiro, Pix ou Cartão).
+  3. **Se sobrar valor:** "Como pagar o restante (R$ X)?". Cada parte tem **forma** (Dinheiro, Pix, Cartão, Boleto ou Promissória), **valor**, **parcelas** (à vista até 36x) e **vencimento** (da 1ª parcela; as demais a cada 30 dias). O botão **"+ Adicionar mais (falta R$ X)"** cria outra parte já com o que falta, até zerar o total. "Usar o que falta" ajusta uma parte e "Remover" tira.
+  4. **Avançar só aparece quando o pagamento fecha o total** e todos os campos estão completos. Enquanto não, o lugar do botão mostra o que falta. A faixa no topo mostra "Falta distribuir", "Passou do total" ou "Pagamento completo ✓".
+- **Cobranças:** cada parte gera as suas, na própria forma e vencimento (ex.: Entrada, Boleto 1/2 e 2/2, Promissória 1/3 a 3/3). A soma sempre fecha o total. O resumo antigo da venda (entrada, parcelas) continua preenchido para as outras telas e para dados antigos.
+- **Vindo de orçamento:** vêm só o valor da entrada e as parcelas previstas; a forma de pagamento sempre é escolhida na matrícula.
+- **Ao concluir a matrícula, vai direto para "Emitir contrato"**, já no contrato dessa matrícula, com o aviso "Matrícula concluída — ID do aluno…" e o botão Enviar para assinatura. "Ver todos os contratos" volta à lista. A antiga tela de "próximos passos" saiu.
+- Testes: 8 novos em `src/domain/wizard.test.ts` (nada preenchido, entrada, fechar o total, campos de cada parte, cobranças geradas, orçamento). Total: 298. Verificado no navegador do começo ao fim, e o build de produção passa.
+- A base inicial de demonstração (`seed-inicial`) continua com entrada de R$ 300 no Pix e o restante em 6 promissórias, agora escolhidas explicitamente no código.

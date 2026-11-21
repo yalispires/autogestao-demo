@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
-import { Icone } from "@/components/Icone";
-import { Badge, Card, Chips, ItemTile, Secao, Simulado, PageHeader } from "@/components/ui";
+import { addDays } from "@/lib/money";
+import { Card, Chips, ItemTile, Secao, Simulado, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
 import { HOJE } from "@/domain/relogio";
 import {
-  FORMAS, PASSOS, finalizarMatricula, novoRascunho, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
-  type PassoId, type Rascunho,
+  FORMAS, PASSOS, finalizarMatricula, novoRascunho, pagamentoDoRascunho, planoPagamento, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
+  type LinhaRascunho, type PassoId, type Rascunho,
 } from "@/domain/wizard";
 import type { FormaPagamento } from "@/domain/types";
 import { brl, parseBrl, primeiroNome, toInput } from "@/lib/money";
@@ -15,7 +15,7 @@ import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
 import { unidadesLista } from "@/domain/cadastro";
 import { CampoCep, CampoNaturalidade } from "@/components/CamposLocalidade";
 import { UFS_BR } from "@/lib/localidades";
-import { btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "./store";
+import { btn2Cls, btnCls, inputCls, nomeFunc, useIrPara, useStore } from "./store";
 
 
 function Campo({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
@@ -27,33 +27,11 @@ export function MatriculaWizard() {
   const [passo, setPasso] = useState(0);
   const [alcancado, setAlcancado] = useState(0);
   const [erroFinal, setErroFinal] = useState("");
-  const [feito, setFeito] = useState<{ vendaId: string; nome: string } | null>(null);
+  const irPara = useIrPara();
   const [mostrarErros, setMostrarErros] = useState(false);
   const busca = useBusca(state.leads.filter((l) => l.etapa !== "convertido" && l.etapa !== "perdido"), (l) => [l.nome, l.whatsapp, l.id]);
 
   // ---------- Tela de entrada: de onde partir ----------
-  if (feito) {
-    const v = state.vendas.find((x) => x.id === feito.vendaId);
-    const novo = state.alunos.find((a) => a.id === v?.alunoId);
-    return (
-      <div className="space-y-4">
-        <PageHeader titulo="Matrícula concluída" />
-        <Card title={`${feito.nome} — venda ${feito.vendaId}`}>
-          {novo && <p className="mb-2 inline-flex items-center gap-2 rounded-lg bg-slate-100 px-2.5 py-1 text-sm"><Icone nome="lock" className="h-4 w-4 shrink-0" /> ID do aluno <strong className="font-mono">{novo.codigo}</strong> <span className="text-xs text-slate-500">permanente, não editável</span></p>}
-          <p className="text-sm">Matrícula criada e venda atribuída a <strong>{v && nomeFunc(state, v.negociadorId)}</strong>. Próximos passos do roteiro:</p>
-          <ol className="mt-3 space-y-2 text-sm">
-            {[
-              ["Confirmar recebimento da entrada no caixa", "Fase 3"], ["Gerar recibo", "Fase 3"], ["Gerar contrato e enviar para assinatura", "Fase 3"],
-              ["Anexar documentos e foto do aluno", "Fase 3"], ["Emitir e confirmar taxas iniciais no sistema do Detran", "manual"], ["Agendar exames médico e psicológico", "Fase 4"],
-            ].map(([t, f]) => <li key={t} className="flex items-center gap-2"><span>⬜</span>{t} <Badge tom="baixa">{f}</Badge></li>)}
-          </ol>
-          <p className="mt-3 text-xs text-slate-500">Lista informativa: ainda não gera pendências automáticas (simulado).</p>
-          <button className={`${btnCls} mt-3`} onClick={() => { setFeito(null); setRascunho(null); setPasso(0); setAlcancado(0); }}>Nova matrícula</button>
-        </Card>
-      </div>
-    );
-  }
-
   if (!rascunho) {
     const aprovados = filtrarPorBusca(state.orcamentos.filter((o) => o.status === "aprovado"), busca.q, (o) => { const l = state.leads.find((x) => x.id === o.leadId); return [l?.nome, l?.whatsapp, o.id]; }).resultados;
     const leads = busca.visiveis;
@@ -99,6 +77,7 @@ export function MatriculaWizard() {
   const id: PassoId = PASSOS[passo].id;
   const erros = validarPasso(state, id, r, HOJE);
   const c = totais(state, r);
+  const pl = planoPagamento(state, r);
   const ativos = state.funcionarios.filter((x) => x.ativo);
   const travado = !!r.orcamentoId; // itens vêm do orçamento
   const alunoExistente = state.alunos.find((a) => a.cpf === r.cpf.replace(/\D/g, ""));
@@ -110,13 +89,27 @@ export function MatriculaWizard() {
   const concluir = () => {
     const res = run((s) => finalizarMatricula(s, r, HOJE));
     if (!res.ok) { setErroFinal(res.erro); return; }
-    setFeito({ vendaId: res.id!, nome: r.nome }); setRascunho(null); setErroFinal("");
+    // Matrícula concluída: vai direto para a emissão do contrato dessa matrícula.
+    const venda = res.state.vendas.find((v) => v.id === res.id);
+    const contrato = res.state.fin.contratos.find((ct) => ct.matriculaId === venda?.matriculaId);
+    setRascunho(null); setErroFinal("");
+    irPara("contratos", contrato ? `contrato:${contrato.id}` : undefined);
   };
   const setQtd = (itemId: string, qtd: number) =>
     set({ itens: qtd <= 0 ? r.itens.filter((x) => x.itemId !== itemId) : r.itens.some((x) => x.itemId === itemId) ? r.itens.map((x) => x.itemId === itemId ? { ...x, qtd } : x) : [...r.itens, { itemId, qtd }] });
-  const formaSel = (v: FormaPagamento, on: (f: FormaPagamento) => void) => (
-    <Chips small label="Forma de pagamento" value={v} onChange={on} options={FORMAS.map((f) => ({ id: f.id, label: f.nome }))} />
+  const formaSel = (v: FormaPagamento | "", on: (f: FormaPagamento) => void, formas: typeof FORMAS = FORMAS) => (
+    <Chips small label="Forma de pagamento" value={v || null} onChange={on} options={formas.map((f) => ({ id: f.id, label: f.nome }))} />
   );
+  const FORMAS_ENTRADA = FORMAS.filter((f) => f.id === "dinheiro" || f.id === "pix" || f.id === "cartao");
+  const novoIdLinha = () => Math.max(0, ...r.restante.map((l) => l.id)) + 1;
+  const setLinha = (id: number, patch: Partial<LinhaRascunho>) => set({ restante: r.restante.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
+  const adicionarLinha = () => set({ restante: [...r.restante, { id: novoIdLinha(), forma: "", valor: pl.falta > 0 ? toInput(pl.falta) : "", parcelas: r.restante.length === 0 && r.parcelasOrcamento ? String(r.parcelasOrcamento) : "1", venc: addDays(HOJE, 30) }] });
+  const respostaEntrada = (v: "sim" | "nao") => set(v === "nao" ? { temEntrada: "nao", entrada: "", entradaForma: "" } : { temEntrada: "sim" });
+  const entradaOk = r.temEntrada === "nao" || (r.temEntrada === "sim" && pl.entrada > 0 && pl.entrada <= pl.total && !!r.entradaForma);
+  const mostrarRestante = entradaOk && pl.restanteTotal > 0;
+  const pagto = pagamentoDoRascunho(r, HOJE, pl.entrada);
+  const NOME = Object.fromEntries(FORMAS.map((f) => [f.id, f.nome])) as Record<FormaPagamento, string>;
+  const dm = (d: string) => d.split("-").reverse().join("/");
 
   return (
     <div className="space-y-4">
@@ -205,28 +198,69 @@ export function MatriculaWizard() {
           </div>
         )}
         {id === "pagamento" && (
-          <div className="space-y-4">
-            <p className="text-sm">Total a pagar: <strong>{brl(c.total)}</strong></p>
-            <Secao titulo="Entrada">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Chips small label="Entrada" value={parseBrl(r.entrada) === 0 ? "0" : parseBrl(r.entrada) === Math.round(c.total * 0.3) ? "30" : parseBrl(r.entrada) === Math.round(c.total * 0.5) ? "50" : null}
-                  onChange={(v) => set({ entrada: v === "0" ? "" : toInput(Math.round((c.total * Number(v)) / 100)) })} options={[{ id: "0", label: "Sem entrada" }, { id: "30", label: "30%" }, { id: "50", label: "50%" }]} />
-                <input className={`${inputCls} !w-28`} placeholder="Outro R$" aria-label="Entrada em reais" value={r.entrada} onChange={(e) => set({ entrada: e.target.value })} />
-              </div>
-              {c.entrada > 0 && <><p className="text-xs text-slate-500">Como paga a entrada?</p>{formaSel(r.entradaForma, (f) => set({ entradaForma: f }))}</>}
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3">
+              <p className="text-sm">Total a pagar: <strong className="text-lg">{brl(pl.total)}</strong></p>
+              {entradaOk && <p className={`text-sm font-medium ${erros.length === 0 ? "text-emerald-700" : pl.falta < 0 ? "text-red-700" : "text-amber-700"}`}>{erros.length === 0 ? "Pagamento completo ✓" : pl.falta > 0 ? `Falta distribuir ${brl(pl.falta)}` : pl.falta < 0 ? `Passou do total em ${brl(-pl.falta)}` : "Valores fechados: falta completar os campos abaixo"}</p>}
+            </div>
+
+            <Secao n={1} titulo="Vai ter entrada?">
+              <Chips small label="Entrada" value={r.temEntrada || null} onChange={respostaEntrada} options={[{ id: "sim", label: "Sim" }, { id: "nao", label: "Não" }]} />
+              {r.temEntrada === "sim" && (
+                <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="block text-xs text-slate-500">Valor da entrada (R$)
+                      <input className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={r.entrada} onChange={(e) => set({ entrada: e.target.value })} />
+                    </label>
+                    {[30, 50].map((pc) => <button key={pc} type="button" className={`${btn2Cls} !py-2`} onClick={() => set({ entrada: toInput(Math.round((pl.total * pc) / 100)) })}>{pc}% ({brl(Math.round((pl.total * pc) / 100))})</button>)}
+                  </div>
+                  {pl.entrada > pl.total && <p className="text-xs text-red-700">A entrada não pode ser maior que o total.</p>}
+                  {pl.entrada > 0 && pl.entrada <= pl.total && (<><p className="text-xs text-slate-500">Como a entrada será paga?</p>{formaSel(r.entradaForma, (f) => set({ entradaForma: f }), FORMAS_ENTRADA)}</>)}
+                </div>
+              )}
             </Secao>
-            {c.restante > 0 && (
-              <Secao titulo="Restante">
-                <p className="text-xs text-slate-500">Em quantas parcelas?</p>
-                <Chips small label="Parcelas" value={r.parcelas} onChange={(v) => set({ parcelas: v })} options={["1", "2", "3", "6", "10", "12"].map((p) => ({ id: p, label: `${p}x` }))} />
-                <p className="text-xs text-slate-500">Forma de pagamento do restante</p>
-                {formaSel(r.restanteForma, (f) => set({ restanteForma: f }))}
+
+            {mostrarRestante && (
+              <Secao n={2} titulo={`Como pagar o restante (${brl(pl.restanteTotal)})?`}>
+                {r.restante.map((l, i) => (
+                  <div key={l.id} className="space-y-3 rounded-xl border border-slate-200 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-800">Pagamento {i + 1}</p>
+                      <button type="button" className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-red-700" onClick={() => set({ restante: r.restante.filter((x) => x.id !== l.id) })}>Remover</button>
+                    </div>
+                    {formaSel(l.forma, (f) => setLinha(l.id, { forma: f, venc: f === "dinheiro" || f === "pix" || f === "cartao" ? (Number(l.parcelas) > 1 ? addDays(HOJE, 30) : HOJE) : addDays(HOJE, 30) }))}
+                    {l.forma && (
+                      <div className="flex flex-wrap items-end gap-3">
+                        <label className="block text-xs text-slate-500">Valor (R$)
+                          <input className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={l.valor} onChange={(e) => setLinha(l.id, { valor: e.target.value })} />
+                        </label>
+                        <label className="block text-xs text-slate-500">Parcelas
+                          <select className={`${inputCls} !w-24`} value={l.parcelas} onChange={(e) => setLinha(l.id, { parcelas: e.target.value })}>
+                            {Array.from({ length: 36 }, (_, k) => String(k + 1)).map((n) => <option key={n} value={n}>{n === "1" ? "À vista" : `${n}x`}</option>)}
+                          </select>
+                        </label>
+                        <label className="block text-xs text-slate-500">{Number(l.parcelas) > 1 ? "Vencimento da 1ª parcela" : "Vencimento"}
+                          <input type="date" className={`${inputCls} !w-44`} value={l.venc} onChange={(e) => setLinha(l.id, { venc: e.target.value })} />
+                        </label>
+                        {pl.falta !== 0 && <button type="button" className={`${btn2Cls} !py-2`} onClick={() => setLinha(l.id, { valor: toInput(Math.max(0, parseBrl(l.valor) + pl.falta)) })}>Usar o que falta</button>}
+                      </div>
+                    )}
+                    {l.forma && Number(l.parcelas) > 1 && parseBrl(l.valor) > 0 && <p className="text-xs text-slate-500">{l.parcelas}x de cerca de {brl(Math.floor(parseBrl(l.valor) / Number(l.parcelas)))}, uma a cada 30 dias.</p>}
+                  </div>
+                ))}
+                {pl.falta > 0 && <button type="button" className={btn2Cls} onClick={adicionarLinha}>{r.restante.length === 0 ? "+ Escolher a forma de pagamento" : `+ Adicionar mais (falta ${brl(pl.falta)})`}</button>}
               </Secao>
             )}
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
-              Entrada {brl(c.entrada)}{c.valoresParcelas.length ? ` + ${c.valoresParcelas.length}x (1ª de ${brl(c.valoresParcelas[0])}, demais ${brl(c.valoresParcelas[c.valoresParcelas.length - 1])})` : ""}
-            </p>
-            <p className="text-xs text-slate-500">Aqui se registra a condição combinada. O recebimento só é confirmado pelo caixa (Fase 3) — Pix ou comprovante não equivalem a confirmação.</p>
+
+            {erros.length === 0 && (
+              <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                <p className="mb-1 font-semibold">Pagamento combinado</p>
+                <ul className="space-y-0.5">
+                  {(pagto.linhas ?? []).map((l, i) => <li key={i}>{l.entrada ? "Entrada" : l.parcelas > 1 ? `${l.parcelas}x` : "À vista"} — {NOME[l.forma]} · <strong>{brl(l.valorCents)}</strong>{!l.entrada && ` · vence ${dm(l.vencimento)}`}</li>)}
+                </ul>
+              </div>
+            )}
+            <p className="text-xs text-slate-500">Aqui se registra a condição combinada. O recebimento só é confirmado pelo caixa — Pix ou comprovante não equivalem a confirmação.</p>
           </div>
         )}
         {id === "responsaveis" && (
@@ -249,7 +283,7 @@ export function MatriculaWizard() {
             <dt className="text-slate-500">Processo</dt><dd>Categoria {r.categoria} · {r.tipoProcesso} · {r.unidade}</dd>
             <dt className="text-slate-500">Itens</dt><dd>{r.itens.map((l) => `${l.qtd}x ${state.catalogo.find((x) => x.id === l.itemId)?.nome}`).join("; ")}</dd>
             <dt className="text-slate-500">Valores</dt><dd>Comercial {brl(c.comercialLiquido)} + taxas {brl(c.taxas)} = <strong>{brl(c.total)}</strong></dd>
-            <dt className="text-slate-500">Pagamento</dt><dd>Entrada {brl(c.entrada)} ({r.entradaForma}) + {c.valoresParcelas.length}x ({r.restanteForma})</dd>
+            <dt className="text-slate-500">Pagamento</dt><dd>{(pagto.linhas ?? []).map((l) => `${l.entrada ? "Entrada" : l.parcelas > 1 ? `${l.parcelas}x` : "À vista"} ${brl(l.valorCents)} (${NOME[l.forma]})`).join(" + ")}</dd>
             <dt className="text-slate-500">Autoria</dt><dd>Negociador {nomeFunc(state, r.negociadorId)} · operador {nomeFunc(state, r.operadorId)} · caixa {nomeFunc(state, r.caixaId)}</dd>
           </dl>
         )}
@@ -263,7 +297,9 @@ export function MatriculaWizard() {
           <button className={btn2Cls} disabled={passo === 0} onClick={() => { setPasso(passo - 1); setMostrarErros(false); }}>← Voltar</button>
           {id === "revisao"
             ? <button className={btnCls} disabled={erros.length > 0} onClick={concluir}>Concluir matrícula</button>
-            : <button className={btnCls} onClick={avancar}>Avançar →</button>}
+            : id === "pagamento" && erros.length > 0
+              ? <p className="max-w-sm self-center text-right text-xs text-slate-500">Para avançar: {erros[0]}</p>
+              : <button className={btnCls} onClick={avancar}>Avançar →</button>}
         </div>
       </Card>
     </div>
