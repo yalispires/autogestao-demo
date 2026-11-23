@@ -149,7 +149,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
             </Link>
           )}
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-4 pb-32 md:p-8 md:pb-32"><Fragment key={pronto ? "dados" : "inicial"}>{children}</Fragment></main>
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-4 pb-32 md:p-8 md:pb-32"><Fragment key={`${pronto ? "dados" : "inicial"}:${path}`}>{children}</Fragment></main>
         {perfil.id === "instrutor" && (
           <nav aria-label="Menu do instrutor" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur md:hidden">
             {perfil.nav.map((n) => {

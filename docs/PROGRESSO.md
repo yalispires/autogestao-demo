@@ -484,3 +484,6 @@ Planejamento, decisões e blocos: `docs/FASE6-DIAGNOSTICO.md`. Fórmulas: `docs/
 ## Contrato direto e telas que recomeçam do zero
 - Pendência de contrato: "Abrir contrato do aluno" vai direto à tela de emissão daquele contrato (aluno já selecionado, sem digitar nome).
 - Ao sair de uma tela e voltar, ela abre como na primeira vez: a ficha do aluno aberta e o rascunho de matrícula não ficam guardados na navegação (`store.tsx`). Os dados salvos (alunos, vendas, etc.) não são afetados.
+
+## Cada tela abre como um F5
+O conteúdo da tela é recriado a cada troca de página (`AppShell.tsx`, chave por caminho): busca digitada, formulário preenchido e filtros não sobrevivem à navegação. Os dados salvos continuam. Efeito colateral intencional: um formulário a meio é perdido ao sair da tela.
