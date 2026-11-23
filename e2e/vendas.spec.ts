@@ -6,11 +6,17 @@ test.beforeEach(async ({ page }) => { await comDemo(page); });
 test("venda rápida: vende um item avulso para um aluno cadastrado", async ({ page }) => {
   await abrir(page, "/gestor/venda-rapida");
   const antes = (await estado(page)).vendas.length;
+  // A venda rápida abre só com a 1ª pergunta; cada etapa aparece quando a anterior está respondida.
+  await expect(page.getByText("O que está vendendo?")).toHaveCount(0);
+  await page.getByLabel("Tipo de cliente", { exact: true }).selectOption({ label: "Aluno já cadastrado" });
   await page.getByPlaceholder(/Nome, CPF ou ID/).fill("*");
   await page.getByRole("button", { name: /Joana Alves/ }).first().click();
+  await expect(page.getByText("O que está vendendo?")).toBeVisible();
+  await expect(page.getByText("Contratado por")).toHaveCount(0);
+  await page.getByLabel("Tipo de item", { exact: true }).selectOption({ label: "Item de serviço" });
   await page.getByLabel("Item de serviço").selectOption({ label: "SIMULADO IMPRESSO — R$ 80,00" });
   await page.getByRole("button", { name: "Adicionar" }).click();
-  await page.getByRole("button", { name: "Marcos" }).click();
+  await page.getByLabel("Contratado por", { exact: true }).selectOption({ label: "Marcos" });
   await page.getByRole("button", { name: "Registrar venda" }).click();
   await expect.poll(async () => (await estado(page)).vendas.length).toBe(antes + 1);
   const v = (await estado(page)).vendas.at(-1);
@@ -73,6 +79,6 @@ test("autoria das vendas e contratos listam registros", async ({ page }) => {
   await abrir(page, "/gestor/vendas");
   await expect(page.locator("main")).toContainText(/Venda|venda/);
   await abrir(page, "/gestor/contratos");
-  await page.getByRole("button", { name: "A assinar" }).click();
+  await page.getByLabel("Filtro", { exact: true }).selectOption({ label: "A assinar" });
   await expect(page.getByText(/Digite pelo menos 3 letras|resultado/)).toBeVisible();
 });

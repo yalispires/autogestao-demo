@@ -57,8 +57,9 @@ test("gerente restrito a uma unidade só vê essa unidade no painel", async ({ p
   await abrir(page, "/gestor/configuracoes");
   await page.getByLabel("Norte", { exact: true }).check();
   await abrir(page, "/gerente/indicadores");
-  await expect(page.getByRole("button", { name: "Norte" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Empresa toda" })).toHaveCount(0);
+  const unidade = page.getByLabel("Unidade", { exact: true });
+  await expect(unidade).toHaveValue(/Norte/);
+  await expect(unidade.locator("option", { hasText: "Empresa toda" })).toHaveCount(0);
 });
 
 test("celular: painel e relatórios sem rolagem lateral", async ({ page }) => {

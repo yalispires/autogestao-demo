@@ -22,7 +22,7 @@ export const catalogoPadrao: ItemCatalogo[] = [
   ];
 
 export const regrasPadrao: Regras = {
-    prazoDesmarcarHoras: 24, maxAulasDia: 2, maxConsecutivas: 2,
+    prazoDesmarcarHoras: 24, diasFuncionamento: [1, 2, 3, 4, 5], horaFechamento: "18:00", alunoPodeDesmarcar: false, maxDesmarcacoesAlunoMes: 0, maxAulasDia: 2, maxConsecutivas: 2,
     simultaneasPorCategoria: { A: 1, ACC: 1, SIMULADOR: 1 },
     maxAulasPorCategoria: { A: 0, B: 0, C: 0, D: 0, E: 0, ACC: 0 },
     aulasMinimasParaExamePratico: 0, atendentePodeRetroativo: false, exigirTeoricoParaAula: true, exigirMedicoParaTeorico: true, exigirProcessoNoExame: false, indicadoPorObrigatorio: false,

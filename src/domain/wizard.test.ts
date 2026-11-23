@@ -130,7 +130,7 @@ describe("pagamento da matrícula: aparece conforme a pessoa escolhe", () => {
     expect(cobr[2].vencimento).toBe(addDays(cobr[1].vencimento, 30));
     expect(v.pagamento).toMatchObject({ entradaCents: 50000, entradaForma: "pix", parcelas: 5, restanteForma: "boleto" });
     expect(v.pagamento!.linhas).toHaveLength(3);
-    expect(pagamentoDoRascunho(r, HOJE, 50000).linhas![0]).toMatchObject({ entrada: true, forma: "pix", vencimento: HOJE });
+    expect(pagamentoDoRascunho(r, HOJE).linhas![0]).toMatchObject({ entrada: true, forma: "pix", vencimento: HOJE });
   });
   it("não deixa concluir com o pagamento incompleto", () => {
     expect(finalizarMatricula(seed, { ...base(), temEntrada: "nao" }, HOJE)).toMatchObject({ ok: false });

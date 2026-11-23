@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Icone } from "@/components/Icone";
 import { iconeDe } from "@/lib/menu";
 import { brl } from "@/lib/money";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 
 /** Título de página: um título claro, uma linha de apoio e ações à direita. */
 export function PageHeader({ titulo, subtitulo, acoes }: { titulo: string; subtitulo?: string; acoes?: ReactNode }) {
@@ -71,25 +71,57 @@ export function Simulado({ children }: { children: ReactNode }) {
   );
 }
 
-// ---------- Componentes de botão ----------
-export function Chips<T extends string>({ options, value, onChange, label, small }: {
-  options: { id: T; label: ReactNode }[]; value: T | null; onChange: (v: T) => void; label?: string; small?: boolean;
+// ---------- Escolhas: lista suspensa ----------
+/** Texto puro de um rótulo (que pode ter ícone ou negrito), para usar dentro de uma lista suspensa. */
+function textoDe(n: ReactNode): string {
+  if (n === null || n === undefined || typeof n === "boolean") return "";
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(textoDe).join("");
+  if (isValidElement(n)) return textoDe((n.props as { children?: ReactNode }).children);
+  return "";
+}
+
+/**
+ * Escolha entre opções, como LISTA SUSPENSA (antes eram botões soltos na tela).
+ * Sem valor escolhido (value = null), mostra "Selecione…". O nome continua "Chips" para não mexer em todas as telas.
+ * Use `botoes` só onde botões forem mesmo melhores.
+ */
+export function Chips<T extends string>({ options, value, onChange, label, small, botoes }: {
+  options: { id: T; label: ReactNode }[]; value: T | null; onChange: (v: T) => void; label?: string; small?: boolean; botoes?: boolean;
 }) {
+  if (botoes) {
+    return (
+      <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <button
+            type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onChange(o.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 font-medium transition active:scale-[.97] ${small ? "py-1 text-xs" : "py-1.5 text-sm"} ${
+              o.id === value ? "border-transparent bg-orange-600 text-white" : "border-slate-200 bg-white text-slate-700 shadow-sm hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-700"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  // Valor que não está entre as opções (ex.: um prazo digitado à mão) aparece como "Selecione…", nunca como a 1ª opção.
+  const escolhido = value !== null && options.some((o) => o.id === value) ? value : null;
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
-      {options.map((o) => (
-        <button
-          type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onChange(o.id)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 font-medium transition active:scale-[.97] ${small ? "py-1 text-xs" : "py-1.5 text-sm"} ${
-            o.id === value ? "border-transparent bg-orange-600 text-white" : "border-slate-200 bg-white text-slate-700 shadow-sm hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-700"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <label className="inline-flex max-w-full items-center gap-2">
+      {label && <span className="shrink-0 text-xs font-medium text-slate-500">{label}</span>}
+      <select
+        aria-label={label} value={escolhido ?? NENHUM}
+        onChange={(e) => { if (e.target.value !== NENHUM) onChange(e.target.value as T); }}
+        className={`min-w-[9rem] max-w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-800 shadow-sm transition hover:border-orange-300 focus-visible:outline-2 focus-visible:outline-orange-500 ${small ? "py-1.5 text-xs" : "py-2 text-sm"} ${escolhido === null ? "text-slate-500" : ""}`}
+      >
+        {escolhido === null && <option value={NENHUM}>Selecione…</option>}
+        {options.map((o) => <option key={o.id} value={o.id}>{textoDe(o.label).replace(/\s+/g, " ").trim()}</option>)}
+      </select>
+    </label>
   );
 }
+const NENHUM = "__nenhum__";
 
 export function Secao({ n, titulo, children }: { n?: number; titulo: string; children: ReactNode }) {
   return (

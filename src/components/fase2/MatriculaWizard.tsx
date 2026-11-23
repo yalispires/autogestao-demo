@@ -1,13 +1,12 @@
 "use client";
 import { useState } from "react";
-import { addDays } from "@/lib/money";
 import { Card, Chips, ItemTile, Secao, Simulado, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
 import { HOJE } from "@/domain/relogio";
 import {
-  FORMAS, PASSOS, finalizarMatricula, novoRascunho, pagamentoDoRascunho, planoPagamento, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
-  type LinhaRascunho, type PassoId, type Rascunho,
+  FORMAS, PASSOS, finalizarMatricula, novoRascunho, pagamentoDoRascunho, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
+  type PassoId, type Rascunho,
 } from "@/domain/wizard";
 import type { FormaPagamento } from "@/domain/types";
 import { brl, parseBrl, primeiroNome, toInput } from "@/lib/money";
@@ -16,6 +15,7 @@ import { unidadesLista } from "@/domain/cadastro";
 import { CampoCep, CampoNaturalidade } from "@/components/CamposLocalidade";
 import { UFS_BR } from "@/lib/localidades";
 import { btn2Cls, btnCls, inputCls, nomeFunc, useIrPara, useStore } from "./store";
+import { PagamentoEmEtapas } from "@/components/fase3/PagamentoEmEtapas";
 
 
 function Campo({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
@@ -77,7 +77,6 @@ export function MatriculaWizard() {
   const id: PassoId = PASSOS[passo].id;
   const erros = validarPasso(state, id, r, HOJE);
   const c = totais(state, r);
-  const pl = planoPagamento(state, r);
   const ativos = state.funcionarios.filter((x) => x.ativo);
   const travado = !!r.orcamentoId; // itens vêm do orçamento
   const alunoExistente = state.alunos.find((a) => a.cpf === r.cpf.replace(/\D/g, ""));
@@ -97,19 +96,8 @@ export function MatriculaWizard() {
   };
   const setQtd = (itemId: string, qtd: number) =>
     set({ itens: qtd <= 0 ? r.itens.filter((x) => x.itemId !== itemId) : r.itens.some((x) => x.itemId === itemId) ? r.itens.map((x) => x.itemId === itemId ? { ...x, qtd } : x) : [...r.itens, { itemId, qtd }] });
-  const formaSel = (v: FormaPagamento | "", on: (f: FormaPagamento) => void, formas: typeof FORMAS = FORMAS) => (
-    <Chips small label="Forma de pagamento" value={v || null} onChange={on} options={formas.map((f) => ({ id: f.id, label: f.nome }))} />
-  );
-  const FORMAS_ENTRADA = FORMAS.filter((f) => f.id === "dinheiro" || f.id === "pix" || f.id === "cartao");
-  const novoIdLinha = () => Math.max(0, ...r.restante.map((l) => l.id)) + 1;
-  const setLinha = (id: number, patch: Partial<LinhaRascunho>) => set({ restante: r.restante.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
-  const adicionarLinha = () => set({ restante: [...r.restante, { id: novoIdLinha(), forma: "", valor: pl.falta > 0 ? toInput(pl.falta) : "", parcelas: r.restante.length === 0 && r.parcelasOrcamento ? String(r.parcelasOrcamento) : "1", venc: addDays(HOJE, 30) }] });
-  const respostaEntrada = (v: "sim" | "nao") => set(v === "nao" ? { temEntrada: "nao", entrada: "", entradaForma: "" } : { temEntrada: "sim" });
-  const entradaOk = r.temEntrada === "nao" || (r.temEntrada === "sim" && pl.entrada > 0 && pl.entrada <= pl.total && !!r.entradaForma);
-  const mostrarRestante = entradaOk && pl.restanteTotal > 0;
-  const pagto = pagamentoDoRascunho(r, HOJE, pl.entrada);
+  const pagto = pagamentoDoRascunho(r, HOJE);
   const NOME = Object.fromEntries(FORMAS.map((f) => [f.id, f.nome])) as Record<FormaPagamento, string>;
-  const dm = (d: string) => d.split("-").reverse().join("/");
 
   return (
     <div className="space-y-4">
@@ -198,68 +186,8 @@ export function MatriculaWizard() {
           </div>
         )}
         {id === "pagamento" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3">
-              <p className="text-sm">Total a pagar: <strong className="text-lg">{brl(pl.total)}</strong></p>
-              {entradaOk && <p className={`text-sm font-medium ${erros.length === 0 ? "text-emerald-700" : pl.falta < 0 ? "text-red-700" : "text-amber-700"}`}>{erros.length === 0 ? "Pagamento completo ✓" : pl.falta > 0 ? `Falta distribuir ${brl(pl.falta)}` : pl.falta < 0 ? `Passou do total em ${brl(-pl.falta)}` : "Valores fechados: falta completar os campos abaixo"}</p>}
-            </div>
-
-            <Secao n={1} titulo="Vai ter entrada?">
-              <Chips small label="Entrada" value={r.temEntrada || null} onChange={respostaEntrada} options={[{ id: "sim", label: "Sim" }, { id: "nao", label: "Não" }]} />
-              {r.temEntrada === "sim" && (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-3">
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="block text-xs text-slate-500">Valor da entrada (R$)
-                      <input className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={r.entrada} onChange={(e) => set({ entrada: e.target.value })} />
-                    </label>
-                    {[30, 50].map((pc) => <button key={pc} type="button" className={`${btn2Cls} !py-2`} onClick={() => set({ entrada: toInput(Math.round((pl.total * pc) / 100)) })}>{pc}% ({brl(Math.round((pl.total * pc) / 100))})</button>)}
-                  </div>
-                  {pl.entrada > pl.total && <p className="text-xs text-red-700">A entrada não pode ser maior que o total.</p>}
-                  {pl.entrada > 0 && pl.entrada <= pl.total && (<><p className="text-xs text-slate-500">Como a entrada será paga?</p>{formaSel(r.entradaForma, (f) => set({ entradaForma: f }), FORMAS_ENTRADA)}</>)}
-                </div>
-              )}
-            </Secao>
-
-            {mostrarRestante && (
-              <Secao n={2} titulo={`Como pagar o restante (${brl(pl.restanteTotal)})?`}>
-                {r.restante.map((l, i) => (
-                  <div key={l.id} className="space-y-3 rounded-xl border border-slate-200 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-800">Pagamento {i + 1}</p>
-                      <button type="button" className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-red-700" onClick={() => set({ restante: r.restante.filter((x) => x.id !== l.id) })}>Remover</button>
-                    </div>
-                    {formaSel(l.forma, (f) => setLinha(l.id, { forma: f, venc: f === "dinheiro" || f === "pix" || f === "cartao" ? (Number(l.parcelas) > 1 ? addDays(HOJE, 30) : HOJE) : addDays(HOJE, 30) }))}
-                    {l.forma && (
-                      <div className="flex flex-wrap items-end gap-3">
-                        <label className="block text-xs text-slate-500">Valor (R$)
-                          <input className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={l.valor} onChange={(e) => setLinha(l.id, { valor: e.target.value })} />
-                        </label>
-                        <label className="block text-xs text-slate-500">Parcelas
-                          <select className={`${inputCls} !w-24`} value={l.parcelas} onChange={(e) => setLinha(l.id, { parcelas: e.target.value })}>
-                            {Array.from({ length: 36 }, (_, k) => String(k + 1)).map((n) => <option key={n} value={n}>{n === "1" ? "À vista" : `${n}x`}</option>)}
-                          </select>
-                        </label>
-                        <label className="block text-xs text-slate-500">{Number(l.parcelas) > 1 ? "Vencimento da 1ª parcela" : "Vencimento"}
-                          <input type="date" className={`${inputCls} !w-44`} value={l.venc} onChange={(e) => setLinha(l.id, { venc: e.target.value })} />
-                        </label>
-                        {pl.falta !== 0 && <button type="button" className={`${btn2Cls} !py-2`} onClick={() => setLinha(l.id, { valor: toInput(Math.max(0, parseBrl(l.valor) + pl.falta)) })}>Usar o que falta</button>}
-                      </div>
-                    )}
-                    {l.forma && Number(l.parcelas) > 1 && parseBrl(l.valor) > 0 && <p className="text-xs text-slate-500">{l.parcelas}x de cerca de {brl(Math.floor(parseBrl(l.valor) / Number(l.parcelas)))}, uma a cada 30 dias.</p>}
-                  </div>
-                ))}
-                {pl.falta > 0 && <button type="button" className={btn2Cls} onClick={adicionarLinha}>{r.restante.length === 0 ? "+ Escolher a forma de pagamento" : `+ Adicionar mais (falta ${brl(pl.falta)})`}</button>}
-              </Secao>
-            )}
-
-            {erros.length === 0 && (
-              <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                <p className="mb-1 font-semibold">Pagamento combinado</p>
-                <ul className="space-y-0.5">
-                  {(pagto.linhas ?? []).map((l, i) => <li key={i}>{l.entrada ? "Entrada" : l.parcelas > 1 ? `${l.parcelas}x` : "À vista"} — {NOME[l.forma]} · <strong>{brl(l.valorCents)}</strong>{!l.entrada && ` · vence ${dm(l.vencimento)}`}</li>)}
-                </ul>
-              </div>
-            )}
+          <div className="space-y-4">
+            <PagamentoEmEtapas total={c.total} value={r} onChange={set} hoje={HOJE} />
             <p className="text-xs text-slate-500">Aqui se registra a condição combinada. O recebimento só é confirmado pelo caixa — Pix ou comprovante não equivalem a confirmação.</p>
           </div>
         )}

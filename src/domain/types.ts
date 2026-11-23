@@ -281,6 +281,14 @@ export interface PreItem { id: string; alunoId: string; tipo: "teorico" | "prati
 /** Regras configuráveis por empresa. Valores iniciais ILUSTRATIVOS (decisões pendentes: política de cancelamento etc.). */
 export interface Regras {
   prazoDesmarcarHoras: number;       // desmarcar com menos que isso exige autorização
+  /** Dias da semana em que a empresa funciona (0 = domingo ... 6 = sábado). Ausente = todos os dias. O prazo de desmarcar não cai em dia sem expediente. */
+  diasFuncionamento?: number[];
+  /** Hora em que a empresa fecha (HH:MM). Se o prazo cair num dia sem expediente, ele recua para este horário do último dia útil. Padrão 18:00. */
+  horaFechamento?: string;
+  /** O aluno pode desmarcar a própria aula pelo portal, dentro do prazo. Desligado por padrão (precisa de login real). */
+  alunoPodeDesmarcar?: boolean;
+  /** Limite de desmarcações pelo aluno por mês (0 ou ausente = sem limite). */
+  maxDesmarcacoesAlunoMes?: number;
   maxAulasDia: number;               // por aluno
   maxConsecutivas: number;           // aulas seguidas por aluno
   simultaneasPorCategoria: Record<string, number>; // quantas aulas do mesmo instrutor ao mesmo tempo (ex.: moto)

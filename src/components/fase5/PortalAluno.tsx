@@ -11,10 +11,11 @@ import type { Aluno } from "@/domain/types";
 import { arquivos, tamanhoLegivel } from "@/lib/arquivos";
 import { rotuloCambio, rotuloModalidade } from "@/lib/categorias";
 import { brl } from "@/lib/money";
-import { useStore } from "@/components/fase2/store";
+import { Aviso, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { EtapasAluno } from "@/components/fase4/Resumos";
 import { diaLabel, nomeCurto } from "@/components/fase4/shared";
+import { DesmarcarAula } from "./DesmarcarAula";
 
 /** O aluno "logado" (na demonstração, escolhido no topo). Cada aluno só enxerga os PRÓPRIOS dados. */
 function useAlunoLogado(): Aluno | null {
@@ -97,6 +98,7 @@ export function AlunoProcesso() {
 export function AlunoAulasExames() {
   const { state } = useStore();
   const aluno = useAlunoLogado();
+  const [aviso, setAviso] = useState("");
   if (!aluno) return <SemAluno />;
   const sd = saldoAluno(state, aluno.id, HOJE);
   const aulas = aulasDoAluno(state, aluno.id);
@@ -120,6 +122,7 @@ export function AlunoAulasExames() {
       </div>
       {sd.bloqueadas > 0 && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-900 ring-1 ring-amber-200">Algumas aulas ainda não foram liberadas: elas dependem do pagamento e das etapas do processo. Em caso de dúvida, fale com a secretaria.</p>}
 
+      {aviso && <Aviso msg={aviso} ok />}
       <Card title={`Próximas aulas (${futuras.length})`}>
         {futuras.length === 0 && <p className="text-sm text-slate-500">Nenhuma aula marcada. Peça à secretaria para agendar.</p>}
         <ul className="divide-y divide-slate-100">
@@ -127,10 +130,11 @@ export function AlunoAulasExames() {
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
               <span><strong>{diaLabel(a.data)} · {a.hora}</strong><span className="block text-xs text-slate-500">{instr(a.instrutorId)} · {veic(a.veiculoId) ? nomeCurto(veic(a.veiculoId)!) : "—"} · {a.cidade}</span></span>
               <Badge tom="info">marcada</Badge>
+              <DesmarcarAula aula={a} alunoId={aluno.id} onFeito={setAviso} />
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-slate-500">Para desmarcar ou remarcar, fale com a secretaria (há um prazo mínimo definido pela autoescola).</p>
+        <p className="mt-2 text-xs text-slate-500">{state.config.alunoPodeDesmarcar ? "Para remarcar para outro horário, fale com a secretaria." : "Para desmarcar ou remarcar, fale com a secretaria (há um prazo mínimo definido pela autoescola)."}</p>
       </Card>
 
       <Card title={`Exames (${exames.length})`}>

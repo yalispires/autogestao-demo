@@ -4,7 +4,7 @@ import { temPermissao } from "./permissoes";
 import { HOJE } from "./relogio";
 import { rotuloCategoria, rotuloModalidade } from "../lib/categorias";
 import { cambioDo, creditoServe } from "./cambio";
-import { addMin, diaSemana, hhmmDe, HORA_RE, minDoDia, ts } from "../lib/tempo";
+import { addMin, diaSemana, hhmmDe, HORA_RE, minDoDia, ts, tsDe } from "../lib/tempo";
 import { addMonths, carteira, consumirCredito, contratoVencido, podeAgendar, recebidoDaVenda } from "./finance";
 import { dentroDaGrade, duracaoViagemMin, instrutorFora, instrutorOcupadoPorViagem, localizacaoVeiculo, motoristaEmViagem, veiculoNaCidade } from "./frota";
 import { type Aula, type Cambio, type Cidade, type Exame, type Regras, type Resultado, type ServicoCredito, type State, type StatusAula, type TipoExame, type Veiculo } from "./types";
@@ -217,7 +217,32 @@ export function agendarAula(s: State, d: DadosAula): Resultado {
   return ok({ ...st, agenda: { ...st.agenda, aulas: [...st.agenda.aulas, aula] } }, id);
 }
 
-/** Desmarcar com menos horas que o prazo exige autorização de gerente/gestor. Devolve o crédito (política provisória — decisão 7). */
+export const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/**
+ * Até quando dá para desmarcar uma aula. É o horário da aula menos o prazo (ex.: 12 h). Se esse limite cair num dia em que a empresa
+ * não funciona, ele recua para o fechamento do último dia de funcionamento (ex.: aula de segunda 07:00 → sexta 18:00).
+ */
+export function prazoLimite(s: State, a: { data: string; hora: string }): { limite: string; ajustado: boolean } {
+  const bruto = addMin(a.data, a.hora, -s.config.prazoDesmarcarHoras * 60);
+  const dias = s.config.diasFuncionamento;
+  if (!dias || dias.length === 0 || dias.includes(diaSemana(bruto.data))) return { limite: `${bruto.data} ${bruto.hora}`, ajustado: false };
+  let d = bruto.data;
+  for (let i = 0; i < 8; i++) {
+    d = addMin(d, "12:00", -24 * 60).data;
+    if (dias.includes(diaSemana(d))) return { limite: `${d} ${s.config.horaFechamento ?? "18:00"}`, ajustado: true };
+  }
+  return { limite: `${bruto.data} ${bruto.hora}`, ajustado: false };
+}
+const dmHm = (limite: string) => `${limite.slice(8, 10)}/${limite.slice(5, 7)} às ${limite.slice(11, 16)}`;
+const textoLimite = (s: State, a: { data: string; hora: string }) => { const p = prazoLimite(s, a); return `${p.ajustado ? "contando só os dias de funcionamento, " : ""}o limite era ${dmHm(p.limite)}`; };
+/** Ainda dá para desmarcar sem autorização? (limite = quando acaba o prazo) */
+export function noPrazoDeDesmarcar(s: State, a: { data: string; hora: string }, agora: string): { dentro: boolean; limite: string; ajustado: boolean } {
+  const p = prazoLimite(s, a);
+  return { dentro: tsDe(p.limite) >= ts(agora.slice(0, 10), agora.slice(11, 16)), ...p };
+}
+
+/** Desmarcar depois do limite exige autorização de gerente/gestor. Devolve o crédito (política provisória — decisão 7). */
 export function cancelarAula(s: State, aulaId: string, o: { agora: string; justificativa: string; porId: string; autorizadoPorId?: string }): Resultado {
   const a = s.agenda.aulas.find((x) => x.id === aulaId);
   if (!a || a.status !== "agendada") return erro("Só aulas agendadas podem ser canceladas.");
@@ -225,8 +250,8 @@ export function cancelarAula(s: State, aulaId: string, o: { agora: string; justi
   const horas = (ts(a.data, a.hora) - ts(o.agora.slice(0, 10), o.agora.slice(11, 16))) / 60;
   const retro = a.data < o.agora.slice(0, 10);
   if (retro && !podeRetroativo(s, o.porId, o.autorizadoPorId)) return erro(MSG_RETRO);
-  if (!retro && horas < s.config.prazoDesmarcarHoras && !(o.autorizadoPorId && gerencia(s, o.autorizadoPorId))) {
-    return erro(`Prazo para desmarcar: ${s.config.prazoDesmarcarHoras} h. Faltam ${Math.max(0, Math.floor(horas))} h — peça autorização de gerente/gestor.`);
+  if (!retro && !noPrazoDeDesmarcar(s, a, o.agora).dentro && !(o.autorizadoPorId && gerencia(s, o.autorizadoPorId))) {
+    return erro(`Prazo para desmarcar: ${s.config.prazoDesmarcarHoras} h (${textoLimite(s, a)}). Faltam ${Math.max(0, Math.floor(horas))} h — peça autorização de gerente/gestor.`);
   }
   const creditos = s.fin.creditos.map((c) => ({ ...c }));
   const vei = s.frota.veiculos.find((v) => v.id === a.veiculoId);
@@ -281,8 +306,8 @@ export function moverAula(s: State, aulaId: string, d: DadosMover): Resultado {
   const retro = a.data < d.agora.slice(0, 10);
   if (retro && !podeRetroativo(s, d.porId, d.autorizadoPorId)) return erro(MSG_RETRO);
   const soInstrutor = a.data === d.data && a.hora === d.hora && veiculoId === a.veiculoId; // trocar só o instrutor não muda o horário do aluno
-  if (!retro && !soInstrutor && horas < s.config.prazoDesmarcarHoras && !gerencia(s, d.porId) && !(d.autorizadoPorId && gerencia(s, d.autorizadoPorId))) {
-    return erro(`Prazo para remarcar: ${s.config.prazoDesmarcarHoras} h antes da aula. Faltam ${Math.max(0, Math.floor(horas))} h — peça autorização de gerente/gestor.`);
+  if (!retro && !soInstrutor && !noPrazoDeDesmarcar(s, a, d.agora).dentro && !gerencia(s, d.porId) && !(d.autorizadoPorId && gerencia(s, d.autorizadoPorId))) {
+    return erro(`Prazo para remarcar: ${s.config.prazoDesmarcarHoras} h antes da aula (${textoLimite(s, a)}). Faltam ${Math.max(0, Math.floor(horas))} h — peça autorização de gerente/gestor.`);
   }
   // tira a aula (devolvendo o crédito) e marca de novo no horário novo
   const sem = estadoSemAula(s, a);
@@ -627,6 +652,9 @@ export function atualizarRegras(s: State, patch: Partial<Omit<Regras, "alteracoe
   const n = { ...s.config, ...patch };
   const num = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
   if (!num(n.prazoDesmarcarHoras, 0, 168)) return erro("Prazo de desmarcar: de 0 a 168 horas.");
+  if (n.diasFuncionamento && (n.diasFuncionamento.length === 0 || n.diasFuncionamento.some((x) => !num(x, 0, 6)))) return erro("Marque ao menos um dia de funcionamento.");
+  if (n.horaFechamento !== undefined && !HORA_RE.test(n.horaFechamento)) return erro("Horário de fechamento inválido (use HH:MM).");
+  if (n.maxDesmarcacoesAlunoMes !== undefined && !num(n.maxDesmarcacoesAlunoMes, 0, 31)) return erro("Desmarcações por mês: de 0 a 31.");
   if (!num(n.maxAulasDia, 1, 8)) return erro("Máximo de aulas por dia: de 1 a 8.");
   if (!num(n.maxConsecutivas, 1, n.maxAulasDia)) return erro("Aulas seguidas: de 1 até o máximo por dia.");
   if (!num(n.aulasMinimasParaExamePratico, 0, 100)) return erro("Mínimo de aulas para o prático: de 0 a 100.");

@@ -71,7 +71,7 @@ test("exames: cadastro pede pesquisa do aluno antes de marcar", async ({ page })
 
 test("regras de agenda: ligar a chave de aulas retroativas da atendente fica salva e libera a permissão", async ({ page }) => {
   await abrir(page, "/gestor/regras");
-  await page.locator("div.py-3", { hasText: "Atendente pode lançar e alterar aulas retroativas" }).getByRole("button", { name: "Ligado", exact: true }).click();
+  await page.locator("div.py-3", { hasText: "Atendente pode lançar e alterar aulas retroativas" }).getByRole("combobox").selectOption({ label: "Ligado" });
   await page.getByRole("button", { name: "Salvar regras" }).click();
   await expect.poll(async () => (await estado(page)).config.atendentePodeRetroativo).toBe(true);
   await abrir(page, "/gestor/configuracoes");

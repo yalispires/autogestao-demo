@@ -9,6 +9,7 @@ import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { nomeInstrutor } from "./shared";
 
 type Draft = Omit<Regras, "alteracoes">;
+const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const CAT_NOME: Record<string, string> = { A: "Moto (A)", B: "Carro (B)", C: "Caminhão (C)", D: "Ônibus (D)", E: "Carreta (E)", ACC: "ACC", SIMULADOR: "Simulador" };
 
 function Linha({ titulo, ajuda, children }: { titulo: string; ajuda?: string; children: React.ReactNode }) {
@@ -27,8 +28,9 @@ export function RegrasView() {
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const set = (p: Partial<Draft>) => setD({ ...d, ...p });
   const mudou = JSON.stringify(d) !== JSON.stringify(atual);
+  const dias = d.diasFuncionamento ?? [0, 1, 2, 3, 4, 5, 6]; // dados antigos sem a configuração: todos os dias
 
-  const rot: Record<string, string> = { prazoDesmarcarHoras: "Prazo para desmarcar", maxAulasDia: "Aulas por dia", maxConsecutivas: "Aulas seguidas", aulasMinimasParaExamePratico: "Aulas mínimas para o prático", exigirProcessoNoExame: "Exame só com protocolo", atendentePodeRetroativo: "Atendente lança/altera aula retroativa", exigirTeoricoParaAula: "Aulas só com teórico aprovado", exigirMedicoParaTeorico: "Teórico só com médico e psicológico apto", indicadoPorObrigatorio: "Indicado por obrigatório", concluirProcessoAutomatico: "Concluir processo automaticamente", mostrarDomingo: "Mostrar domingo", simultaneasPorCategoria: "Aulas simultâneas", maxAulasPorCategoria: "Máximo por categoria" };
+  const rot: Record<string, string> = { prazoDesmarcarHoras: "Prazo para desmarcar", diasFuncionamento: "Dias de funcionamento", horaFechamento: "Horário de fechamento", alunoPodeDesmarcar: "Aluno desmarca pelo portal", maxDesmarcacoesAlunoMes: "Desmarcações do aluno por mês", maxAulasDia: "Aulas por dia", maxConsecutivas: "Aulas seguidas", aulasMinimasParaExamePratico: "Aulas mínimas para o prático", exigirProcessoNoExame: "Exame só com protocolo", atendentePodeRetroativo: "Atendente lança/altera aula retroativa", exigirTeoricoParaAula: "Aulas só com teórico aprovado", exigirMedicoParaTeorico: "Teórico só com médico e psicológico apto", indicadoPorObrigatorio: "Indicado por obrigatório", concluirProcessoAutomatico: "Concluir processo automaticamente", mostrarDomingo: "Mostrar domingo", simultaneasPorCategoria: "Aulas simultâneas", maxAulasPorCategoria: "Máximo por categoria" };
   const salvar = () => {
     const diffs = (Object.keys(d) as (keyof Draft)[]).filter((k) => JSON.stringify(d[k]) !== JSON.stringify(atual[k])).map((k) => rot[k]);
     const r = run((s) => atualizarRegras(s, d, { usuarioId: u.id, hoje: HOJE, texto: `Alterou: ${diffs.join(", ")}` }));
@@ -45,6 +47,27 @@ export function RegrasView() {
 
       <Card title="Desmarcar aula">
         <Linha titulo="Prazo mínimo para desmarcar (horas)" ajuda="Desmarcar com menos tempo que isso exige autorização de gerente/gestor."><div className="flex flex-col items-end gap-2"><Chips small label="Atalhos" value={String(d.prazoDesmarcarHoras)} onChange={(v) => set({ prazoDesmarcarHoras: Number(v) })} options={["0", "12", "24", "48"].map((x) => ({ id: x, label: `${x} h` }))} /><Num nome="prazo" v={d.prazoDesmarcarHoras} set={(n) => set({ prazoDesmarcarHoras: n })} min={0} max={168} /></div></Linha>
+      </Card>
+
+      <Card title="Dias de funcionamento e desmarcar pelo aluno">
+        <div className="divide-y divide-slate-100">
+          <Linha titulo="Dias em que a empresa funciona" ajuda="O prazo de desmarcar não termina num dia fechado: se cair, ele recua para o fechamento do último dia aberto. Ex.: com prazo de 12 h, a aula de segunda às 07:00 só pode ser desmarcada até sexta no fechamento.">
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {DIAS.map((nome, i) => (
+                <label key={nome} className="flex items-center gap-1.5 text-sm text-slate-700">
+                  <input type="checkbox" className="h-4 w-4 accent-orange-600" checked={dias.includes(i)} onChange={(e) => set({ diasFuncionamento: (e.target.checked ? [...dias, i] : dias.filter((x) => x !== i)).sort() })} /> {nome}
+                </label>
+              ))}
+            </div>
+          </Linha>
+          <Linha titulo="Horário de fechamento" ajuda="Quando o prazo recua para o último dia aberto, ele vale até este horário.">
+            <input type="time" aria-label="Horário de fechamento" className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" value={d.horaFechamento ?? "18:00"} onChange={(e) => set({ horaFechamento: e.target.value })} />
+          </Linha>
+          <Linha titulo="Aluno pode desmarcar a própria aula pelo portal" ajuda="Dentro do prazo, a aula é desmarcada na hora, o crédito volta e a secretaria é avisada. Depois do prazo, o aluno só pede exceção. Ligue só quando os alunos tiverem login de verdade.">
+            <Chave nome="Aluno desmarca pelo portal" v={d.alunoPodeDesmarcar === true} set={(b) => set({ alunoPodeDesmarcar: b })} />
+          </Linha>
+          <Linha titulo="Limite de desmarcações pelo aluno por mês" ajuda="0 = sem limite."><Num nome="desmarcações por mês" v={d.maxDesmarcacoesAlunoMes ?? 0} set={(n) => set({ maxDesmarcacoesAlunoMes: n })} min={0} max={31} /></Linha>
+        </div>
       </Card>
 
       <Card title="Aulas do aluno">

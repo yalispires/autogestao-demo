@@ -10,7 +10,7 @@ export const NOME_FORMA: Record<FormaPagamento, string> = { dinheiro: "Dinheiro"
 
 export interface LinhaNegociacao {
   valorCents: number; forma: FormaPagamento; vencimento: string;
-  /** Só para promissória: em quantas parcelas (a 1ª vence em "vencimento", as demais de 30 em 30 dias). */
+  /** Em quantas parcelas (a 1ª vence em "vencimento", as demais de 30 em 30 dias). Promissória usa sempre; as outras formas, quando maior que 1. */
   parcelas?: number;
   /** Só para à vista: dar baixa no caixa na hora (vale quando o vencimento é hoje). */
   baixar?: boolean;
@@ -21,19 +21,20 @@ export const totalLinhas = (linhas: LinhaNegociacao[]) => linhas.reduce((a, l) =
 
 /** O que vai ser cobrado, linha a linha (usado para “Visualizar parcelas” e para gerar as cobranças). */
 export function previaNegociacao(linhas: LinhaNegociacao[]): PreviaParcela[] {
-  const aVista = linhas.filter((l) => l.forma !== "promissoria");
-  const temProm = linhas.some((l) => l.forma === "promissoria");
+  const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || (l.parcelas ?? 1) > 1;
+  const aVista = linhas.filter((l) => !parcelado(l));
+  const temProm = linhas.some(parcelado);
   const out: PreviaParcela[] = [];
   let k = 0;
   for (const l of linhas) {
-    if (l.forma !== "promissoria") {
+    if (!parcelado(l)) {
       k++;
       const base = temProm ? "Entrada" : "À vista";
       out.push({ descricao: aVista.length > 1 ? `${base} ${k} — ${NOME_FORMA[l.forma]}` : `${base} — ${NOME_FORMA[l.forma]}`, vencimento: l.vencimento, valorCents: l.valorCents, forma: l.forma });
     } else {
       const n = Math.max(1, Math.floor(l.parcelas ?? 1));
       const base = Math.floor(l.valorCents / n), resto = l.valorCents - base * n;
-      for (let i = 0; i < n; i++) out.push({ descricao: `Promissória ${i + 1}/${n}`, vencimento: addDays(l.vencimento, 30 * i), valorCents: base + (i === 0 ? resto : 0), forma: "promissoria" });
+      for (let i = 0; i < n; i++) out.push({ descricao: `${l.forma === "promissoria" ? "Promissória" : NOME_FORMA[l.forma]} ${i + 1}/${n}`, vencimento: addDays(l.vencimento, 30 * i), valorCents: base + (i === 0 ? resto : 0), forma: l.forma });
     }
   }
   return out;
@@ -59,8 +60,7 @@ export function definirNegociacao(
   for (const l of d.linhas) {
     if (!Number.isInteger(l.valorCents) || l.valorCents <= 0) return erro("Cada linha de pagamento precisa de um valor maior que zero.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.vencimento)) return erro("Informe a data de vencimento de cada linha.");
-    if (l.forma === "promissoria" && (!Number.isInteger(l.parcelas ?? 1) || (l.parcelas ?? 1) < 1 || (l.parcelas ?? 1) > 36)) return erro("Promissória: parcelas de 1 a 36.");
-    if (l.forma === "boleto") return erro("Forma de pagamento não disponível.");
+    if (!Number.isInteger(l.parcelas ?? 1) || (l.parcelas ?? 1) < 1 || (l.parcelas ?? 1) > 36) return erro("Parcelas: de 1 a 36.");
   }
   const soma = totalLinhas(d.linhas);
   if (soma !== total) return erro(soma < total ? "Ainda falta distribuir parte do valor nas formas de pagamento." : "As formas de pagamento passam do valor total.");
@@ -73,9 +73,13 @@ export function definirNegociacao(
     st = { ...st, seq: st.seq + 1 };
     novos.push({ id: `R${st.seq}`, vendaId, alunoId: v.alunoId, unidade: v.unidade, descricao: p.descricao, valorCents: p.valorCents, vencimento: p.vencimento, meio: p.forma, pagoCents: 0 });
   }
-  const aVista = d.linhas.filter((l) => l.forma !== "promissoria");
-  const proms = d.linhas.filter((l) => l.forma === "promissoria");
-  const pagamento = { entradaCents: totalLinhas(aVista), entradaForma: aVista[0]?.forma ?? "dinheiro", parcelas: proms.reduce((a, l) => a + Math.max(1, l.parcelas ?? 1), 0) || 1, restanteForma: "promissoria" as FormaPagamento };
+  const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || (l.parcelas ?? 1) > 1;
+  const aVista = d.linhas.filter((l) => !parcelado(l));
+  const proms = d.linhas.filter(parcelado);
+  const pagamento = {
+    entradaCents: totalLinhas(aVista), entradaForma: aVista[0]?.forma ?? "dinheiro", parcelas: proms.reduce((a, l) => a + Math.max(1, l.parcelas ?? 1), 0) || 1, restanteForma: (proms[0]?.forma ?? "promissoria") as FormaPagamento,
+    linhas: d.linhas.map((l) => ({ forma: l.forma, valorCents: l.valorCents, parcelas: Math.max(1, l.parcelas ?? 1), vencimento: l.vencimento, ...(!parcelado(l) && l.baixar && l.vencimento <= d.hoje ? { entrada: true } : {}) })),
+  };
   const v2 = { ...v, comercialCents: comercial, descontoCents: v.descontoCents + d.descontoCents, pagamento, pagamentoPendente: false };
   st = {
     ...st,
@@ -91,7 +95,7 @@ export function definirNegociacao(
   const banco = st.fin.contas.find((c) => c.tipo === "banco");
   const baixados = new Set<string>();
   for (const l of d.linhas) {
-    if (l.forma === "promissoria" || !l.baixar || l.vencimento > d.hoje) continue;
+    if (parcelado(l) || !l.baixar || l.vencimento > d.hoje) continue;
     const rec = novos.find((r) => r.valorCents === l.valorCents && r.meio === l.forma && r.vencimento === l.vencimento && !baixados.has(r.id));
     if (!rec) continue;
     baixados.add(rec.id);

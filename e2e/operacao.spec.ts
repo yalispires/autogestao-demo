@@ -42,7 +42,7 @@ test("frota: cadastra um veículo novo e informa o KM", async ({ page }) => {
   await page.getByPlaceholder("Placa (ABC-1D23)").fill("KWD-1A23");
   await page.getByRole("button", { name: "Cadastrar", exact: true }).click();
   await expect(page.getByText("Escolha uma cidade com unidade como base do veículo.")).toBeVisible(); // exige a cidade-base
-  await page.getByRole("button", { name: "Centro", exact: true }).click();
+  await page.getByLabel("Cidade base", { exact: true }).selectOption({ label: "Centro" });
   await page.getByRole("button", { name: "Cadastrar", exact: true }).click();
   await expect.poll(async () => (await estado(page)).frota.veiculos.some((v: { placa: string }) => v.placa === "KWD-1A23")).toBe(true);
 });
@@ -122,8 +122,8 @@ test("aluno e instrutor não abrem telas da equipe", async ({ page }) => {
 // ---------------- Cadastros e backup ----------------
 test("cadastros: cadastra um local de prova e a cidade nova", async ({ page }) => {
   await abrir(page, "/gestor/cadastros");
-  await page.getByRole("button", { name: "Prova escrita (UAI)" }).click();
-  await page.getByRole("button", { name: "Norte", exact: true }).click();
+  await page.getByLabel("Tipo", { exact: true }).selectOption({ label: "Prova escrita (UAI)" });
+  await page.getByLabel("Cidade", { exact: true }).selectOption({ label: "Norte" });
   await page.getByPlaceholder("Ex.: UAI Paracatu").fill("UAI Teste");
   await page.getByRole("button", { name: "Cadastrar local" }).click();
   await expect(page.getByText("UAI Teste").first()).toBeVisible();

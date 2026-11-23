@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Chips, Secao, Stepper } from "@/components/ui";
 import { itensAtivos, resumoInclui } from "@/domain/catalogo";
@@ -7,10 +7,12 @@ import { calcularOrcamento, registrarVenda } from "@/domain/engine";
 import { carteira, contratoVencido, enviarParaAssinatura, registrarAssinatura } from "@/domain/finance";
 import { devolverCredito, registrarEntrega, removerCredito } from "@/domain/contratados";
 import { HOJE, agoraTexto } from "@/domain/relogio";
-import type { Aluno, FormaPagamento, GrupoCatalogo, LinhaItem, ServicoCredito, Venda } from "@/domain/types";
+import type { Aluno, GrupoCatalogo, LinhaItem, ServicoCredito, Venda } from "@/domain/types";
 import { rotuloCambio, rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
-import { addDays, brl, parseBrl, toInput } from "@/lib/money";
-import { definirNegociacao, previaNegociacao, totalLinhas, type LinhaNegociacao } from "@/domain/negociacao";
+import { brl, parseBrl } from "@/lib/money";
+import { definirNegociacao, previaNegociacao, type LinhaNegociacao } from "@/domain/negociacao";
+import { errosDoPagamento, estadoVazio, linhasDoPagamento, type EstadoPagamento } from "@/domain/pagamentoEtapas";
+import { PagamentoEmEtapas } from "@/components/fase3/PagamentoEmEtapas";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 
@@ -244,18 +246,16 @@ export function TabComprar({ aluno, onComprado }: { aluno: Aluno; onComprado?: (
  * Caixa do aluno — negociação: acréscimo/desconto e VÁRIAS linhas de recebimento (pagamento misto: dinheiro, cartão, Pix e/ou promissória).
  * A soma das linhas precisa fechar o total. Linhas à vista podem ser baixadas no caixa na hora.
  */
-type Linha = { id: number; valor: string; forma: FormaPagamento; venc: string; parcelas: string; baixar: boolean };
-const FORMAS_LINHA: { id: FormaPagamento; label: string }[] = [{ id: "dinheiro", label: "Dinheiro" }, { id: "cartao", label: "Cartão" }, { id: "pix", label: "Pix" }, { id: "promissoria", label: "Promissória" }];
 const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
 const Faixa = ({ children }: { children: React.ReactNode }) => <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">{children}</p>;
 
 export function DefinirPagamento({ venda }: { venda: Venda }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
-  const proximo = useRef(2);
+  const [ajustar, setAjustar] = useState(false);
   const [acrIt, setAcrIt] = useState<Record<number, string>>({});
   const [descIt, setDescIt] = useState<Record<number, string>>({});
-  const [linhas, setLinhas] = useState<Linha[]>([{ id: 1, valor: toInput(venda.comercialCents + venda.taxasCents), forma: "dinheiro", venc: HOJE, parcelas: "1", baixar: true }]);
+  const [pag, setPag] = useState<EstadoPagamento>(estadoVazio());
   const [previa, setPrevia] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -264,107 +264,71 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
   const desconto = itensDaCompra.reduce((s, x) => s + (x.taxa ? 0 : parseBrl(descIt[x.i] ?? "")), 0);
   const comercial = venda.comercialCents + acrescimo - desconto;
   const total = comercial + venda.taxasCents;
-  const doForm = linhas.map((l): LinhaNegociacao => ({ valorCents: parseBrl(l.valor), forma: l.forma, vencimento: l.venc, parcelas: l.forma === "promissoria" ? Number(l.parcelas) : undefined, baixar: l.forma !== "promissoria" && l.baixar }));
-  const entrada = doForm.filter((l) => l.forma !== "promissoria" && l.baixar && l.vencimento <= HOJE).reduce((s, l) => s + l.valorCents, 0);
-  const faltam = total - totalLinhas(doForm);
-  const setL = (id: number, patch: Partial<Linha>) => setLinhas((cur) => cur.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-  const adicionar = () => setLinhas((cur) => [...cur, { id: proximo.current++, valor: faltam > 0 ? toInput(faltam) : "", forma: "cartao", venc: HOJE, parcelas: "3", baixar: true }]);
-  const modelo = (m: "avista" | "prom" | "entrada") => {
-    if (m === "avista") setLinhas([{ id: proximo.current++, valor: toInput(total), forma: "dinheiro", venc: HOJE, parcelas: "1", baixar: true }]);
-    if (m === "prom") setLinhas([{ id: proximo.current++, valor: toInput(total), forma: "promissoria", venc: addDays(HOJE, 30), parcelas: "3", baixar: false }]);
-    if (m === "entrada") setLinhas([{ id: proximo.current++, valor: toInput(Math.round(total * 0.3)), forma: "dinheiro", venc: HOJE, parcelas: "1", baixar: true }, { id: proximo.current++, valor: toInput(total - Math.round(total * 0.3)), forma: "promissoria", venc: addDays(HOJE, 30), parcelas: "3", baixar: false }]);
-  };
+  const erros = errosDoPagamento(total, pag);
+  // A entrada é recebida agora no caixa; as demais partes viram cobranças futuras.
+  const linhas: LinhaNegociacao[] = linhasDoPagamento(pag, HOJE).map((l) => ({ valorCents: l.valorCents, forma: l.forma, vencimento: l.vencimento, parcelas: l.parcelas > 1 ? l.parcelas : undefined, baixar: !!l.entrada }));
   const confirmar = () => {
-    const r = run((s) => definirNegociacao(s, venda.id, { acrescimoCents: acrescimo, descontoCents: desconto, linhas: doForm, usuarioId: u.id, hoje: HOJE }));
+    const r = run((s) => definirNegociacao(s, venda.id, { acrescimoCents: acrescimo, descontoCents: desconto, linhas, usuarioId: u.id, hoje: HOJE }));
     setMsg(r.ok ? "" : r.erro);
   };
-  const temBaixa = doForm.some((l) => l.baixar && l.vencimento <= HOJE);
-  const pixCartao = doForm.some((l) => l.baixar && l.vencimento <= HOJE && (l.forma === "pix" || l.forma === "cartao"));
-  const fechado = faltam === 0 && total > 0;
-  const restante = total - entrada;
+  const temBaixa = linhas.some((l) => l.baixar);
+  const pixCartao = linhas.some((l) => l.baixar && (l.forma === "pix" || l.forma === "cartao"));
 
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-5">
-      <Faixa>Caixa do aluno</Faixa>
-      <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.08]">
-        <table className="w-full min-w-[40rem] text-sm">
-          <thead className="bg-slate-100"><tr><th className={th}>Serviço / item de serviço</th><th className={th}>Dt contratação</th><th className={`${th} text-right`}>Valor total</th><th className={th}>Acréscimo (R$)</th><th className={th}>Desconto (R$)</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {itensDaCompra.map((x) => (
-              <tr key={x.i}>
-                <td className="px-2 py-2"><span className="font-medium">({x.qtd} unidade{x.qtd > 1 ? "s" : ""}) — {x.nome.toUpperCase()}</span>{x.taxa && <span className="block text-[11px] text-slate-500">Taxa: repasse ao órgão, sem acréscimo ou desconto</span>}</td>
-                <td className="whitespace-nowrap px-2 py-2">{data(venda.criadaEm)}</td>
-                <td className="px-2 py-2 text-right font-semibold tabular-nums">{brl(x.valor)}</td>
-                <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Acréscimo: ${x.nome}`} value={acrIt[x.i] ?? ""} onChange={(e) => setAcrIt({ ...acrIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
-                <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Desconto: ${x.nome}`} value={descIt[x.i] ?? ""} onChange={(e) => setDescIt({ ...descIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
-        <span>Total da compra <strong className="tabular-nums">{brl(total)}</strong></span>
-        <span className="text-xs text-slate-500">(total + acréscimo − desconto − entrada) a receber depois:</span>
-        <span className={`text-2xl font-extrabold tabular-nums ${restante === 0 ? "text-emerald-600" : "text-red-600"}`}>{brl(restante)}</span>
-      </p>
-
-      <div className="space-y-3 rounded-2xl border border-slate-200 p-3 sm:p-4">
-        <Faixa>Simulação de pagamento</Faixa>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-          <span>Acréscimo(s): <strong className="tabular-nums">{brl(acrescimo)}</strong></span>
-          <span>Desconto(s): <strong className="tabular-nums">{brl(desconto)}</strong></span>
-          <span className="flex flex-wrap items-center gap-2 text-xs"><span className="font-semibold text-slate-600">Modelo rápido:</span>
-            <button type="button" className={`${btn2Cls} !py-1 !text-xs`} onClick={() => modelo("avista")}>À vista</button>
-            <button type="button" className={`${btn2Cls} !py-1 !text-xs`} onClick={() => modelo("entrada")}>Promissória com entrada</button>
-            <button type="button" className={`${btn2Cls} !py-1 !text-xs`} onClick={() => modelo("prom")}>Promissória</button>
-          </span>
-        </div>
-
-        <Faixa>Negociação a ser recebida</Faixa>
+      <Faixa>Caixa do aluno — como será pago</Faixa>
+      <ul className="divide-y divide-slate-100 rounded-2xl bg-slate-50/80 px-4 text-sm ring-1 ring-slate-900/[0.05]">
+        {itensDaCompra.map((x) => (
+          <li key={x.i} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>({x.qtd} unidade{x.qtd > 1 ? "s" : ""}) — <strong className="font-medium">{x.nome.toUpperCase()}</strong>{x.taxa && <span className="ml-1 text-[11px] text-slate-500">taxa: repasse ao órgão</span>}</span>
+            <span className="font-medium tabular-nums">{brl(x.valor)}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="text-xs font-medium text-orange-700 underline" onClick={() => setAjustar(!ajustar)}>{ajustar ? "Ocultar ajustes" : "Ajustar valores (acréscimo ou desconto)"}{acrescimo || desconto ? ` — ${acrescimo ? `+${brl(acrescimo)}` : ""}${desconto ? ` −${brl(desconto)}` : ""}` : ""}</button>
+      {ajustar && (
         <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.08]">
-          <table className="w-full min-w-[44rem] text-sm">
-            <thead className="bg-slate-100"><tr><th className={th}>Entrada</th><th className={th}>Valor (R$)</th><th className={th}>Forma</th><th className={th}>Plano de pagamento</th><th className={th}>Primeiro venc.</th></tr></thead>
+          <table className="w-full min-w-[32rem] text-sm">
+            <thead className="bg-slate-100"><tr><th className={th}>Item</th><th className={`${th} text-right`}>Valor</th><th className={th}>Acréscimo (R$)</th><th className={th}>Desconto (R$)</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {linhas.map((l) => (
-                <tr key={l.id}>
-                  <td className="px-2 py-2"><input type="checkbox" className="h-4 w-4 accent-orange-600" title="Receber agora (dar baixa no caixa)" aria-label="Receber agora" checked={l.forma !== "promissoria" && l.baixar && l.venc <= HOJE} disabled={l.forma === "promissoria" || l.venc > HOJE} onChange={(e) => setL(l.id, { baixar: e.target.checked })} /></td>
-                  <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" aria-label="Valor" value={l.valor} onChange={(e) => setL(l.id, { valor: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
-                  <td className="px-2 py-2"><select className={`${inputCls} !w-36 !py-1.5`} aria-label="Forma" value={l.forma} onChange={(e) => { const forma = e.target.value as FormaPagamento; setL(l.id, { forma, baixar: forma !== "promissoria" && l.venc <= HOJE, venc: forma === "promissoria" && l.venc <= HOJE ? addDays(HOJE, 30) : l.venc }); }}>{FORMAS_LINHA.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></td>
-                  <td className="px-2 py-2">
-                    {l.forma === "promissoria"
-                      ? <select className={`${inputCls} !w-28 !py-1.5`} aria-label="Parcelas" value={l.parcelas} onChange={(e) => setL(l.id, { parcelas: e.target.value })}>{["1", "2", "3", "4", "5", "6", "8", "10", "12"].map((x) => <option key={x} value={x}>{x}x</option>)}</select>
-                      : <span className="text-slate-400">---</span>}
-                  </td>
-                  <td className="px-2 py-2"><input className={`${inputCls} !w-40 !py-1.5`} type="date" aria-label="Primeiro vencimento" value={l.venc} onChange={(e) => setL(l.id, { venc: e.target.value, baixar: l.forma !== "promissoria" && e.target.value <= HOJE ? l.baixar : false })} /></td>
+              {itensDaCompra.map((x) => (
+                <tr key={x.i}>
+                  <td className="px-2 py-2 font-medium">{x.nome.toUpperCase()}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{brl(x.valor)}</td>
+                  <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Acréscimo: ${x.nome}`} value={acrIt[x.i] ?? ""} onChange={(e) => setAcrIt({ ...acrIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
+                  <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Desconto: ${x.nome}`} value={descIt[x.i] ?? ""} onChange={(e) => setDescIt({ ...descIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <p className="px-3 py-2 text-[11px] text-slate-500">Taxas estaduais são repasse e não aceitam acréscimo nem desconto.</p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn2Cls} onClick={adicionar}>Adicionar mais</button>
-            <button type="button" className={btn2Cls} disabled={linhas.length < 2} onClick={() => setLinhas((cur) => cur.slice(0, -1))}>Remover</button>
-            <button type="button" className={btn2Cls} onClick={() => setPrevia(!previa)}>{previa ? "Ocultar parcelas" : "Visualizar parcela(s) desta negociação"}</button>
-          </div>
-          <p className={`rounded-xl px-3 py-1.5 text-sm font-semibold tabular-nums ${fechado ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{fechado ? "Tudo distribuído" : faltam > 0 ? `Falta distribuir ${brl(faltam)}` : `Passou ${brl(-faltam)}`}</p>
-        </div>
-        {previa && (
-          <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.08]">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-100"><tr><th className={th}>Cobrança</th><th className={th}>Vencimento</th><th className={`${th} text-right`}>Valor</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {previaNegociacao(doForm.filter((l) => l.valorCents > 0 && l.vencimento)).map((x, k) => <tr key={k}><td className="px-2 py-2">{x.descricao}</td><td className="px-2 py-2">{data(x.vencimento)}</td><td className="px-2 py-2 text-right tabular-nums">{brl(x.valorCents)}</td></tr>)}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      )}
 
-      {temBaixa && <p className="text-xs text-slate-600">As linhas marcadas em “Entrada” são baixadas no caixa ao confirmar. {pixCartao ? <span className="text-amber-800">Pix e cartão ficam <strong>aguardando confirmação</strong> e só entram no saldo depois de conferidos.</span> : null}</p>}
+      <PagamentoEmEtapas total={total} value={pag} onChange={(p) => setPag({ ...pag, ...p })} hoje={HOJE} />
+
+      {erros.length === 0 && (
+        <div className="space-y-2">
+          <button type="button" className={btn2Cls} onClick={() => setPrevia(!previa)}>{previa ? "Ocultar parcelas" : "Visualizar as cobranças desta negociação"}</button>
+          {previa && (
+            <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.08]">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-100"><tr><th className={th}>Cobrança</th><th className={th}>Vencimento</th><th className={`${th} text-right`}>Valor</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {previaNegociacao(linhas).map((x, k) => <tr key={k}><td className="px-2 py-2">{x.descricao}</td><td className="px-2 py-2">{data(x.vencimento)}</td><td className="px-2 py-2 text-right tabular-nums">{brl(x.valorCents)}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {temBaixa && erros.length === 0 && <p className="text-xs text-slate-600">A entrada é baixada no caixa ao confirmar. {pixCartao ? <span className="text-amber-800">Pix e cartão ficam <strong>aguardando confirmação</strong> e só entram no saldo depois de conferidos.</span> : null}</p>}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
         <Aviso msg={msg} />
-        <button className={btnCls} disabled={!fechado} onClick={confirmar}>{temBaixa ? "Confirmar e dar baixa" : "Confirmar negociação"}</button>
+        {erros.length === 0
+          ? <button className={btnCls} onClick={confirmar}>{temBaixa ? "Confirmar e dar baixa" : "Confirmar negociação"}</button>
+          : <p className="max-w-sm text-right text-xs text-slate-500">Para confirmar: {erros[0]}</p>}
       </div>
     </div>
   );
