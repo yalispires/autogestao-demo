@@ -1,10 +1,12 @@
 "use client";
+import { gruposDespesa, nomeDaCategoria } from "@/domain/despesas";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Badge, Card, Chips, Mais, Secao, Simulado, StatCard, PageHeader, Abas } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import {
-  CATEGORIAS_DESPESA, NOME_SITUACAO, NOME_TIPO_CONTA, abertoPagar, abertoRecebivel, alterarConta, alterarContaPagar, alterarRecorrencia, cancelarContaPagar, criarConta, criarContaPagar, criarRecorrencia,
-  definirTaxasCartao, estornar, fluxoCaixa, nomeCategoria, pagarConta, pagarRepasse, pendenteDe, renegociar, saldoConsolidado, saldoConta, situacaoParcela, statusPagar, transferir, vencimentosRecorrencia, type SituacaoParcela,
+  NOME_SITUACAO, NOME_TIPO_CONTA, abertoPagar, abertoRecebivel, alterarConta, alterarContaPagar, alterarRecorrencia, cancelarContaPagar, criarConta, criarContaPagar, criarRecorrencia,
+  definirTaxasCartao, estornar, fluxoCaixa, pagarConta, pagarRepasse, pendenteDe, renegociar, saldoConsolidado, saldoConta, situacaoParcela, statusPagar, transferir, vencimentosRecorrencia, type SituacaoParcela,
 } from "@/domain/finance";
 import { FORMAS } from "@/domain/wizard";
 import type { Conta, FormaPagamento } from "@/domain/types";
@@ -175,7 +177,7 @@ export function FinanceiroView() {
                     <Secao titulo="Entrada do acordo">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Chips small label="Entrada" value={null} onChange={(v) => setReneg({ ...reneg, entrada: toInput(Math.round((vencidos.filter((x) => x.alunoId === r.alunoId).reduce((a, x) => a + abertoRecebivel(x), 0) * Number(v)) / 100)) })} options={[{ id: "10", label: "10%" }, { id: "20", label: "20%" }, { id: "30", label: "30%" }]} />
-                        <input className={`${inputCls} !w-28`} placeholder="R$" aria-label="Entrada" value={reneg.entrada} onChange={(e) => setReneg({ ...reneg, entrada: e.target.value })} />
+                        <Dinheiro className={`${inputCls} !w-28`} placeholder="R$" aria-label="Entrada" value={reneg.entrada} onChange={(e) => setReneg({ ...reneg, entrada: e.target.value })} />
                       </div>
                     </Secao>
                     <Secao titulo="Restante em quantas parcelas?"><Chips small label="Parcelas" value={reneg.parcelas} onChange={(v) => setReneg({ ...reneg, parcelas: v })} options={["2", "3", "6", "12"].map((p) => ({ id: p, label: `${p}x` }))} /></Secao>
@@ -202,9 +204,9 @@ export function FinanceiroView() {
                 <label className="block"><span className={lbl}>Descrição *</span><input className={inputCls} maxLength={80} value={nc.descricao} onChange={(e) => setNc({ ...nc, descricao: e.target.value })} /></label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="block"><span className={lbl}>Categoria *</span><select className={inputCls} value={nc.categoria} onChange={(e) => setNc({ ...nc, categoria: e.target.value })}>{CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+                <label className="block"><span className={lbl}>Categoria *</span><select className={inputCls} value={nc.categoria} onChange={(e) => setNc({ ...nc, categoria: e.target.value })}>{gruposDespesa(state).map((g) => <optgroup key={g.id} label={g.nome}>{g.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</optgroup>)}</select></label>
                 <label className="block"><span className={lbl}>Unidade / centro de custo *</span><select className={inputCls} value={nc.unidade} onChange={(e) => setNc({ ...nc, unidade: e.target.value })}>{UNIDADES.slice(1).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}<option value="Empresa">Empresa (geral)</option></select></label>
-                <label className="block"><span className={lbl}>Valor (R$) *</span><input className={inputCls} inputMode="decimal" placeholder="0,00" value={nc.valor} onChange={(e) => setNc({ ...nc, valor: e.target.value })} /></label>
+                <label className="block"><span className={lbl}>Valor (R$) *</span><Dinheiro className={inputCls} inputMode="decimal" placeholder="0,00" value={nc.valor} onChange={(e) => setNc({ ...nc, valor: e.target.value })} /></label>
                 <label className="block"><span className={lbl}>{nc.repetir ? "Primeiro vencimento *" : "Vencimento *"}</span><input type="date" className={inputCls} value={nc.vencimento} onChange={(e) => setNc({ ...nc, vencimento: e.target.value })} /></label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -227,12 +229,12 @@ export function FinanceiroView() {
                 return (
                   <li key={x.id} className="space-y-2 py-2.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span><strong>{x.descricao}</strong> <span className="text-xs text-slate-500">{x.fornecedor} · {nomeCategoria(x.categoria)} · {FREQ[x.frequencia]}{x.fim ? ` até ${data(x.fim)}` : ""}{prox ? ` · próxima ${data(prox.vencimento)}` : ""}</span></span>
+                      <span><strong>{x.descricao}</strong> <span className="text-xs text-slate-500">{x.fornecedor} · {nomeDaCategoria(state, x.categoria)} · {FREQ[x.frequencia]}{x.fim ? ` até ${data(x.fim)}` : ""}{prox ? ` · próxima ${data(prox.vencimento)}` : ""}</span></span>
                       <span className="flex items-center gap-2"><strong>{brl(x.valorCents)}</strong>{x.ativa ? <Badge tom="ok">ativa</Badge> : <Badge tom="baixa">encerrada</Badge>}{x.ativa && u.gerencia && <button className={`${btn2Cls} !py-1`} onClick={() => setEditRec(editRec?.id === x.id ? null : { id: x.id, valor: toInput(x.valorCents), aPartirDe: HOJE })}>Alterar série</button>}</span>
                     </div>
                     {editRec?.id === x.id && (
                       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <label className="block"><span className={lbl}>Novo valor</span><input className={`${inputCls} !w-32`} inputMode="decimal" value={editRec.valor} onChange={(e) => setEditRec({ ...editRec, valor: e.target.value })} /></label>
+                        <label className="block"><span className={lbl}>Novo valor</span><Dinheiro className={`${inputCls} !w-32`} inputMode="decimal" value={editRec.valor} onChange={(e) => setEditRec({ ...editRec, valor: e.target.value })} /></label>
                         <label className="block"><span className={lbl}>A partir de</span><input type="date" className={`${inputCls} !w-40`} value={editRec.aPartirDe} onChange={(e) => setEditRec({ ...editRec, aPartirDe: e.target.value })} /></label>
                         <button className={btnCls} onClick={() => { const r = run((s) => alterarRecorrencia(s, x.id, { valorCents: parseBrl(editRec.valor), aPartirDe: editRec.aPartirDe, usuarioId: u.id, hoje: HOJE })); out(r, "Série alterada: as próximas contas em aberto já mudaram."); if (r.ok) setEditRec(null); }}>Aplicar às próximas</button>
                         <button className={btn2Cls} onClick={() => { const r = run((s) => alterarRecorrencia(s, x.id, { ativa: false, aPartirDe: editRec.aPartirDe, usuarioId: u.id, hoje: HOJE })); out(r, "Série encerrada: as próximas contas em aberto foram canceladas."); if (r.ok) setEditRec(null); }}>Encerrar a série</button>
@@ -252,12 +254,12 @@ export function FinanceiroView() {
               return (
                 <li key={c.id} className="py-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div><p className="text-sm font-medium">{c.fornecedor} <span className="text-xs font-normal text-slate-500">{c.descricao} · {c.unidade.replace("Unidade ", "")}</span></p><p className="text-xs text-slate-500">vence {data(c.vencimento)} · {nomeCategoria(c.categoria)} · competência {c.competencia.split("-").reverse().join("/")}{c.recorrenciaId || c.recorrente ? " · recorrente" : ""}{c.formaPrevista ? ` · previsto: ${FORMAS.find((x) => x.id === c.formaPrevista)?.nome ?? c.formaPrevista}${c.contaPrevistaId ? ` (${nomeConta(state, c.contaPrevistaId)})` : ""}` : ""}{c.pagoCents > 0 && c.pagoCents < c.valorCents ? ` · pago ${brl(c.pagoCents)} de ${brl(c.valorCents)}` : ""}</p></div>
+                    <div><p className="text-sm font-medium">{c.fornecedor} <span className="text-xs font-normal text-slate-500">{c.descricao} · {c.unidade.replace("Unidade ", "")}</span></p><p className="text-xs text-slate-500">vence {data(c.vencimento)} · {nomeDaCategoria(state, c.categoria)} · competência {c.competencia.split("-").reverse().join("/")}{c.recorrenciaId || c.recorrente ? " · recorrente" : ""}{c.formaPrevista ? ` · previsto: ${FORMAS.find((x) => x.id === c.formaPrevista)?.nome ?? c.formaPrevista}${c.contaPrevistaId ? ` (${nomeConta(state, c.contaPrevistaId)})` : ""}` : ""}{c.pagoCents > 0 && c.pagoCents < c.valorCents ? ` · pago ${brl(c.pagoCents)} de ${brl(c.valorCents)}` : ""}</p></div>
                     <div className="flex items-center gap-2"><Badge tom={STATUS_TOM[st]}>{st}</Badge><strong>{brl(abertoPagar(c) || c.valorCents)}</strong>{st !== "pago" && u.pode("pagar_contas") && <button className={btn2Cls} onClick={() => { setPagarId(pagarId === c.id ? null : c.id); setPagarValor(toInput(abertoPagar(c))); setPagarConta(c.contaPrevistaId ?? pagarConta_); }}>Pagar</button>}{st !== "pago" && u.gerencia && <button className={btn2Cls} onClick={() => setEditPagar(editPagar?.id === c.id ? null : { id: c.id, valor: toInput(c.valorCents), vencimento: c.vencimento })}>Alterar</button>}</div>
                   </div>
                   {editPagar?.id === c.id && (
                     <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <label className="block"><span className={lbl}>Valor</span><input className={`${inputCls} !w-32`} inputMode="decimal" value={editPagar.valor} onChange={(e) => setEditPagar({ ...editPagar, valor: e.target.value })} /></label>
+                      <label className="block"><span className={lbl}>Valor</span><Dinheiro className={`${inputCls} !w-32`} inputMode="decimal" value={editPagar.valor} onChange={(e) => setEditPagar({ ...editPagar, valor: e.target.value })} /></label>
                       <label className="block"><span className={lbl}>Vencimento</span><input type="date" className={`${inputCls} !w-40`} value={editPagar.vencimento} onChange={(e) => setEditPagar({ ...editPagar, vencimento: e.target.value })} /></label>
                       <button className={btnCls} onClick={() => { const r = run((s) => alterarContaPagar(s, c.id, { valorCents: parseBrl(editPagar.valor), vencimento: editPagar.vencimento, usuarioId: u.id })); out(r, c.recorrenciaId ? "Só esta conta foi alterada (a série continua igual)." : "Conta alterada."); if (r.ok) setEditPagar(null); }}>Salvar</button>
                       {c.recorrenciaId && <p className="w-full text-[11px] text-slate-500">Muda só esta ocorrência. Para mudar as próximas, use “Alterar série” em Despesas recorrentes.</p>}
@@ -265,7 +267,7 @@ export function FinanceiroView() {
                   )}
                   {pagarId === c.id && (
                     <div className="mt-2 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="flex flex-wrap items-center gap-1.5"><Chips small label="Valor" value={parseBrl(pagarValor) === abertoPagar(c) ? "t" : null} onChange={() => setPagarValor(toInput(abertoPagar(c)))} options={[{ id: "t", label: `Total ${brl(abertoPagar(c))}` }]} /><input className={`${inputCls} !w-28`} aria-label="Valor a pagar" placeholder="R$ parcial" value={pagarValor} onChange={(e) => setPagarValor(e.target.value)} /></div>
+                      <div className="flex flex-wrap items-center gap-1.5"><Chips small label="Valor" value={parseBrl(pagarValor) === abertoPagar(c) ? "t" : null} onChange={() => setPagarValor(toInput(abertoPagar(c)))} options={[{ id: "t", label: `Total ${brl(abertoPagar(c))}` }]} /><Dinheiro className={`${inputCls} !w-28`} aria-label="Valor a pagar" placeholder="R$ parcial" value={pagarValor} onChange={(e) => setPagarValor(e.target.value)} /></div>
                       <p className="text-xs text-slate-500">Pagar com qual conta? (saldo)</p>
                       <Chips small label="Conta" value={pagarConta_} onChange={setPagarConta} options={contasPagamento.map((x) => ({ id: x.id, label: `${x.nome.replace("Banco — ", "")} · ${brl(saldoConta(state, x.id))}` }))} />
                       <div className="flex gap-2"><button className={btnCls} onClick={() => { const r = run((s) => pagarConta(s, { contaPagarId: c.id, valorCents: parseBrl(pagarValor), contaId: pagarConta_, hoje: HOJE, usuarioId: u.id })); out(r, "Pagamento registrado."); if (r.ok) setPagarId(null); }}>Confirmar pagamento</button>{c.pagoCents === 0 && <button className={btn2Cls} onClick={() => out(run((s) => cancelarContaPagar(s, c.id, u.id)), "Conta cancelada.")}>Cancelar conta</button>}</div>
@@ -319,7 +321,7 @@ export function FinanceiroView() {
                   <label className="block"><span className={lbl}>Tipo *</span><select className={inputCls} value={novaFin.tipo} onChange={(e) => setNovaFin({ ...novaFin, tipo: e.target.value as Conta["tipo"] })}>{(Object.keys(NOME_TIPO_CONTA) as Conta["tipo"][]).map((k) => <option key={k} value={k}>{NOME_TIPO_CONTA[k]}</option>)}</select></label>
                   <label className="block"><span className={lbl}>Unidade</span><select className={inputCls} value={novaFin.unidade} onChange={(e) => setNovaFin({ ...novaFin, unidade: e.target.value })}><option value="">Empresa (geral)</option>{UNIDADES.slice(1).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
                   {novaFin.tipo === "caixa" ? <label className="block"><span className={lbl}>Responsável *</span><select className={inputCls} value={novaFin.donoId} onChange={(e) => setNovaFin({ ...novaFin, donoId: e.target.value })}><option value="">Selecione…</option>{state.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor").map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select></label>
-                    : <label className="block"><span className={lbl}>Saldo inicial (R$)</span><input className={inputCls} inputMode="decimal" placeholder="0,00" value={novaFin.saldo} onChange={(e) => setNovaFin({ ...novaFin, saldo: e.target.value })} /></label>}
+                    : <label className="block"><span className={lbl}>Saldo inicial (R$)</span><Dinheiro className={inputCls} inputMode="decimal" placeholder="0,00" value={novaFin.saldo} onChange={(e) => setNovaFin({ ...novaFin, saldo: e.target.value })} /></label>}
                 </div>
                 <button className={btnCls} onClick={() => { const r = run((s) => criarConta(s, { nome: novaFin.nome, tipo: novaFin.tipo, unidade: novaFin.unidade || undefined, donoId: novaFin.donoId || undefined, saldoInicialCents: parseBrl(novaFin.saldo || "0"), usuarioId: u.id })); out(r, "Conta criada."); if (r.ok) setNovaFin({ ...novaFin, nome: "", saldo: "" }); }}>Criar conta</button>
               </div>
@@ -343,7 +345,7 @@ export function FinanceiroView() {
           <div className="space-y-4">
             <Secao titulo="De"><Chips small label="Origem" value={tr.origem} onChange={(v) => setTr({ ...tr, origem: v })} options={contasAtivas.map((c) => ({ id: c.id, label: c.nome.replace("Banco — ", "").replace("Caixa — ", "Cx ") }))} /></Secao>
             <Secao titulo="Para"><Chips small label="Destino" value={tr.destino} onChange={(v) => setTr({ ...tr, destino: v })} options={contasAtivas.map((c) => ({ id: c.id, label: c.nome.replace("Banco — ", "").replace("Caixa — ", "Cx ") }))} /></Secao>
-            <div className="flex flex-wrap items-center gap-2"><input className={`${inputCls} !w-32`} aria-label="Valor da transferência" placeholder="R$" value={tr.valor} onChange={(e) => setTr({ ...tr, valor: e.target.value })} /><button className={btnCls} onClick={() => { const r = run((s) => transferir(s, { origemId: tr.origem, destinoId: tr.destino, valorCents: parseBrl(tr.valor), hoje: HOJE, usuarioId: u.id })); out(r, "Transferência registrada (não é receita nem despesa)."); if (r.ok) setTr({ ...tr, valor: "" }); }}>Transferir</button></div>
+            <div className="flex flex-wrap items-center gap-2"><Dinheiro className={`${inputCls} !w-32`} aria-label="Valor da transferência" placeholder="R$" value={tr.valor} onChange={(e) => setTr({ ...tr, valor: e.target.value })} /><button className={btnCls} onClick={() => { const r = run((s) => transferir(s, { origemId: tr.origem, destinoId: tr.destino, valorCents: parseBrl(tr.valor), hoje: HOJE, usuarioId: u.id })); out(r, "Transferência registrada (não é receita nem despesa)."); if (r.ok) setTr({ ...tr, valor: "" }); }}>Transferir</button></div>
           </div>
         </Card>)}
       </>)}

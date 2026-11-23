@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Chips, Secao, Stepper } from "@/components/ui";
@@ -295,8 +296,8 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
                 <tr key={x.i}>
                   <td className="px-2 py-2 font-medium">{x.nome.toUpperCase()}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{brl(x.valor)}</td>
-                  <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Acréscimo: ${x.nome}`} value={acrIt[x.i] ?? ""} onChange={(e) => setAcrIt({ ...acrIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
-                  <td className="px-2 py-2"><input className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Desconto: ${x.nome}`} value={descIt[x.i] ?? ""} onChange={(e) => setDescIt({ ...descIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
+                  <td className="px-2 py-2"><Dinheiro className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Acréscimo: ${x.nome}`} value={acrIt[x.i] ?? ""} onChange={(e) => setAcrIt({ ...acrIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
+                  <td className="px-2 py-2"><Dinheiro className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Desconto: ${x.nome}`} value={descIt[x.i] ?? ""} onChange={(e) => setDescIt({ ...descIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
                 </tr>
               ))}
             </tbody>

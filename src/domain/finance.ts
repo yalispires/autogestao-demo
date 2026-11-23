@@ -20,7 +20,7 @@ const erro = (e: string): Resultado => ({ ok: false, erro: e });
 const nid = (s: State, p: string): [State, string] => [{ ...s, seq: s.seq + 1 }, `${p}${s.seq + 1}`];
 const ativo = (s: State, id: string) => s.funcionarios.find((f) => f.id === id && f.ativo);
 const gerencia = (s: State, id: string) => { const f = ativo(s, id); return !!f && (f.cargo === "gestor" || f.cargo === "gerente"); };
-const withFin = (s: State, p: Partial<State["fin"]>): State => ({ ...s, fin: { ...s.fin, ...p } });
+export const withFin = (s: State, p: Partial<State["fin"]>): State => ({ ...s, fin: { ...s.fin, ...p } });
 
 export function addMonths(iso: string, n: number): string {
   const d = new Date(`${iso}T12:00:00`);
@@ -116,7 +116,7 @@ export function saldoConta(s: State, contaId: string, ate?: string): number {
 }
 export const saldoConsolidado = (s: State, ate?: string) => s.fin.contas.reduce((a, c) => a + saldoConta(s, c.id, ate), 0);
 
-function novoMov(s: State, m: Omit<Movimento, "id">): [State, Movimento] {
+export function novoMov(s: State, m: Omit<Movimento, "id">): [State, Movimento] {
   const [st, id] = nid(s, "MV");
   const mov = { ...m, id };
   return [withFin(st, { movimentos: [...st.fin.movimentos, mov] }), mov];

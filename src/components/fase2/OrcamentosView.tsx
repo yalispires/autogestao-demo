@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Card, Mais, PageHeader, Stepper } from "@/components/ui";
@@ -205,8 +206,8 @@ export function OrcamentosView() {
 
             <Mais resumo="Condições de pagamento do orçamento (opcional): desconto, entrada e parcelas">
               <div className="grid gap-3 sm:grid-cols-3">
-                <label className="block"><span className={rotulo}>Desconto (R$)</span><input className={inputCls} inputMode="decimal" placeholder="0,00" value={cond.desconto} onChange={(e) => setCond({ ...cond, desconto: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></label>
-                <label className="block"><span className={rotulo}>Entrada (R$)</span><input className={inputCls} inputMode="decimal" placeholder="0,00" value={cond.entrada} onChange={(e) => setCond({ ...cond, entrada: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></label>
+                <label className="block"><span className={rotulo}>Desconto (R$)</span><Dinheiro className={inputCls} inputMode="decimal" placeholder="0,00" value={cond.desconto} onChange={(e) => setCond({ ...cond, desconto: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></label>
+                <label className="block"><span className={rotulo}>Entrada (R$)</span><Dinheiro className={inputCls} inputMode="decimal" placeholder="0,00" value={cond.entrada} onChange={(e) => setCond({ ...cond, entrada: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></label>
                 <label className="block"><span className={rotulo}>Parcelas do restante</span><select className={inputCls} value={cond.parcelas} onChange={(e) => setCond({ ...cond, parcelas: e.target.value })}>{PARCELAS.map((x) => <option key={x} value={x}>{x}x</option>)}</select></label>
               </div>
               {calc.precisaAprovacao && (

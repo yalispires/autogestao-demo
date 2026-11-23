@@ -1,6 +1,6 @@
 // Fase 6, bloco 5 — Relatórios financeiros. Cada relatório é uma tabela pura (colunas + linhas + totais + resumo),
 // usada igualmente pela tela, pela exportação CSV e pela impressão em PDF. Dinheiro em centavos.
-import { nomeCategoria } from "./finance";
+import { nomeDaCategoria } from "./despesas";
 import { diasNoPeriodo } from "./indicadores";
 import { pagoAte } from "./painel";
 import type { FormaPagamento, Movimento, State } from "./types";
@@ -92,9 +92,9 @@ function relDespesas(s: State, f: FiltroRelatorio): Relatorio {
   return {
     ...base("despesas", f),
     colunas: [col("data", "Data", "data"), col("desc", "Descrição"), col("cat", "Categoria"), col("conta", "Conta"), col("un", "Unidade"), col("valor", "Valor", "brl")],
-    linhas: l.map((m) => [m.data, m.descricao + (m.tipo === "estorno" ? " (estorno)" : ""), nomeCategoria(catDe(m)), nomeConta(s, m.contaOrigemId ?? m.contaDestinoId), unidadeCurta(m.unidade), sinal(m)]),
+    linhas: l.map((m) => [m.data, m.descricao + (m.tipo === "estorno" ? " (estorno)" : ""), nomeDaCategoria(s, catDe(m)), nomeConta(s, m.contaOrigemId ?? m.contaDestinoId), unidadeCurta(m.unidade), sinal(m)]),
     totais: ["Total", null, null, null, null, total],
-    resumo: [{ rotulo: "Total pago", valor: brl(total) }, { rotulo: "Lançamentos", valor: String(l.length) }, ...[...porCat].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => ({ rotulo: nomeCategoria(k), valor: brl(v) }))],
+    resumo: [{ rotulo: "Total pago", valor: brl(total) }, { rotulo: "Lançamentos", valor: String(l.length) }, ...[...porCat].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => ({ rotulo: nomeDaCategoria(s, k), valor: brl(v) }))],
     observacao: "Pela data do pagamento (caixa). Repasses ao Detran e transferências entre contas não são despesa.",
   };
 }
@@ -137,7 +137,7 @@ function relAPagar(s: State, f: FiltroRelatorio): Relatorio {
   return {
     ...base("a_pagar", f),
     colunas: [col("forn", "Fornecedor"), col("desc", "Descrição"), col("cat", "Categoria"), col("un", "Unidade"), col("venc", "Vencimento", "data"), col("sit", "Situação"), col("valor", "Valor", "brl"), col("aberto", "Em aberto", "brl")],
-    linhas: l.map(({ c, aberto: a }) => [c.fornecedor, c.descricao, nomeCategoria(c.categoria), unidadeCurta(c.unidade), c.vencimento, c.vencimento < f.ate ? `Vencida há ${diasNoPeriodo(c.vencimento, f.ate) - 1} dia(s)` : "A vencer", c.valorCents, a]),
+    linhas: l.map(({ c, aberto: a }) => [c.fornecedor, c.descricao, nomeDaCategoria(s, c.categoria), unidadeCurta(c.unidade), c.vencimento, c.vencimento < f.ate ? `Vencida há ${diasNoPeriodo(c.vencimento, f.ate) - 1} dia(s)` : "A vencer", c.valorCents, a]),
     totais: ["Total", null, null, null, null, null, soma(l, (x) => x.c.valorCents), aberto],
     resumo: [{ rotulo: "Total em aberto", valor: brl(aberto) }, { rotulo: "A vencer", valor: brl(aberto - venc) }, { rotulo: "Vencido", valor: brl(venc) }, { rotulo: "Contas", valor: String(l.length) }],
   };

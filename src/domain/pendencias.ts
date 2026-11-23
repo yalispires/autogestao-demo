@@ -70,7 +70,7 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
   for (const c of s.fin.contas) {
     if (c.tipo !== "caixa" || saldoConta(s, c.id) <= 0) continue;
     if (s.fin.fechamentos.some((f) => f.contaId === c.id && f.status === "lacrado")) continue;
-    add({ id: `auto:caixa:${c.id}`, titulo: "Fechar o caixa e lacrar o envelope", descricao: c.nome, unidade: c.unidade ?? "Empresa", responsavelId: resp(c.donoId), prazo: hoje, prioridade: "baixa", modulo: "caixa" });
+    add({ id: `auto:caixa:${c.id}`, titulo: "Fazer a sangria do dia", descricao: c.nome, unidade: c.unidade ?? "Empresa", responsavelId: resp(c.donoId), prazo: hoje, prioridade: "baixa", modulo: "caixa" });
   }
   for (const a of s.alunos) {
     if (!a.toxicologicoVenc || a.toxicologicoVenc > addDays(hoje, 60)) continue;

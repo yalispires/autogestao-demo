@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { Chips, Secao } from "@/components/ui";
 import { errosDoPagamento, linhasDoPagamento, planoDoPagamento, type EstadoPagamento, type LinhaRascunho } from "@/domain/pagamentoEtapas";
 import { FORMAS } from "@/domain/wizard";
@@ -45,7 +46,7 @@ export function PagamentoEmEtapas({ total, value, onChange, hoje }: { total: num
                 onChange={(m) => onChange(m === "outro" ? { entradaModo: "outro" } : { entradaModo: m, entrada: toInput(pct(Number(m))) })} />
               {modo === "outro" && (
                 <label className="block text-xs text-slate-500">Valor (R$)
-                  <input className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={value.entrada} onChange={(e) => onChange({ entrada: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} />
+                  <Dinheiro className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={value.entrada} onChange={(e) => onChange({ entrada: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} />
                 </label>
               )}
             </div>
@@ -67,7 +68,7 @@ export function PagamentoEmEtapas({ total, value, onChange, hoje }: { total: num
               {l.forma && (
                 <div className="flex flex-wrap items-end gap-3">
                   <label className="block text-xs text-slate-500">Valor (R$)
-                    <input className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={l.valor} onChange={(e) => setLinha(l.id, { valor: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} />
+                    <Dinheiro className={`${inputCls} !w-36`} inputMode="decimal" placeholder="0,00" value={l.valor} onChange={(e) => setLinha(l.id, { valor: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} />
                   </label>
                   <label className="block text-xs text-slate-500">Parcelas
                     <select className={`${inputCls} !w-24`} value={l.parcelas} onChange={(e) => setLinha(l.id, { parcelas: e.target.value })}>

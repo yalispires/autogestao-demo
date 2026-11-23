@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Card, Chips, PageHeader, Secao, Stepper } from "@/components/ui";
 import { unidadesLista } from "@/domain/cadastro";
@@ -129,7 +130,7 @@ export function VendaRapidaView() {
             <Secao n={4} titulo="Desconto (opcional)">
               <div className="flex flex-wrap items-end gap-3">
                 <Chips label="Desconto" value={descModo} onChange={escolherDesconto} options={[{ id: "0", label: "Sem desconto" }, { id: "5", label: `5% (${brl(parseBrl(pct(5)))})` }, { id: "10", label: `10% (${brl(parseBrl(pct(10)))})` }, { id: "outro", label: "Outro valor" }]} />
-                {descModo === "outro" && <input className={`${inputCls} !w-32`} placeholder="R$" aria-label="Desconto em reais" inputMode="decimal" value={desconto} onChange={(e) => setDesconto(e.target.value.replace(/[^\d,]/g, "").slice(0, 10))} />}
+                {descModo === "outro" && <Dinheiro className={`${inputCls} !w-32`} placeholder="R$" aria-label="Desconto em reais" inputMode="decimal" value={desconto} onChange={(e) => setDesconto(e.target.value.replace(/[^\d,]/g, "").slice(0, 10))} />}
               </div>
               {calc.precisaAprovacao && (
                 <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3">

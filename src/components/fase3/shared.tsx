@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Chips } from "@/components/ui";
@@ -67,7 +68,7 @@ export function ReceberPanel({ r, onDone }: { r: Recebivel; onDone: () => void }
       <div className="flex flex-wrap items-center gap-1.5">
         <Chips small label="Valor" value={parseBrl(valor) === livre ? "total" : parseBrl(valor) === Math.floor(livre / 2) ? "metade" : null}
           onChange={(v) => setValor(toInput(v === "total" ? livre : Math.floor(livre / 2)))} options={[{ id: "total", label: `Total ${brl(livre)}` }, { id: "metade", label: "Metade" }]} />
-        <input className={`${inputCls} !w-28`} aria-label="Valor recebido" placeholder="R$" value={valor} onChange={(e) => setValor(e.target.value)} />
+        <Dinheiro className={`${inputCls} !w-28`} aria-label="Valor recebido" placeholder="R$" value={valor} onChange={(e) => setValor(e.target.value)} />
       </div>
       <p className="text-xs text-slate-500">Como pagou?</p>
       <Chips small label="Forma" value={meio} onChange={trocarMeio} options={MEIOS} />

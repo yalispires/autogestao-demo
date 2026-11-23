@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Badge, Card, Chips, Mais, PageHeader } from "@/components/ui";
 import { calcularComissoes, configComissao, definirComissao, pctDaMeta, totalComissoes } from "@/domain/comissoes";
@@ -46,7 +47,7 @@ function Politica({ cfg }: { cfg: ConfigComissao }) {
               {faixas.length === 0 && <p className="text-xs text-slate-500">Sem faixas: vale só o percentual base.</p>}
               {faixas.map((x, i) => (
                 <div key={i} className="flex flex-wrap items-end gap-2">
-                  <label className="block"><span className={rotulo}>Ao receber (meta, R$)</span><input className={`${inputCls} !w-40`} inputMode="decimal" value={x.meta} onChange={(e) => setFaixas(faixas.map((y, j) => (j === i ? { ...y, meta: e.target.value } : y)))} /></label>
+                  <label className="block"><span className={rotulo}>Ao receber (meta, R$)</span><Dinheiro className={`${inputCls} !w-40`} inputMode="decimal" value={x.meta} onChange={(e) => setFaixas(faixas.map((y, j) => (j === i ? { ...y, meta: e.target.value } : y)))} /></label>
                   <label className="block"><span className={rotulo}>Paga (%)</span><input className={`${inputCls} !w-24`} inputMode="decimal" value={x.pct} onChange={(e) => setFaixas(faixas.map((y, j) => (j === i ? { ...y, pct: e.target.value } : y)))} /></label>
                   <button type="button" className={btn2Cls} onClick={() => setFaixas(faixas.filter((_, j) => j !== i))}>Remover</button>
                 </div>
@@ -59,8 +60,8 @@ function Politica({ cfg }: { cfg: ConfigComissao }) {
             <p className="text-sm font-semibold text-slate-800">Instrutores</p>
             <p className="text-xs text-slate-500">Valor fixo por pacote e por aula vendidos em negociações conduzidas pelo instrutor.</p>
             <div className="flex flex-wrap gap-3">
-              <label className="block"><span className={rotulo}>Por pacote vendido (R$)</span><input className={`${inputCls} !w-40`} inputMode="decimal" value={pacote} onChange={(e) => setPacote(e.target.value)} /></label>
-              <label className="block"><span className={rotulo}>Por aula vendida (R$)</span><input className={`${inputCls} !w-40`} inputMode="decimal" value={aula} onChange={(e) => setAula(e.target.value)} /></label>
+              <label className="block"><span className={rotulo}>Por pacote vendido (R$)</span><Dinheiro className={`${inputCls} !w-40`} inputMode="decimal" value={pacote} onChange={(e) => setPacote(e.target.value)} /></label>
+              <label className="block"><span className={rotulo}>Por aula vendida (R$)</span><Dinheiro className={`${inputCls} !w-40`} inputMode="decimal" value={aula} onChange={(e) => setAula(e.target.value)} /></label>
             </div>
             <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={soVista} onChange={(e) => setSoVista(e.target.checked)} /> O valor por pacote só vale se o pacote foi pago à vista</label>
           </div>

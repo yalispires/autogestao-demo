@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Badge, Card, Chips, StatCard } from "@/components/ui";
 import { CENARIOS_PADRAO, NOME_CENARIO, cenariosDe, definirCenarios, fluxoProjetado, fluxoRealizado, type CenarioId, type DiaProjetado } from "@/domain/fluxo";
-import { nomeCategoria } from "@/domain/finance";
+import { nomeDaCategoria } from "@/domain/despesas";
 import { periodo, type PeriodoId } from "@/domain/indicadores";
 import { HOJE } from "@/domain/relogio";
 import { addDays, brl } from "@/lib/money";
@@ -188,7 +188,7 @@ export function FluxoCaixaView() {
             <div className="rounded-xl border border-slate-200 p-4 text-sm">
               <p className="mb-2 font-semibold text-slate-800">Saídas por categoria</p>
               {r.saidasPorCategoria.length === 0 ? <p className="text-slate-500">Nenhuma saída no período.</p> : (
-                <ul className="space-y-1">{r.saidasPorCategoria.slice(0, 8).map((c) => <li key={c.categoria} className="flex justify-between gap-2"><span>{nomeCategoria(c.categoria)}</span><strong className="tabular-nums">{brl(c.valor)}</strong></li>)}</ul>
+                <ul className="space-y-1">{r.saidasPorCategoria.slice(0, 8).map((c) => <li key={c.categoria} className="flex justify-between gap-2"><span>{nomeDaCategoria(state, c.categoria)}</span><strong className="tabular-nums">{brl(c.valor)}</strong></li>)}</ul>
               )}
             </div>
           </div>

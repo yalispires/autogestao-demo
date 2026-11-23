@@ -495,3 +495,11 @@ O conteúdo da tela é recriado a cada troca de página (`AppShell.tsx`, chave p
 - **Ainda sem resposta (escolhas provisórias, mudáveis na tela):** a meta do bônus é medida sobre a própria vendedora (opções: unidade ou empresa); o valor por pacote do instrutor só vale à vista (caixa de seleção).
 - **Fora desta entrega:** pagar/liberar comissão; descontar venda cancelada (o sistema ainda não tem cancelamento de venda); comissão de gerente/gestor (sem regra definida).
 - Testes: `fase6-comercial.test.ts` (18). Total de unitários: 381.
+
+## Caixa diário simplificado, dinheiro com máscara e despesas do dia
+- **Campo de dinheiro** (`components/Dinheiro.tsx`) em todos os valores em reais do sistema (caixa, recebimentos, orçamentos, venda rápida, matrícula, financeiro, catálogo, contratos, comissões, abastecimento, ficha financeira): digitar 1 mostra 0,01; 100 mostra 1,00; 123456 mostra 1.234,56. Percentuais e litros ficam como estavam.
+- **Meu caixa** reorganizado: abrir o caixa (some depois de aberto) → **Hoje** (dinheiro, Pix, cartão, total do dia, dinheiro na gaveta e botão **Fazer sangria**) → **Despesas do dia** → receber de aluno → confirmações → envelopes/cofre (recolhido). A sangria usa o fechamento de caixa que já existia (conta o dinheiro, lacra o envelope, outra pessoa confere e leva ao cofre). A pendência automática passou a se chamar "Fazer a sangria do dia" e aparece todo dia enquanto houver dinheiro na gaveta.
+- **Despesas do dia:** lanche, café e compras pequenas saem do dinheiro do caixa na hora (caixa precisa estar aberto; dono do caixa ou gerência). Entram nos relatórios de despesas e no fluxo de caixa.
+- **Grupos e tipos de despesa personalizáveis** (gerente/gestor): criar, renomear, mover entre grupos e apagar; tipo que já tem lançamento só pode ser renomeado ou movido. Grupos de fábrica: Despesas do dia, Gastos com pessoal, Gastos com vendas, Impostos e taxas, Veículos, Estrutura e Compras. O cadastro de contas a pagar usa os mesmos grupos.
+- **Ainda a definir:** abrir o caixa automaticamente conforme o horário de cada funcionário (não há escala de horários cadastrada); deixar troco na gaveta na sangria (hoje a sangria recolhe tudo o que está contado).
+- Testes: `caixa-despesas.test.ts` (13). Total de unitários: 394.

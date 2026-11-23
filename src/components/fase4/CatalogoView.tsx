@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Badge, Card, Chips, PageHeader, Secao, Stepper } from "@/components/ui";
 import { NOME_GRUPO, NOME_SERVICO, ativarItem, resumoInclui, salvarItem } from "@/domain/catalogo";
@@ -43,7 +44,7 @@ export function Catalogo({ grupo: grupoFixo }: { grupo: GrupoCatalogo }) {
         <Card title={f.id ? "Editar" : rotuloNovo}>
           <div className="space-y-4">
             <Secao n={1} titulo="Nome"><input className={inputCls} maxLength={80} placeholder={grupo === "pacote" ? "Ex.: Pacote inicial B — 10 aulas" : grupo === "avulso" ? "Ex.: Aula extra de carro" : "Ex.: Taxa estadual — 1ª habilitação"} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Secao>
-            <Secao n={2} titulo="Valor (R$)"><input className={`${inputCls} !w-40`} inputMode="decimal" placeholder="0,00" value={f.preco} onChange={(e) => setF({ ...f, preco: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></Secao>
+            <Secao n={2} titulo="Valor (R$)"><Dinheiro className={`${inputCls} !w-40`} inputMode="decimal" placeholder="0,00" value={f.preco} onChange={(e) => setF({ ...f, preco: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></Secao>
             <Secao n={3} titulo="Categoria"><Chips small label="Categoria" value={f.categoria} onChange={(c) => setF({ ...f, categoria: c })} options={[{ id: "", label: "Todas" }, ...CATS.map((c) => ({ id: c, label: NOME_CATEGORIA[c] ?? c }))]} /></Secao>
             {grupo !== "taxa" && (
               <Secao n={4} titulo={grupo === "pacote" ? "O que está incluso no pacote" : "O que o item libera (opcional)"}>

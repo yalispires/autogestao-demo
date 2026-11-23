@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useEffect, useState } from "react";
 import { textoContrato } from "@/domain/contratoTexto";
 import { Icone } from "@/components/Icone";
@@ -113,7 +114,7 @@ export function ContratosView() {
                 <p className="text-xs text-slate-500">Por quanto tempo?</p>
                 <Chips small label="Meses" value={pr.meses} onChange={(v) => setPr({ ...pr, meses: v })} options={["1", "3", "6", "12"].map((m) => ({ id: m, label: `${m} ${m === "1" ? "mês" : "meses"}` }))} />
                 <Chips small label="Tipo" value={pr.tipo} onChange={(v) => setPr({ ...pr, tipo: v })} options={[{ id: "gratuita", label: "Gratuita" }, { id: "paga", label: "Paga" }]} />
-                {pr.tipo === "paga" && <input className={`${inputCls} !w-32`} placeholder="Valor R$" aria-label="Valor da prorrogação" value={pr.valor} onChange={(e) => setPr({ ...pr, valor: e.target.value })} />}
+                {pr.tipo === "paga" && <Dinheiro className={`${inputCls} !w-32`} placeholder="Valor R$" aria-label="Valor da prorrogação" value={pr.valor} onChange={(e) => setPr({ ...pr, valor: e.target.value })} />}
                 <div className="flex gap-2"><button className={btnCls} onClick={() => { const r = run((s) => prorrogar(s, { contratoId: c.id, meses: Number(pr.meses), tipo: pr.tipo, valorCents: pr.tipo === "paga" ? parseBrl(pr.valor) : 0, aprovadorId: u.id, hoje: HOJE })); out(r, "Contrato prorrogado. Nenhum crédito foi criado."); if (r.ok) setPr(null); }}>Confirmar</button><button className={btn2Cls} onClick={() => setPr(null)}>Cancelar</button></div>
                 <p className="text-xs text-slate-500">Prorrogar libera novos usos, mas não cria créditos. A paga gera uma cobrança a receber.</p>
               </div>

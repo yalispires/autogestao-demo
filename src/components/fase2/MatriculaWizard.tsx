@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Card, Chips, ItemTile, Secao, Simulado, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
@@ -172,7 +173,7 @@ export function MatriculaWizard() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Chips small label="Desconto" value={parseBrl(r.desconto) === 0 ? "0" : parseBrl(r.desconto) === Math.round(c.comercial * 0.05) ? "5" : parseBrl(r.desconto) === Math.round(c.comercial * 0.1) ? "10" : null}
                     onChange={(v) => set({ desconto: v === "0" ? "" : toInput(Math.round((c.comercial * Number(v)) / 100)) })} options={[{ id: "0", label: "Sem" }, { id: "5", label: "5%" }, { id: "10", label: "10%" }]} />
-                  <input className={`${inputCls} !w-28`} placeholder="Outro R$" aria-label="Desconto em reais" value={r.desconto} onChange={(e) => set({ desconto: e.target.value })} />
+                  <Dinheiro className={`${inputCls} !w-28`} placeholder="Outro R$" aria-label="Desconto em reais" value={r.desconto} onChange={(e) => set({ desconto: e.target.value })} />
                 </div>
               )}
               {c.precisaAprovacao && !travado && (

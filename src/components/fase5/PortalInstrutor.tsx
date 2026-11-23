@@ -1,4 +1,5 @@
 "use client";
+import { Dinheiro } from "@/components/Dinheiro";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Icone } from "@/components/Icone";
@@ -187,7 +188,7 @@ export function InstrutorVeiculo() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="block"><span className={rot}>Litros *</span><input className={`${inputCls} !min-h-12 !text-base`} inputMode="decimal" placeholder="0,0" value={f.litros} onChange={(e) => setF({ ...f, litros: e.target.value.replace(/[^\d,.]/g, "").slice(0, 6) })} /></label>
-              <label className="block"><span className={rot}>Valor pago (R$) *</span><input className={`${inputCls} !min-h-12 !text-base`} inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value.replace(/[^\d,]/g, "").slice(0, 9) })} /></label>
+              <label className="block"><span className={rot}>Valor pago (R$) *</span><Dinheiro className={`${inputCls} !min-h-12 !text-base`} inputMode="decimal" placeholder="0,00" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value.replace(/[^\d,]/g, "").slice(0, 9) })} /></label>
             </div>
             <label className="block"><span className={rot}>KM do painel *</span><input className={`${inputCls} !min-h-12 !text-base`} inputMode="numeric" placeholder={v ? `último: ${v.kmAtual}` : ""} value={f.km} onChange={(e) => setF({ ...f, km: e.target.value.replace(/\D/g, "").slice(0, 7) })} /></label>
             <details className="text-sm"><summary className="cursor-pointer text-slate-600">Data e observação (opcional)</summary>
