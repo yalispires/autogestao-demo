@@ -25,3 +25,11 @@ tbody tr { transition: background-color .12s; }
 tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition-duration: .01ms !important; } }
+
+/* Gráficos do painel: as barras crescem e as células aparecem quando o filtro muda. Desligado para quem pede menos movimento. */
+@keyframes crescer { from { transform: scaleY(0); opacity: .35; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes surgir { from { opacity: 0; } to { opacity: 1; } }
+.anim-barra { transform-box: fill-box; transform-origin: 50% 100%; animation: crescer .5s cubic-bezier(.2, .7, .2, 1) both; }
+.anim-surgir { animation: surgir .45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .anim-barra, .anim-surgir { animation: none !important; } }
+

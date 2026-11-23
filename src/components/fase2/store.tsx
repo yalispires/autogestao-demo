@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Rascunho } from "@/domain/wizard";
 import type { Resultado, State } from "@/domain/types";
 import { seedInicial } from "@/domain/seed-inicial";
-import { CHAVE_SALVO, estadoValido, lerSalvo } from "@/lib/persistencia";
+import { CHAVE_SALVO, comPadroes, estadoValido, lerSalvo } from "@/lib/persistencia";
 import { auditar, registrarAuditoria } from "@/domain/auditoria";
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import { gerarRecorrencias } from "@/domain/finance";
@@ -53,8 +53,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (salvo) setState(auditar(salvo, gerarRecorrencias(salvo, HOJE), { porId: "sistema", em: agoraTexto() }));
     try { const a = localStorage.getItem("autogestao:ator:v1"); if (a) setAtores(JSON.parse(a)); } catch { /* sem ator salvo */ }
     setPronto(true);
-    document.documentElement.dataset.pronto = "1"; // sinal de que os dados salvos já carregaram (usado pelos testes e2e)
   }, []);
+  // Sinal de que os dados salvos já carregaram e a tela já foi refeita com eles (usado pelos testes e2e).
+  useEffect(() => { if (pronto) document.documentElement.dataset.pronto = "1"; }, [pronto]);
   // Salva a cada mudança.
   useEffect(() => {
     if (!pronto) return; // só depois de carregar o salvo (senão apagaria o que estava salvo)
@@ -85,7 +86,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const o = JSON.parse(json);
         const d = o?.app === "autogestao" ? o.dados : o;
         if (!estadoValido(d)) return "Arquivo inválido: não parece um backup do AutoGestão.";
-        setState(registrarAuditoria(d, { area: "dados", acao: "Backup restaurado", refId: "backup", resumo: `Arquivo salvo em ${typeof o?.salvoEm === "string" ? o.salvoEm.slice(0, 16).replace("T", " ") : "data desconhecida"}` }, { porId, em: agoraTexto() }));
+        setState(registrarAuditoria(comPadroes(d), { area: "dados", acao: "Backup restaurado", refId: "backup", resumo: `Arquivo salvo em ${typeof o?.salvoEm === "string" ? o.salvoEm.slice(0, 16).replace("T", " ") : "data desconhecida"}` }, { porId, em: agoraTexto() }));
         return null;
       } catch { return "Não consegui ler o arquivo (JSON inválido)."; }
     }, rascunho, setRascunho, fichaAlunoId, setFichaAlunoId, intencao, setIntencao }}>{children}</StoreCtx.Provider>;

@@ -1,13 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Chips, PageHeader } from "@/components/ui";
-import { PERIODOS, periodo, periodoAnterior, type BlocoPainel, type PeriodoId, type Valor } from "@/domain/indicadores";
+import { PERIODOS, comValor, comparar, periodo, periodoAnterior, type BlocoPainel, type PeriodoId, type Valor } from "@/domain/indicadores";
 import { alertasPainel, calcularPainel, type ResultadoIndicador } from "@/domain/painel";
+import { DIAS_LONGOS, NOME_GRAN, mapaOcupacao, serieAprovacao, serieMatriculas } from "@/domain/painelGraficos";
 import { HOJE } from "@/domain/relogio";
 import { addDays, brl } from "@/lib/money";
 import { btn2Cls, inputCls, useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
-import { useEscopoUnidade } from "@/components/fase3/shared";
+import { useEscopoUnidade, useUsuarioAtual } from "@/components/fase3/shared";
+import { COR, GraficoBarras, Legenda, MapaCalor, Moldura, Vazio } from "./graficos";
 
 const BLOCOS: { id: BlocoPainel; titulo: string; icone: string }[] = [
   { id: "financeiro", titulo: "Financeiro", icone: "banknote" }, { id: "comercial", titulo: "Comercial", icone: "users" },
@@ -29,7 +31,7 @@ function Cartao({ r, onAbrir }: { r: ResultadoIndicador; onAbrir: () => void }) 
   const seta = c.tendencia === "subiu" ? "↑" : c.tendencia === "caiu" ? "↓" : "";
   return (
     <button type="button" onClick={onAbrir} className="group flex min-h-[8.5rem] flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm ring-1 ring-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-md hover:ring-orange-300/70 focus-visible:outline-2 focus-visible:outline-orange-500">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{r.def.nome}</span>
+      <span className="text-sm font-semibold text-slate-600">{r.def.nome}</span>
       <span>
         {r.valor.tipo === "ok"
           ? <span className="block text-2xl font-bold leading-tight tabular-nums text-slate-900">{fmt(r, r.valor)}</span>
@@ -96,22 +98,53 @@ function Detalhe({ r, rotuloPeriodo, rotuloAnterior, onFechar }: { r: ResultadoI
   );
 }
 
+/** Os seis números que o gestor olha primeiro. O resto fica logo abaixo dos gráficos. */
+const PRINCIPAIS = ["matriculas", "vendas", "recebimentos", "ocupacao_frota", "aprov_pratica", "receber_vencido"];
+const pctTxt = (n: number | null) => (n === null ? "sem provas" : `${String(n).replace(".", ",")}%`);
+const hh = (h: number) => `${String(h).padStart(2, "0")}h`;
+
 export function PainelGestorView() {
   const { state } = useStore();
+  const u = useUsuarioAtual();
+  const irPara = useIrPara();
   const [per, setPer] = useState<PeriodoId>("mes");
   const [pers, setPers] = useState({ de: addDays(HOJE, -30), ate: HOJE });
   const [unidadeSel, setUnidade] = useState("");
   const esc = useEscopoUnidade(unidadeSel);
   const unidade = esc.efetiva;
   const [aberto, setAberto] = useState<string | null>(null);
-  const p = periodo(per, HOJE, pers);
+  const p = useMemo(() => periodo(per, HOJE, pers), [per, pers]);
   const ant = periodoAnterior(p);
   const res = calcularPainel(state, p, { hoje: HOJE, unidade: unidade || undefined });
   const alertas = alertasPainel(res);
   const sel = res.find((r) => r.def.id === aberto);
 
+  // Séries dos gráficos (dados reais, com as mesmas regras dos cartões).
+  const chave = `${p.de}|${p.ate}|${unidade}`;
+  const mat = useMemo(() => serieMatriculas(state, p, unidade || undefined), [state, p, unidade]);
+  const mapa = useMemo(() => mapaOcupacao(state, p, unidade || undefined), [state, p, unidade]);
+  const teorica = useMemo(() => serieAprovacao(state, p, "teorico", unidade || undefined), [state, p, unidade]);
+  const pratica = useMemo(() => serieAprovacao(state, p, "pratico", unidade || undefined), [state, p, unidade]);
+  const cmpMat = comparar(comValor(mat.total), comValor(mat.totalAnterior), "maior_melhor");
+
+  const principais = PRINCIPAIS.map((id) => res.find((r) => r.def.id === id)).filter((r): r is ResultadoIndicador => !!r);
+  const outros = res.filter((r) => !PRINCIPAIS.includes(r.def.id));
+
+  const prova = (s: ReturnType<typeof serieAprovacao>, nome: string) => (
+    <div className="min-w-0">
+      <p className="text-sm font-semibold text-slate-800">{nome}: <span className="tabular-nums">{pctTxt(s.pct)}</span> <span className="font-normal text-slate-500">{s.pct === null ? "" : `(${s.aprovados} de ${s.aprovados + s.reprovados} na 1ª tentativa)`}</span></p>
+      {s.aprovados + s.reprovados === 0
+        ? <div className="mt-2"><Vazio>Nenhuma prova com resultado neste período.</Vazio></div>
+        : s.pontos.length < 2
+          ? <div className="mt-2"><Vazio>Escolha um período de 7 dias ou mais para ver a evolução.</Vazio></div>
+          : <GraficoBarras chave={chave + s.tipo} altura={170} descricao={`${nome}: aprovados e reprovados na primeira tentativa, ${NOME_GRAN[s.gran]}`}
+              series={[{ id: "a", nome: "Aprovados", cor: COR.aprovado }, { id: "r", nome: "Reprovados", cor: COR.reprovado }]}
+              pontos={s.pontos.map((x) => ({ rotulo: x.rotulo, rotuloLongo: x.rotuloLongo, valores: [x.aprovados, x.reprovados] }))} />}
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader titulo="Painel do gestor" subtitulo="Os números da empresa, comparados com o período anterior. Clique num cartão para ver de onde vem." />
       <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
@@ -135,17 +168,59 @@ export function PainelGestorView() {
         </div>
       )}
 
-      {BLOCOS.map((b) => {
-        const l = res.filter((r) => r.def.bloco === b.id);
-        return (
-          <section key={b.id} aria-label={b.titulo}>
-            <h2 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500"><Icone nome={b.icone} className="h-4 w-4" />{b.titulo}</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {l.map((r) => <Cartao key={r.def.id} r={r} onAbrir={() => setAberto(r.def.id)} />)}
+      <section aria-label="Principais indicadores" className="space-y-3">
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900">Principais indicadores</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {principais.map((r) => <Cartao key={r.def.id} r={r} onAbrir={() => setAberto(r.def.id)} />)}
+        </div>
+        {u.pode("fluxo_caixa") && <p className="text-sm text-slate-600">O detalhe do dinheiro (entradas, saídas e projeção) está no <button type="button" className="font-semibold text-orange-700 underline-offset-2 hover:underline" onClick={() => irPara("financeiro", "financeiro:fluxo")}>Fluxo de caixa</button>.</p>}
+      </section>
+
+      <section aria-label="Evolução" className="space-y-3">
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900">Evolução no período</h2>
+        <div className="grid gap-4 lg:grid-cols-5">
+          <Moldura className="lg:col-span-3" titulo="Matrículas ao longo do tempo"
+            resumo={<>{mat.total} {mat.total === 1 ? "matrícula completa" : "matrículas completas"}, {NOME_GRAN[mat.gran]} · {cmpMat.texto}</>}
+            legenda={<><Legenda cor={COR.marca} nome="Matrículas" /><Legenda cor={COR.anterior} nome="Período anterior" tracejado /></>}
+            tabela={{ cabecalho: ["Intervalo", "Matrículas", "Período anterior"], linhas: mat.pontos.map((x) => [x.rotuloLongo, x.valor, x.anterior ?? "—"]) }}>
+            {mat.pontos.length < 2
+              ? <Vazio>Escolha um período de 7 dias ou mais para ver a evolução.</Vazio>
+              : mat.total === 0 && mat.totalAnterior === 0
+                ? <Vazio>Nenhuma matrícula completa neste período nem no anterior.</Vazio>
+                : <GraficoBarras chave={chave} descricao={`Matrículas completas ${NOME_GRAN[mat.gran]}, com o período anterior marcado`} series={[{ id: "m", nome: "Matrículas", cor: COR.marca }]} marcadorNome="Período anterior"
+                    pontos={mat.pontos.map((x) => ({ rotulo: x.rotulo, rotuloLongo: x.rotuloLongo, valores: [x.valor], marcador: x.anterior }))} />}
+          </Moldura>
+
+          <Moldura className="lg:col-span-2" titulo="Ocupação da agenda"
+            resumo={mapa.longoDemais ? "Período longo demais para o mapa (até 400 dias)." : mapa.total.pct === null ? "Nenhum horário de grade no período." : <>{pctTxt(mapa.total.pct)} dos horários da grade foram usados ({mapa.total.aulas} aulas em {mapa.total.disponivel} horários).{mapa.maisCheio && mapa.maisVazio ? <> Mais cheio: {DIAS_LONGOS[mapa.maisCheio.dia]} {hh(mapa.maisCheio.hora)} ({pctTxt(mapa.maisCheio.pct)}). Mais vazio: {DIAS_LONGOS[mapa.maisVazio.dia]} {hh(mapa.maisVazio.hora)} ({pctTxt(mapa.maisVazio.pct)}).</> : null}</>}>
+            {mapa.longoDemais || mapa.horas.length === 0
+              ? <Vazio>{mapa.longoDemais ? "Escolha um período menor para ver o mapa de ocupação." : "Cadastre a grade de horários dos veículos para ver a ocupação."}</Vazio>
+              : <MapaCalor mapa={mapa} chave={chave} />}
+          </Moldura>
+        </div>
+
+        <Moldura titulo="Aprovação nas provas" resumo="Resultado da primeira tentativa de cada aluno, no período. Ausência não conta como tentativa."
+          legenda={<><Legenda cor={COR.aprovado} nome="Aprovados" /><Legenda cor={COR.reprovado} nome="Reprovados" /></>}
+          tabela={{ cabecalho: ["Prova", "Intervalo", "Aprovados", "Reprovados"], linhas: [...teorica.pontos.filter((x) => x.aprovados + x.reprovados > 0).map((x) => ["Teórica", x.rotuloLongo, x.aprovados, x.reprovados]), ...pratica.pontos.filter((x) => x.aprovados + x.reprovados > 0).map((x) => ["Prática", x.rotuloLongo, x.aprovados, x.reprovados])] }}>
+          <div className="grid gap-6 md:grid-cols-2">{prova(teorica, "Teórica")}{prova(pratica, "Prática")}</div>
+        </Moldura>
+      </section>
+
+      <section aria-label="Mais indicadores" className="space-y-4">
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900">Mais indicadores</h2>
+        {BLOCOS.map((b) => {
+          const l = outros.filter((r) => r.def.bloco === b.id);
+          if (l.length === 0) return null;
+          return (
+            <div key={b.id} className="space-y-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Icone nome={b.icone} className="h-4 w-4" />{b.titulo}</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {l.map((r) => <Cartao key={r.def.id} r={r} onAbrir={() => setAberto(r.def.id)} />)}
+              </div>
             </div>
-          </section>
-        );
-      })}
+          );
+        })}
+      </section>
 
       {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>

@@ -2,7 +2,7 @@
 import { Bell, Menu, RefreshCw, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { todasPendencias } from "@/domain/pendencias";
 import { HOJE } from "@/domain/relogio";
 import { gruposDoPerfil, iconeDe, perfilComPermissoes } from "@/lib/menu";
@@ -17,7 +17,7 @@ const iniciais = (n: string) => n.split(" ").filter(Boolean).slice(0, 2).map((p)
 
 export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; children: ReactNode }) {
   const path = usePathname();
-  const { state, setIntencao, setAtor, atores } = useStore();
+  const { state, setIntencao, setAtor, atores, pronto } = useStore();
   // O menu mostra só o que a pessoa tem permissão de abrir.
   const perfil = perfilComPermissoes(perfilBase, state, usuarioDoPerfil(perfilBase.id, state, atores));
   const [gaveta, setGaveta] = useState(false);
@@ -149,7 +149,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
             </Link>
           )}
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-4 pb-32 md:p-8 md:pb-32">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-4 pb-32 md:p-8 md:pb-32"><Fragment key={pronto ? "dados" : "inicial"}>{children}</Fragment></main>
         {perfil.id === "instrutor" && (
           <nav aria-label="Menu do instrutor" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur md:hidden">
             {perfil.nav.map((n) => {

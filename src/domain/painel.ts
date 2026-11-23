@@ -1,6 +1,7 @@
 // Fase 6, bloco 4 — Painel do gestor: calcula os 12 indicadores do catálogo (indicadores.ts) para um período e unidade,
 // compara com o período anterior equivalente e devolve os registros de origem (clique no cartão → lista → ação).
 import { addDays } from "../lib/money";
+import { diaSemana } from "../lib/tempo";
 import { horariosDaGrade } from "./agenda";
 import { nomeUnidade } from "./cadastro";
 import { abertoPagar } from "./finance";
@@ -131,7 +132,7 @@ function conversao(s: State, f: Filtro): Calc {
 
 // ---------------- Pedagógico ----------------
 /** 1ª tentativa de cada aluno: o primeiro exame do tipo com resultado (aprovado/reprovado). Ausência não é tentativa. */
-function primeirasTentativas(s: State, tipo: TipoExame) {
+export function primeirasTentativas(s: State, tipo: TipoExame) {
   const porAluno = new Map<string, (typeof s.agenda.exames)[number]>();
   for (const e of [...s.agenda.exames].filter((x) => x.tipo === tipo && (x.status === "aprovado" || x.status === "reprovado")).sort((a, b) => `${a.data} ${a.hora}`.localeCompare(`${b.data} ${b.hora}`))) {
     const k = tipo === "pratico" ? `${e.alunoId}|${e.categoria ?? ""}` : e.alunoId;
@@ -176,8 +177,12 @@ function parados(s: State, f: Filtro): Calc {
 
 // ---------------- Operacional ----------------
 /** Ocupação da frota: aulas ÷ horários disponíveis. Domingo não conta; bloqueio e viagem não são horário livre. */
+/** Dias da semana em que a empresa funciona (0 = domingo). Sem configuração: segunda a sábado, como sempre foi. */
+export const diasAbertos = (s: State) => s.config.diasFuncionamento ?? [1, 2, 3, 4, 5, 6];
+
 export function ocupacaoFrota(s: State, f: { de: string; ate: string; unidade?: string }) {
-  const dias = diasNoPeriodo(f.de, f.ate) > 400 ? [] : Array.from({ length: diasNoPeriodo(f.de, f.ate) }, (_, i) => addDays(f.de, i)).filter((d) => new Date(`${d}T12:00:00Z`).getUTCDay() !== 0);
+  const abertos = diasAbertos(s);
+  const dias = diasNoPeriodo(f.de, f.ate) > 400 ? [] : Array.from({ length: diasNoPeriodo(f.de, f.ate) }, (_, i) => addDays(f.de, i)).filter((d) => abertos.includes(diaSemana(d)));
   return s.frota.veiculos.filter((v) => v.ativo && (!f.unidade || nomeUnidade(v.cidadeBase) === f.unidade)).map((v) => {
     const g = s.frota.grades.find((x) => x.veiculoId === v.id);
     const horas = g && !g.bloqueada ? horariosDaGrade(s, v.id, "padrao") : [];

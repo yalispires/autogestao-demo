@@ -39,11 +39,11 @@ function Barra({ rotulo, valor, max, cor }: { rotulo: string; valor: number; max
 }
 
 export function FinanceiroView() {
-  const { state, run } = useStore();
+  const { state, run, intencao } = useStore();
   const UNIDADES = [{ id: "", label: "Empresa toda" }, ...unidadesLista(state)];
   const u = useUsuarioAtual();
   const irPara = useIrPara();
-  const [aba, setAba] = useState<Aba>("geral");
+  const [aba, setAba] = useState<Aba>(intencao === "financeiro:fluxo" ? "fluxo" : "geral");
   const [periodo, setPeriodo] = useState("mes");
   const [unidadeSel, setUnidade] = useState("");
   const esc = useEscopoUnidade(unidadeSel);

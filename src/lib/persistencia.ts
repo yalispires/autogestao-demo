@@ -1,4 +1,5 @@
 // Salvamento automático no navegador (localStorage). Os dados ficam NESTE computador/navegador.
+import { regrasPadrao } from "../domain/padroes";
 import type { State } from "../domain/types";
 
 export const CHAVE_SALVO = "autogestao:dados:v1";
@@ -11,11 +12,14 @@ export function estadoValido(d: unknown): d is State {
     && !!s.agenda && !!s.frota && !!s.fin && !!s.config && typeof s.seq === "number";
 }
 
+/** Dados salvos antes de uma configuração existir ganham o padrão dela (o que já estava salvo continua valendo). */
+export const comPadroes = (d: State): State => ({ ...d, config: { ...regrasPadrao, ...d.config } });
+
 export function lerSalvo(): State | null {
   try {
     const txt = localStorage.getItem(CHAVE_SALVO);
     if (!txt) return null;
     const d = JSON.parse(txt);
-    return estadoValido(d) ? d : null;
+    return estadoValido(d) ? comPadroes(d) : null;
   } catch { return null; }
 }
