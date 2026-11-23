@@ -32,6 +32,16 @@ export function DespesasDoDia({ caixaId, aberto }: { caixaId: string; aberto: bo
   return (
     <Card title="Despesas do dia" action={total > 0 ? <span className="text-sm font-semibold tabular-nums">{brl(total)}</span> : undefined}>
       <div className="space-y-4">
+        {lista.length > 0 ? (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {lista.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span><span className="font-medium text-slate-800">{m.descricao}</span> <span className="text-xs text-slate-500">· {nomeDaCategoria(state, m.categoria)} · {nomeFunc(state, m.usuarioId)}</span></span>
+                <strong className="tabular-nums text-red-600">− {brl(m.valorCents)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-slate-500">Nenhuma despesa hoje.</p>}
         {!aberto ? <p className="text-sm text-slate-500">Abra o caixa para lançar despesas.</p> : (
           <div className="flex flex-wrap items-end gap-2">
             <label className="block min-w-44 flex-1"><span className={rotulo}>O que foi?</span><input className={inputCls} maxLength={60} placeholder="Ex.: café e pão" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} /></label>
@@ -46,16 +56,6 @@ export function DespesasDoDia({ caixaId, aberto }: { caixaId: string; aberto: bo
           </div>
         )}
         {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
-        {lista.length > 0 && (
-          <ul className="divide-y divide-slate-100 text-sm">
-            {lista.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span><span className="font-medium text-slate-800">{m.descricao}</span> <span className="text-xs text-slate-500">· {nomeDaCategoria(state, m.categoria)} · {nomeFunc(state, m.usuarioId)}</span></span>
-                <strong className="tabular-nums text-red-600">− {brl(m.valorCents)}</strong>
-              </li>
-            ))}
-          </ul>
-        )}
         {u.gerencia && <EditorGrupos />}
       </div>
     </Card>

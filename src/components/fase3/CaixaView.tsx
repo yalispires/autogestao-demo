@@ -5,24 +5,15 @@ import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips, Mais } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
-import { abertoRecebivel, abrirCaixa, statusCaixa, confirmarMovimento, depositarBanco, entregarCofre, fecharCaixa, pendenteDe, rejeitarMovimento, saldoConta } from "@/domain/finance";
-import { resumoDoCaixa } from "@/domain/despesas";
+import { abertoRecebivel, abrirCaixa, statusCaixa, confirmarMovimento, depositarBanco, entregarCofre, pendenteDe, rejeitarMovimento, saldoConta } from "@/domain/finance";
 import { HOJE } from "@/domain/relogio";
 import { brl, parseBrl, toInput } from "@/lib/money";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { ReceberPanel, data, nomeAluno, nomeConta, useUsuarioAtual } from "./shared";
 import { DespesasDoDia } from "./DespesasDoDia";
+import { ExtratoDoDia, FechamentoDoDia } from "./CaixaDia";
 
 const FILTROS = [{ id: "venc", label: "Vencidos" }, { id: "hoje", label: "Hoje" }, { id: "prox", label: "A vencer" }, { id: "todos", label: "Todos" }] as const;
-
-function Linha({ rotulo, valor, forte, nota }: { rotulo: string; valor: string; forte?: boolean; nota?: string }) {
-  return (
-    <div className={`flex items-baseline justify-between gap-3 py-2 ${forte ? "border-t border-slate-200 pt-3" : ""}`}>
-      <dt className={forte ? "font-semibold text-slate-900" : "text-slate-600"}>{rotulo}{nota && <span className="ml-2 text-xs text-slate-500">{nota}</span>}</dt>
-      <dd className={`tabular-nums ${forte ? "text-xl font-bold text-slate-900" : "font-semibold text-slate-800"}`}>{valor}</dd>
-    </div>
-  );
-}
 
 export function CaixaView() {
   const { state, run } = useStore();
@@ -37,14 +28,10 @@ export function CaixaView() {
   const bancoId = state.fin.contas.find((c) => c.tipo === "banco" && c.ativa !== false)?.id ?? "";
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("venc");
   const [abrir, setAbrir] = useState<string | null>(null);
-  const [sangria, setSangria] = useState(false);
-  const [contado, setContado] = useState("");
-  const [just, setJust] = useState("");
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 
   const saldo = saldoConta(state, caixaId);
-  const resumo = resumoDoCaixa(state, caixaId, HOJE);
   const pendentes = state.fin.movimentos.filter((m) => !m.confirmado && !m.rejeitado && m.tipo === "entrada");
   const abertos = state.fin.recebiveis.filter((r) => abertoRecebivel(r) - pendenteDe(state, r.id) > 0).filter((r) =>
     filtro === "todos" ? true : filtro === "venc" ? r.vencimento < HOJE : filtro === "hoje" ? r.vencimento === HOJE : r.vencimento > HOJE,
@@ -54,7 +41,6 @@ export function CaixaView() {
   // Sem pesquisa, mostra TODOS os pendentes (Pix/cartão a confirmar não podem ficar escondidos); com pesquisa, filtra.
   const pesq = filtrarPorBusca(pendentes, busca.q, (m) => { const a = alunoDe(state.fin.recebiveis.find((r) => r.id === m.recebivelId)?.alunoId); return [a?.nome, a?.cpf, a?.codigo]; });
   const pendentesVis = pesq.modo === "curto" ? pendentes : pesq.resultados;
-  const dif = parseBrl(contado) - saldo;
   const stCaixa = caixaId ? statusCaixa(state, caixaId, HOJE) : "nao_aberto";
   const difAb = parseBrl(troco) - saldo;
   const aberturaHoje = (state.fin.aberturas ?? []).filter((x) => x.contaId === caixaId && x.data === HOJE).at(-1);
@@ -89,50 +75,13 @@ export function CaixaView() {
       )}
       {stCaixa === "fechado" && !u.gerencia && <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Sangria feita hoje. Para receber em dinheiro de novo, peça a reabertura a um gerente.</p>}
 
-      {/* 2. O dia */}
-      <Card title="Hoje" action={<span className="text-xs text-slate-500">{data(HOJE)}</span>}>
-        <dl className="text-sm">
-          <Linha rotulo="Dinheiro" valor={brl(resumo.dinheiroCents)} />
-          <Linha rotulo="Pix" valor={brl(resumo.pixCents)} />
-          <Linha rotulo="Cartão" valor={brl(resumo.cartaoCents)} />
-          {resumo.outrosCents !== 0 && <Linha rotulo="Boleto e outros" valor={brl(resumo.outrosCents)} />}
-          <Linha rotulo="Total do dia" valor={brl(resumo.totalCents)} forte />
-        </dl>
-        {resumo.aguardandoCents > 0 && <p className="mt-1 text-xs text-amber-700">{brl(resumo.aguardandoCents)} de Pix e cartão ainda aguardam confirmação.</p>}
-
-        <div className="mt-5 rounded-2xl bg-slate-50 p-4">
-          <dl className="text-sm">
-            {resumo.despesasCents > 0 && <Linha rotulo="Despesas pagas do caixa" valor={`− ${brl(resumo.despesasCents)}`} />}
-            <Linha rotulo="Dinheiro na gaveta agora" valor={brl(saldo)} forte />
-          </dl>
-          {!sangria && !sangriaFeita && (
-            <button type="button" className={`${btnCls} mt-3`} onClick={() => { setSangria(true); setContado(""); setJust(""); }}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Fazer sangria</button>
-          )}
-          {sangriaFeita && <p className="mt-3 text-sm font-medium text-emerald-700">Sangria de hoje já foi feita.</p>}
-          {sangria && !sangriaFeita && (
-            <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
-              <p className="text-sm text-slate-700">Conte o dinheiro da gaveta e digite. Ele vai para um envelope lacrado; outra pessoa confere e guarda no cofre.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Dinheiro className={`${inputCls} !w-36`} aria-label="Dinheiro contado" value={contado} onChange={(e) => setContado(e.target.value)} />
-                <button type="button" className={btn2Cls} onClick={() => setContado(toInput(saldo) || "0")}>Tem {brl(saldo)}</button>
-              </div>
-              {contado !== "" && dif !== 0 && (
-                <label className="block"><span className="mb-1 block text-xs font-semibold text-amber-800">Diferença de {brl(Math.abs(dif))} {dif < 0 ? "a menos" : "a mais"}. Explique:</span>
-                  <input className={inputCls} placeholder="Justificativa" value={just} onChange={(e) => setJust(e.target.value)} /></label>
-              )}
-              <div className="flex gap-2">
-                <button className={btnCls} disabled={contado === ""} onClick={() => { const r = run((s) => fecharCaixa(s, { contaId: caixaId, data: HOJE, contadoCents: parseBrl(contado), justificativa: just, usuarioId: u.id })); out(r, "Sangria feita. Envelope lacrado, falta outra pessoa conferir."); if (r.ok) { setContado(""); setJust(""); setSangria(false); } }}>Confirmar sangria</button>
-                <button className={btn2Cls} onClick={() => setSangria(false)}>Cancelar</button>
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {/* 3. Despesas do dia */}
+      {/* 2. O dia, na ordem em que se confere */}
+      <ExtratoDoDia caixaId={caixaId} />
       <DespesasDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} />
+      <FechamentoDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} fechado={sangriaFeita} onMsg={(t, ok) => setMsg({ t, ok })} />
 
       {/* 4. Receber */}
+      <Mais resumo="Receber de um aluno">
       <CampoBusca b={busca} placeholder="Nome, CPF ou ID do aluno" />
       <Card title="Receber de um aluno" action={<Chips small label="Filtro" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: f.label }))} />}>
         {busca.modo !== "curto" && busca.achados === 0 && <p className="text-sm text-slate-500">Nada neste filtro/pesquisa.</p>}
@@ -152,8 +101,9 @@ export function CaixaView() {
         </ul>
         <MaisResultados b={busca} />
       </Card>
+      </Mais>
 
-      {pendentesVis.length > 0 && (
+      {u.pode("confirmar_recebimentos") && pendentesVis.length > 0 && (
         <Card title={`Aguardando confirmação (${pendentesVis.length})`}>
           <ul className="divide-y divide-slate-100">
             {pendentesVis.map((m) => {

@@ -94,3 +94,17 @@ export function resumoDoCaixa(s: State, contaId: string, data: string): ResumoCa
   const despesas = despesasDoDia(s, contaId, data).reduce((a, m) => a + m.valorCents, 0);
   return { dinheiroCents: por.dinheiro, pixCents: por.pix, cartaoCents: por.cartao, outrosCents: por.outros, totalCents: por.dinheiro + por.pix + por.cartao + por.outros, aguardandoCents: aguardando, despesasCents: despesas, naGavetaCents: saldoConta(s, contaId) };
 }
+
+// ---------------- Extrato do dia (cada recebimento, com nome e valor) ----------------
+export interface LinhaRecebida { id: string; alunoNome: string; descricao: string; meio: "dinheiro" | "pix" | "cartao" | "outros"; valorCents: number; confirmado: boolean; estorno: boolean }
+/** Cada recebimento do dia deste caixa (mesma regra do resumo), do mais antigo para o mais novo. */
+export function recebidosDoDia(s: State, contaId: string, data: string): LinhaRecebida[] {
+  const conta = s.fin.contas.find((c) => c.id === contaId);
+  return s.fin.movimentos
+    .filter((m) => m.data === data && m.categoria === "recebimento" && !m.rejeitado && (m.tipo === "entrada" || m.tipo === "estorno") && (m.contaDestinoId === contaId || m.contaOrigemId === contaId || (!!conta?.donoId && m.usuarioId === conta.donoId)))
+    .map((m) => {
+      const rb = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
+      const aluno = s.alunos.find((a) => a.id === rb?.alunoId);
+      return { id: m.id, alunoNome: aluno?.nome ?? "—", descricao: rb?.descricao ?? m.descricao, meio: m.meio === "dinheiro" || m.meio === "pix" || m.meio === "cartao" ? m.meio : "outros", valorCents: (m.tipo === "estorno" ? -1 : 1) * m.valorCents, confirmado: m.confirmado, estorno: m.tipo === "estorno" } as LinhaRecebida;
+    });
+}

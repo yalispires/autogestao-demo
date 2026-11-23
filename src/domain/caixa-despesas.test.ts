@@ -111,3 +111,16 @@ describe("grupos de despesa personalizáveis", () => {
     expect(f([{ ...g[0], categorias: [...g[0].categorias, { id: "x1", nome: g[0].categorias[0].nome.toUpperCase() }] }, ...g.slice(1)])).toMatch(/já existe a categoria/i);
   });
 });
+
+import { recebidosDoDia } from "./despesas";
+describe("extrato do dia", () => {
+  it("lista cada recebimento com nome do aluno, forma e valor; bate com o resumo", () => {
+    const rb = seed.fin.recebiveis[0];
+    const s = comMov(seed, mov("M1", 6000, "dinheiro", { recebivelId: rb.id }), mov("M2", 2500, "pix", { recebivelId: rb.id, confirmado: false }), mov("M3", 500, "dinheiro", { tipo: "estorno", contaDestinoId: undefined, contaOrigemId: "CX1", recebivelId: rb.id }));
+    const l = recebidosDoDia(s, "CX1", H);
+    const aluno = seed.alunos.find((a) => a.id === rb.alunoId)!.nome;
+    expect(l.map((x) => [x.alunoNome, x.meio, x.valorCents])).toEqual([[aluno, "dinheiro", 6000], [aluno, "pix", 2500], [aluno, "dinheiro", -500]]);
+    expect(l.filter((x) => x.meio === "dinheiro").reduce((a, x) => a + x.valorCents, 0)).toBe(resumoDoCaixa(s, "CX1", H).dinheiroCents);
+    expect(l[1].confirmado).toBe(false);
+  });
+});
