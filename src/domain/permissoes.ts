@@ -2,7 +2,7 @@
 // Regras ficam aqui no domínio (não só na tela): na Fase 7 as mesmas funções passam a rodar no servidor.
 import type { Cargo, Resultado, State } from "./types";
 
-export type PermissaoId = "painel" | "relatorios" | "exportar_relatorios" | "fluxo_caixa" | "auditoria" | "confirmar_recebimentos" | "pagar_contas" | "retroativo";
+export type PermissaoId = "painel" | "relatorios" | "exportar_relatorios" | "fluxo_caixa" | "auditoria" | "confirmar_recebimentos" | "pagar_contas" | "retroativo" | "comercial";
 export interface DefinicaoPermissao { id: PermissaoId; nome: string; descricao: string; grupo: "Consultar" | "Dinheiro" | "Agenda"; padrao: Cargo[] }
 
 export const PERMISSOES: DefinicaoPermissao[] = [
@@ -13,12 +13,13 @@ export const PERMISSOES: DefinicaoPermissao[] = [
   { id: "auditoria", grupo: "Consultar", nome: "Auditoria e qualidade dos dados", descricao: "Ver quem fez o quê e as inconsistências.", padrao: ["gestor", "gerente"] },
   { id: "confirmar_recebimentos", grupo: "Dinheiro", nome: "Confirmar Pix e cartão", descricao: "Confirmar ou rejeitar recebimentos aguardando confirmação.", padrao: ["gestor", "gerente"] },
   { id: "pagar_contas", grupo: "Dinheiro", nome: "Pagar contas, repassar taxas e transferir", descricao: "Dar baixa em contas a pagar, pagar repasses e transferir entre contas.", padrao: ["gestor", "gerente"] },
+  { id: "comercial", grupo: "Consultar", nome: "Comercial e comissões", descricao: "Ver o funil, as vendas por pessoa e as comissões.", padrao: ["gestor", "gerente"] },
   { id: "retroativo", grupo: "Agenda", nome: "Aulas em datas passadas", descricao: "Lançar e alterar aulas retroativas (sem precisar de autorização).", padrao: ["gestor", "gerente"] },
 ];
 export const permissao = (id: string) => PERMISSOES.find((p) => p.id === id);
 
 /** Telas guardadas por permissão (o que não está aqui segue só as regras do cargo). */
-export const PERMISSAO_DA_TELA: Record<string, PermissaoId> = { indicadores: "painel", relatorios: "relatorios", auditoria: "auditoria" };
+export const PERMISSAO_DA_TELA: Record<string, PermissaoId> = { indicadores: "painel", relatorios: "relatorios", auditoria: "auditoria", comercial: "comercial", comissoes: "comercial" };
 
 /** Cargos que o gestor pode ajustar (o gestor sempre tem tudo; instrutor e aluno usam só os seus portais). */
 export const CARGOS_AJUSTAVEIS: Cargo[] = ["gerente", "atendente"];

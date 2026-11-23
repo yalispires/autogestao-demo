@@ -16,7 +16,7 @@ export const META: Record<string, { grupo: GrupoId; icone: string }> = {
   alunos: { grupo: "alunos", icone: "graduation-cap" }, creditos: { grupo: "alunos", icone: "ticket" }, contratos: { grupo: "alunos", icone: "file-signature" },
   agenda: { grupo: "agenda", icone: "calendar" }, frota: { grupo: "agenda", icone: "car" }, exames: { grupo: "agenda", icone: "clipboard-check" },
   pacotes: { grupo: "servicos", icone: "ticket" }, itens: { grupo: "servicos", icone: "shopping-bag" }, taxas: { grupo: "servicos", icone: "landmark" },
-  caixa: { grupo: "dinheiro", icone: "wallet" }, financeiro: { grupo: "dinheiro", icone: "banknote" }, comissoes: { grupo: "dinheiro", icone: "percent" },
+  caixa: { grupo: "dinheiro", icone: "wallet" }, financeiro: { grupo: "dinheiro", icone: "banknote" }, comissoes: { grupo: "dinheiro", icone: "percent" }, comercial: { grupo: "atendimento", icone: "trending-up" },
   pendencias: { grupo: "gestao", icone: "bell" }, cadastros: { grupo: "gestao", icone: "settings" }, regras: { grupo: "gestao", icone: "sliders" }, auditoria: { grupo: "gestao", icone: "file-signature" }, indicadores: { grupo: "gestao", icone: "trending-up" }, relatorios: { grupo: "gestao", icone: "bar-chart" }, configuracoes: { grupo: "gestao", icone: "settings" },
   aulas: { grupo: "menu", icone: "calendar" }, presenca: { grupo: "menu", icone: "clipboard-check" }, viagens: { grupo: "menu", icone: "car" },
   veiculo: { grupo: "menu", icone: "car" }, combustivel: { grupo: "menu", icone: "fuel" }, manutencao: { grupo: "menu", icone: "wrench" }, propostas: { grupo: "menu", icone: "user-plus" },

@@ -304,6 +304,8 @@ export interface Regras {
   /** Taxas da maquininha (centésimos de %): débito e crédito à vista a empresa absorve; parcelado é repassado ao aluno. Ausente = sem taxa. */
   /** Cenários do fluxo projetado: % das parcelas a vencer que se espera receber. Ausente = 70 / 85 / 100. */
   cenariosFluxo?: { conservador: number; base: number; otimista: number };
+  /** Política de comissão definida pelo gestor. Ausente = padrão (1% base, sem faixas, instrutor sem valor fixo). */
+  comissao?: ConfigComissao;
   taxasCartao?: { debitoBp: number; creditoVistaBp: number; parceladoBp: Record<string, number> };    // exame só com número de processo/protocolo
   indicadoPorObrigatorio: boolean;
   concluirProcessoAutomatico: boolean;
@@ -317,6 +319,18 @@ export interface HistoricoPend { em: string; porId: string; texto: string }
 export interface PendenciaManual {
   id: string; titulo: string; descricao?: string; alunoId?: string; unidade: string; responsavelId: string;
   prazo: string; prioridade: PrioridadePend; status: StatusPend; historico: HistoricoPend[];
+}
+
+export type EscopoMeta = "vendedora" | "unidade" | "empresa";
+/** Política de comissão. Atendente: % sobre o recebido (confirmado) das vendas que negociou, com bônus por faixa de meta. Instrutor: valor fixo por pacote e por aula vendida. */
+export interface ConfigComissao {
+  atendentePct: number;
+  /** Ao atingir a meta (em centavos recebidos no período), o percentual da faixa passa a valer no lugar da base. */
+  faixas: { metaCents: number; pct: number }[];
+  escopoMeta: EscopoMeta;
+  instrutorPorPacoteCents: number; instrutorPorAulaCents: number;
+  /** O valor por pacote só vale quando o pacote foi pago à vista. */
+  pacoteSoAVista: boolean;
 }
 
 /** "Já cobrei / já avisei, aguardando retorno": esconde a pendência automática até a data, ou até a situação mudar (assinatura diferente). */

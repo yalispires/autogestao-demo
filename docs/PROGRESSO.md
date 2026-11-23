@@ -487,3 +487,11 @@ Planejamento, decisões e blocos: `docs/FASE6-DIAGNOSTICO.md`. Fórmulas: `docs/
 
 ## Cada tela abre como um F5
 O conteúdo da tela é recriado a cada troca de página (`AppShell.tsx`, chave por caminho): busca digitada, formulário preenchido e filtros não sobrevivem à navegação. Os dados salvos continuam. Efeito colateral intencional: um formulário a meio é perdido ao sair da tela.
+
+## Fase 6 · Bloco 6 — Comercial e comissões
+- **Tela Comercial** (gestor/gerente, permissão "Comercial e comissões"): funil do período (interessados → orçamentos → enviados → aprovados → vendas, com % do passo anterior), ticket médio (geral e de matrícula), descontos (total, % sobre tabela, vendas com desconto, aprovados pelo gerente), vendas por quem negociou (com conversão), origem dos interessados e CAC. Filtros de período e unidade iguais aos do painel.
+- **Limites honestos:** o sistema guarda a data em que o orçamento foi feito, não a de cada mudança de situação; por isso "aprovados" e "viraram venda" são os orçamentos feitos no período que estão assim hoje. CAC = despesas pagas na categoria Marketing ÷ matrículas completas; sem gasto lançado ou sem matrícula, mostra o que falta em vez de um número.
+- **Comissões reais** (substitui a tela simulada), conforme as respostas de 21/11: atendente = % sobre o dinheiro CONFIRMADO das vendas que negociou (base 1%, estorno desconta, Pix/cartão só depois de confirmados) com faixas de bônus por meta; instrutor = valor fixo por pacote e por aula vendidos (valores começam em zero; o gestor define). Política editável só pelo gestor, com histórico em Regras/auditoria. Crédito sempre de quem conduziu a negociação.
+- **Ainda sem resposta (escolhas provisórias, mudáveis na tela):** a meta do bônus é medida sobre a própria vendedora (opções: unidade ou empresa); o valor por pacote do instrutor só vale à vista (caixa de seleção).
+- **Fora desta entrega:** pagar/liberar comissão; descontar venda cancelada (o sistema ainda não tem cancelamento de venda); comissão de gerente/gestor (sem regra definida).
+- Testes: `fase6-comercial.test.ts` (18). Total de unitários: 381.
