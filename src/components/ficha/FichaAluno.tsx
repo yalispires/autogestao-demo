@@ -51,10 +51,10 @@ function PainelPorCima({ titulo, onFechar, children }: { titulo: string; onFecha
 const iniciais = (n: string) => n.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
 export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => void }) {
-  const { state, run } = useStore();
+  const { state, run, intencao } = useStore();
   const arq = useRef<HTMLInputElement>(null);
   const [erroFoto, setErroFoto] = useState("");
-  const [aba, setAba] = useState<Aba>("cadastro");
+  const [aba, setAba] = useState<Aba>(() => { const i = intencao?.startsWith("ficha:") ? intencao.slice(6) : ""; return ABAS.some((x) => x.id === i) ? (i as Aba) : "cadastro"; });
   const [docs, setDocs] = useState(false);
   const foneWhats = aluno.telefone.replace(/\D/g, "");
   const [acao, setAcao] = useState(0); // muda a cada atalho para reabrir o formulário da aba

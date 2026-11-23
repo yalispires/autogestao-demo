@@ -4,12 +4,13 @@ import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Card, Chips, Mais, PageHeader, Secao } from "@/components/ui";
 import { CampoBusca } from "@/components/Busca";
-import { cancelarPendencia, concluirPendencia, criarPendencia, iniciarPendencia, todasPendencias, transferirPendencia, type Pendencia } from "@/domain/pendencias";
+import { moverLead } from "@/domain/engine";
+import { aguardarRetorno, cancelarPendencia, concluirPendencia, criarPendencia, iniciarPendencia, pendenciasAguardando, registrarContatoLead, retomarPendencia, todasPendencias, transferirPendencia, type Pendencia } from "@/domain/pendencias";
 import { HOJE } from "@/domain/relogio";
 import type { PrioridadePend } from "@/domain/types";
 import { casa, parseBusca } from "@/lib/busca";
-import { addDays } from "@/lib/money";
-import { Aviso, btn2Cls, btnCls, inputCls, useAbrirFicha, useStore } from "@/components/fase2/store";
+import { addDays, brl } from "@/lib/money";
+import { Aviso, btn2Cls, btnCls, inputCls, useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { SeletorAluno, nomeInstrutor } from "./shared";
 
@@ -17,6 +18,7 @@ const TOM = { alta: "alta", media: "media", baixa: "baixa" } as const;
 const PONTO = { alta: "bg-red-500", media: "bg-amber-400", baixa: "bg-slate-300" } as const;
 const ORDEM = { alta: 0, media: 1, baixa: 2 } as const;
 const PRIO = [{ id: "", label: "Todas" }, { id: "alta", label: "Alta" }, { id: "media", label: "Média" }, { id: "baixa", label: "Baixa" }];
+const ESPERAVEIS = ["cobranca", "contrato", "orc", "tox", "novatentativa"];
 const rotulo = "mb-1 block text-xs font-semibold text-slate-600";
 
 function Resumo({ icone, rot, valor, nota, tom, ativo, onClick }: { icone: string; rot: string; valor: number; nota: string; tom: "normal" | "alerta" | "ok"; ativo?: boolean; onClick?: () => void }) {
@@ -33,6 +35,7 @@ export function PendenciasView() {
   const { state, run, intencao } = useStore();
   const u = useUsuarioAtual();
   const abrirFicha = useAbrirFicha();
+  const irPara = useIrPara();
   const [escopo, setEscopo] = useState<"minhas" | "todas">(u.gerencia ? "todas" : "minhas");
   const [prio, setPrio] = useState("");
   const [tipo, setTipo] = useState<"" | "auto" | "manual">("");
@@ -42,8 +45,10 @@ export function PendenciasView() {
   const [novoLocal, setNovoLocal] = useState<boolean | null>(null);
   const novo = novoLocal ?? intencao === "pendencias:nova";
   const [nf, setNf] = useState({ titulo: "", resp: u.id, prazo: "1", prioridade: "media" as PrioridadePend, alunoId: "", descricao: "" });
-  const [acao, setAcao] = useState<{ id: string; tipo: "transferir" | "cancelar" } | null>(null);
+  const [acao, setAcao] = useState<{ id: string; tipo: "transferir" | "cancelar" | "aguardar" | "contato" | "perdido" } | null>(null);
   const [just, setJust] = useState("");
+  const [dias, setDias] = useState("3");
+  const [nota, setNota] = useState("");
 
   const todas = todasPendencias(state, HOJE);
   const minhas = todas.filter((p) => p.responsavelId === u.id);
@@ -69,7 +74,10 @@ export function PendenciasView() {
   const nVenc = escopoLista.filter((x) => x.prazo < HOJE).length;
   const nAlta = escopoLista.filter((x) => x.prioridade === "alta").length;
   const nAnd = escopoLista.filter((x) => x.status === "em_andamento").length;
-  const out = (r: { ok: boolean; erro?: string }, t: string) => { setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false }); if (r.ok) { setAcao(null); setJust(""); } };
+  const out = (r: { ok: boolean; erro?: string }, t: string) => { setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false }); if (r.ok) { setAcao(null); setJust(""); setNota(""); setDias("3"); } };
+  const aguardando = pendenciasAguardando(state, HOJE).filter((x) => (escopo === "minhas" || !u.gerencia) ? x.pendencia.responsavelId === u.id : true);
+  const alternar = (id: string, tipo: "aguardar" | "contato" | "perdido") => { setAcao(acao?.id === id && acao.tipo === tipo ? null : { id, tipo }); setNota(""); setDias("3"); };
+  const zap = (fone?: string) => { const d = (fone ?? "").replace(/\D/g, ""); return d ? `https://wa.me/55${d}` : undefined; };
   const respUnidade = (id: string) => state.funcionarios.find((f) => f.id === id)?.unidade ?? "Empresa";
   const equipe = state.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor");
 
@@ -82,6 +90,7 @@ export function PendenciasView() {
   const linha = (x: Pendencia) => {
     const a = nomeAluno(x.alunoId);
     const vencida = x.prazo < HOJE;
+    const lead = x.leadId ? state.leads.find((l) => l.id === x.leadId) : undefined;
     return (
       <li key={x.id} className="rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -94,11 +103,28 @@ export function PendenciasView() {
               <span className={vencida ? "font-semibold text-red-600" : x.prazo === HOJE ? "font-semibold text-amber-600" : ""}>prazo {data(x.prazo)}</span>
             </p>
             {x.descricao && <p className="mt-1 text-xs text-slate-600">{x.descricao}</p>}
+            {x.parcelas && (
+              <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/60 text-xs">
+                {x.parcelas.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5"><span className="text-slate-700">{c.descricao} · venceu em {data(c.vencimento)}</span><span className="font-semibold tabular-nums text-red-600">{brl(c.valorCents)} · {c.diasAtraso} dia{c.diasAtraso === 1 ? "" : "s"} de atraso</span></li>)}
+              </ul>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5"><Badge tom={TOM[x.prioridade]}>{x.prioridade}</Badge>{vencida && <Badge tom="alta">vencida</Badge>}<Badge tom={x.origem === "auto" ? "info" : "baixa"}>{x.origem === "auto" ? "automática" : x.status === "em_andamento" ? "em andamento" : "manual"}</Badge></div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {x.origem === "auto" && x.modulo && <Link className={btnCls} href={`/${u.perfil}/${x.modulo}`}>Resolver <Icone nome="send" className="h-4 w-4" /></Link>}
+          {x.origem === "auto" && x.tipo === "lead" && lead && (<>
+            {zap(lead.whatsapp) && <a className={btnCls} href={zap(lead.whatsapp)} target="_blank" rel="noreferrer"><Icone nome="message" className="h-4 w-4" /> Chamar no WhatsApp</a>}
+            <button className={btn2Cls} onClick={() => alternar(x.id, "contato")}>Já falei — agendar próximo contato</button>
+            <button className={btn2Cls} onClick={() => irPara("orcamentos", `orcamentos:lead:${lead.id}`)}>Fazer orçamento</button>
+            <button className={btn2Cls} onClick={() => alternar(x.id, "perdido")}>Não quer mais</button>
+          </>)}
+          {x.origem === "auto" && x.tipo !== "lead" && (<>
+            {x.alunoId && (x.tipo === "cobranca" || x.tipo === "tox")
+              ? <button className={btnCls} onClick={() => abrirFicha(x.alunoId!, x.tipo === "cobranca" ? "lancamentos" : undefined)}>{x.tipo === "cobranca" ? "Abrir parcelas do aluno" : "Abrir ficha do aluno"} <Icone nome="send" className="h-4 w-4" /></button>
+              : x.modulo && <Link className={btnCls} href={`/${u.perfil}/${x.modulo}`}>Resolver <Icone nome="send" className="h-4 w-4" /></Link>}
+            {x.tipo === "cobranca" && zap(a?.telefone) && <a className={btn2Cls} href={zap(a?.telefone)} target="_blank" rel="noreferrer"><Icone nome="message" className="h-4 w-4" /> WhatsApp</a>}
+            {x.tipo && ESPERAVEIS.includes(x.tipo) && <button className={btn2Cls} onClick={() => alternar(x.id, "aguardar")}>{x.tipo === "cobranca" ? "Já cobrei — aguardar retorno" : "Já avisei — aguardar retorno"}</button>}
+          </>)}
           {x.origem === "manual" && (<>
             {x.status === "aberta" && <button className={btn2Cls} onClick={() => out(run((s) => iniciarPendencia(s, x.id, { hoje: HOJE, usuarioId: u.id })), "Em andamento.")}>Iniciar</button>}
             <button className={btnCls} onClick={() => out(run((s) => concluirPendencia(s, x.id, { hoje: HOJE, usuarioId: u.id })), "Pendência concluída.")}><Icone nome="check-circle" className="h-4 w-4" /> Concluir</button>
@@ -106,6 +132,26 @@ export function PendenciasView() {
             <button className={btn2Cls} onClick={() => setAcao(acao?.id === x.id && acao.tipo === "cancelar" ? null : { id: x.id, tipo: "cancelar" })}>Cancelar</button>
           </>)}
         </div>
+        {acao?.id === x.id && acao.tipo === "aguardar" && (
+          <div className="mt-3 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <label className="block"><span className={rotulo}>Aguardar retorno por</span><select className={inputCls} value={dias} onChange={(e) => setDias(e.target.value)}>{[["1", "1 dia"], ["2", "2 dias"], ["3", "3 dias"], ["5", "5 dias"], ["7", "7 dias"], ["15", "15 dias"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="block min-w-48 flex-1"><span className={rotulo}>O que combinou? (opcional)</span><input className={inputCls} maxLength={120} placeholder="Ex.: disse que paga na sexta" value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+            <button className={btnCls} onClick={() => out(run((s) => aguardarRetorno(s, x, { hoje: HOJE, usuarioId: u.id, dias: Number(dias), texto: nota })), "Anotado. A pendência volta sozinha se não houver retorno no prazo.")}>Confirmar</button>
+          </div>
+        )}
+        {acao?.id === x.id && acao.tipo === "contato" && lead && (
+          <div className="mt-3 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <label className="block"><span className={rotulo}>Próximo contato em</span><select className={inputCls} value={dias} onChange={(e) => setDias(e.target.value)}>{[["2", "2 dias"], ["3", "3 dias"], ["5", "5 dias"], ["7", "7 dias"], ["15", "15 dias"], ["30", "30 dias"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="block min-w-48 flex-1"><span className={rotulo}>Como foi a conversa? (opcional)</span><input className={inputCls} maxLength={120} placeholder="Ex.: vai ver com a família" value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+            <button className={btnCls} onClick={() => out(run((s) => registrarContatoLead(s, lead.id, { hoje: HOJE, usuarioId: u.id, dias: Number(dias), texto: nota })), "Contato registrado no histórico do interessado.")}>Registrar contato</button>
+          </div>
+        )}
+        {acao?.id === x.id && acao.tipo === "perdido" && lead && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <span>Marcar {lead.nome} como perdido? Ele sai do funil e dessa lista.</span>
+            <button className={btnCls} onClick={() => out(run((s) => moverLead(s, lead.id, "perdido", HOJE)), "Interessado marcado como perdido.")}>Sim, marcar como perdido</button>
+          </div>
+        )}
         {acao?.id === x.id && acao.tipo === "transferir" && (
           <div className="mt-3 space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3"><p className="text-xs text-slate-500">Transferir para:</p>
             <Chips small label="Novo responsável" value={null} onChange={(v) => out(run((s) => transferirPendencia(s, x.id, { paraId: v, hoje: HOJE, usuarioId: u.id })), "Pendência transferida.")} options={equipe.filter((f) => f.id !== x.responsavelId).map((f) => ({ id: f.id, label: f.nome.split(" ")[0] }))} /></div>
@@ -159,6 +205,18 @@ export function PendenciasView() {
           <ul className="space-y-2.5">{g.itens.slice(0, 50).map(linha)}</ul>
         </section>
       ))}
+      {aguardando.length > 0 && (
+        <Mais resumo={`Aguardando retorno (${aguardando.length})`}>
+          <ul className="space-y-2">
+            {aguardando.map(({ pendencia: x, tratativa: t }) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white p-3 text-sm">
+                <span className="min-w-0"><span className="block font-semibold text-slate-800">{x.titulo}{nomeAluno(x.alunoId) ? ` · ${nomeAluno(x.alunoId)!.nome}` : ""}</span><span className="block text-xs text-slate-500">{t.texto} · {data(t.em)} por {nomeInstrutor(state, t.porId)} · volta à fila em {data(t.ate)}</span></span>
+                <button className={btn2Cls} onClick={() => out(run((s) => retomarPendencia(s, x.id)), "Pendência de volta à fila.")}>Voltar para a fila</button>
+              </li>
+            ))}
+          </ul>
+        </Mais>
+      )}
       <p className="text-xs text-slate-500">Automáticas somem sozinhas quando o motivo é resolvido. Manuais ficam até serem concluídas, transferidas ou canceladas com justificativa.</p>
     </div>
   );

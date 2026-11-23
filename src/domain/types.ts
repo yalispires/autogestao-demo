@@ -106,6 +106,8 @@ export interface State {
   config: Regras;
   cadastro: Cadastro;
   pendencias: PendenciaManual[];
+  /** Pendências automáticas em espera por retorno do cliente. Ausente em dados antigos. */
+  tratativas?: Tratativa[];
   prelista: PreItem[];
   /** Permissões ajustadas pelo gestor (por cargo e por pessoa). Ausente = padrões do sistema. */
   permissoes?: Permissoes;
@@ -316,6 +318,9 @@ export interface PendenciaManual {
   id: string; titulo: string; descricao?: string; alunoId?: string; unidade: string; responsavelId: string;
   prazo: string; prioridade: PrioridadePend; status: StatusPend; historico: HistoricoPend[];
 }
+
+/** "Já cobrei / já avisei, aguardando retorno": esconde a pendência automática até a data, ou até a situação mudar (assinatura diferente). */
+export interface Tratativa { chave: string; assinatura?: string; ate: string; em: string; porId: string; texto: string }
 
 // ======================= Cadastros da empresa (cidades, distâncias, locais de prova) =======================
 /** Cidade cadastrada. "unidade" = a empresa tem unidade nela (pode ter funcionários e veículos); senão é só destino (ex.: cidade de banca ou prova). */

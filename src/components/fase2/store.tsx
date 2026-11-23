@@ -113,7 +113,8 @@ export function useAbrirFicha() {
   const { setFichaAlunoId, setIntencao } = useStore();
   const router = useRouter();
   const perfil = usePathname().split("/")[1];
-  return (alunoId: string) => { setIntencao(null); setFichaAlunoId(alunoId); router.push(`/${perfil}/alunos`); };
+  /** `aba` (opcional) abre a ficha já numa seção, ex.: "lancamentos" (Financeiro). */
+  return (alunoId: string, aba?: string) => { setIntencao(aba ? `ficha:${aba}` : null); setFichaAlunoId(alunoId); router.push(`/${perfil}/alunos`); };
 }
 
 export function useStore() {
