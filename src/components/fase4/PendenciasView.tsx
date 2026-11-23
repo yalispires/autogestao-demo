@@ -121,6 +121,7 @@ export function PendenciasView() {
           {x.origem === "auto" && x.tipo !== "lead" && (<>
             {x.alunoId && (x.tipo === "cobranca" || x.tipo === "tox")
               ? <button className={btnCls} onClick={() => abrirFicha(x.alunoId!, x.tipo === "cobranca" ? "lancamentos" : undefined)}>{x.tipo === "cobranca" ? "Abrir parcelas do aluno" : "Abrir ficha do aluno"} <Icone nome="send" className="h-4 w-4" /></button>
+              : x.tipo === "contrato" ? <button className={btnCls} onClick={() => irPara("contratos", `contrato:${x.id.slice("auto:contrato:".length)}`)}>Abrir contrato do aluno <Icone nome="send" className="h-4 w-4" /></button>
               : x.modulo && <Link className={btnCls} href={`/${u.perfil}/${x.modulo}`}>Resolver <Icone nome="send" className="h-4 w-4" /></Link>}
             {x.tipo === "cobranca" && zap(a?.telefone) && <a className={btn2Cls} href={zap(a?.telefone)} target="_blank" rel="noreferrer"><Icone nome="message" className="h-4 w-4" /> WhatsApp</a>}
             {x.tipo && ESPERAVEIS.includes(x.tipo) && <button className={btn2Cls} onClick={() => alternar(x.id, "aguardar")}>{x.tipo === "cobranca" ? "Já cobrei — aguardar retorno" : "Já avisei — aguardar retorno"}</button>}

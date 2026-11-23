@@ -480,3 +480,7 @@ Planejamento, decisões e blocos: `docs/FASE6-DIAGNOSTICO.md`. Fórmulas: `docs/
 - **"Já cobrei / já avisei — aguardar retorno":** cobrança, contrato, orçamento, toxicológico e nova tentativa de exame. Escolhe 1 a 15 dias e uma observação; a pendência sai da fila e aparece em "Aguardando retorno" (com "Voltar para a fila"). Volta sozinha na data, ou antes se a situação mudar (ex.: outra parcela venceu). Registro em `State.tratativas` (opcional, dados antigos continuam valendo) e na auditoria.
 - **"Nota vencida" que já estava quitada:** não foi possível reproduzir por código (a pendência e a ficha usam o mesmo cálculo de saldo em aberto). Agora a pendência mostra as parcelas exatas, então qualquer divergência aparece com valor e data. Se acontecer de novo, enviar o aluno/print para investigar.
 - Testes: `src/domain/pendencias-tratativas.test.ts` (11). Total de unitários: 363.
+
+## Contrato direto e telas que recomeçam do zero
+- Pendência de contrato: "Abrir contrato do aluno" vai direto à tela de emissão daquele contrato (aluno já selecionado, sem digitar nome).
+- Ao sair de uma tela e voltar, ela abre como na primeira vez: a ficha do aluno aberta e o rascunho de matrícula não ficam guardados na navegação (`store.tsx`). Os dados salvos (alunos, vendas, etc.) não são afetados.

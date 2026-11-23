@@ -72,6 +72,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [fichaAlunoId, setFichaAlunoId] = useState<string | null>(null);
   const [intencao, setIntencao] = useState<string | null>(null);
   const caminho = usePathname();
+  // Sair de uma tela e voltar começa do zero: a ficha aberta e o rascunho de matrícula não "grudam" na navegação.
+  const telaAtual = caminho.split("/")[2] ?? "";
+  const [telaAnterior, setTelaAnterior] = useState(telaAtual);
+  if (telaAnterior !== telaAtual) {
+    setTelaAnterior(telaAtual);
+    if (telaAtual !== "alunos" && fichaAlunoId) setFichaAlunoId(null);
+    if (telaAtual !== "matricula" && rascunho) setRascunho(null);
+  }
   const porId = usuarioDoPerfil(caminho.split("/")[1] ?? "", state, atores);
   // Caminho único de gravação: aplica a operação e registra na auditoria o que ela mudou (dinheiro, vendas, contratos...).
   const run = useCallback((fn: (s: State) => Resultado) => {
