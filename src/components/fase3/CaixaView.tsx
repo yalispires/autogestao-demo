@@ -12,7 +12,7 @@ import { resumoDoCaixa } from "@/domain/despesas";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { ReceberPanel, data, nomeAluno, nomeConta, useUsuarioAtual } from "./shared";
 import { DespesasDoDia } from "./DespesasDoDia";
-import { RelatorioDoDia, Sangria } from "./CaixaDia";
+import { NotaDoDia, RelatorioDoDia, Sangria } from "./CaixaDia";
 import { ConferenciaEnvelope } from "./ConferenciaEnvelope";
 
 const FILTROS = [{ id: "venc", label: "Vencidos" }, { id: "hoje", label: "Hoje" }, { id: "prox", label: "A vencer" }, { id: "todos", label: "Todos" }] as const;
@@ -99,6 +99,7 @@ export function CaixaView() {
       {painel === "mov" && (<>
         <RelatorioDoDia caixaId={caixaId} />
         <DespesasDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} semLista />
+        <NotaDoDia caixaId={caixaId} onMsg={(t, ok) => setMsg({ t, ok })} />
       </>)}
 
       {/* 4. Receber */}

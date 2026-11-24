@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips } from "@/components/ui";
-import { esperadoDoEnvelope, registrarConferencia, ultimaConferencia } from "@/domain/conferencia";
-import { nomeDaCategoria } from "@/domain/despesas";
+import { esperadoDoEnvelope, notaDoDia, registrarConferencia, ultimaConferencia } from "@/domain/conferencia";
+import { nomeDaCategoria, recebidosDoDia } from "@/domain/despesas";
 import { HOJE } from "@/domain/relogio";
 import { addDays, brl, parseBrl, toInput } from "@/lib/money";
 import { btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
@@ -17,10 +17,11 @@ type Passo = "dinheiro" | "cartao" | "pix" | "recibos" | "fim";
  * Conferência do envelope do dia, para o gerente/gestor: abre o relatório e o envelope e confere, nesta ordem,
  * dinheiro, cartão (com os comprovantes), Pix e os recibos das despesas.
  */
-export function ConferenciaEnvelope({ caixaId, onMsg }: { caixaId: string; onMsg: (t: string, ok: boolean) => void }) {
+export function ConferenciaEnvelope({ caixaId, dataInicial, onMsg }: { caixaId: string; dataInicial?: string; onMsg: (t: string, ok: boolean) => void }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
-  const [data, setData] = useState(HOJE);
+  const [data, setData] = useState(dataInicial ?? HOJE);
+  const [linhas, setLinhas] = useState<Record<string, { texto: string; dataPagamento: string }>>({});
   const [contado, setContado] = useState({ dinheiro: "", cartao: "", pix: "" });
   const [ok, setOk] = useState<Record<string, boolean>>({});
   const [recibos, setRecibos] = useState<string[]>([]);
@@ -30,7 +31,9 @@ export function ConferenciaEnvelope({ caixaId, onMsg }: { caixaId: string; onMsg
   const dono = state.fin.contas.find((c) => c.id === caixaId)?.donoId;
   const dias = Array.from({ length: 7 }, (_, i) => addDays(HOJE, -i));
 
-  const reiniciar = (d: string) => { setData(d); setContado({ dinheiro: "", cartao: "", pix: "" }); setOk({}); setRecibos([]); setObs(""); };
+  const reiniciar = (d: string) => { setData(d); setContado({ dinheiro: "", cartao: "", pix: "" }); setOk({}); setRecibos([]); setObs(""); setLinhas({}); };
+  const pixLinhas = recebidosDoDia(state, caixaId, data).filter((l) => l.meio === "pix");
+  const nota = notaDoDia(state, caixaId, data);
   const comRecibo = esp.despesas.filter((m) => m.comprovante);
   const etapas: { id: Exclude<Passo, "recibos" | "fim">; titulo: string; esperado: number; dica: string }[] = [
     { id: "dinheiro", titulo: "Dinheiro", esperado: esp.dinheiroCents, dica: esp.despesasCents > 0 ? `${brl(esp.dinheiroRecebidoCents)} recebidos − ${brl(esp.despesasCents)} de despesas pagas da gaveta` : "tudo o que entrou em dinheiro" },
@@ -45,7 +48,7 @@ export function ConferenciaEnvelope({ caixaId, onMsg }: { caixaId: string; onMsg
   const precisaObs = algumaDif || faltando.length > 0;
 
   const concluir = () => {
-    const r = run((s) => registrarConferencia(s, { contaId: caixaId, data, hoje: HOJE, usuarioId: u.id, dinheiroCents: cont("dinheiro"), cartaoCents: cont("cartao"), pixCents: cont("pix"), recibosConferidos: recibos, observacao: obs }));
+    const r = run((s) => registrarConferencia(s, { contaId: caixaId, data, hoje: HOJE, usuarioId: u.id, dinheiroCents: cont("dinheiro"), cartaoCents: cont("cartao"), pixCents: cont("pix"), recibosConferidos: recibos, observacao: obs, linhas: Object.entries(linhas).map(([movimentoId, l]) => ({ movimentoId, texto: l.texto, dataPagamento: l.dataPagamento || undefined })) }));
     onMsg(r.ok ? "Envelope conferido e registrado." : r.erro, r.ok);
     if (r.ok) reiniciar(data);
   };
@@ -55,6 +58,7 @@ export function ConferenciaEnvelope({ caixaId, onMsg }: { caixaId: string; onMsg
     <Card title="Conferir o envelope" action={<Chips small label="Dia" value={data} onChange={reiniciar} options={dias.map((d) => ({ id: d, label: d === HOJE ? `Hoje (${dm(d)})` : dm(d) }))} />}>
       <div className="space-y-4">
         {dono === u.id && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Este é o seu próprio caixa. A conferência precisa ser feita por outra pessoa.</p>}
+        {nota && nota.texto && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900"><strong>Recado de {nomeFunc(state, nota.porId)}:</strong> {nota.texto}</p>}
         {feita && (
           <p className={`rounded-lg px-3 py-2 text-sm ${feita.diferencaCents === 0 && feita.recibosFaltando.length === 0 ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
             Já conferido por {nomeFunc(state, feita.porId)} em {dm(feita.em)}: {feita.diferencaCents === 0 && feita.recibosFaltando.length === 0 ? "tudo bateu." : `diferença de ${brl(Math.abs(feita.diferencaCents))}${feita.recibosFaltando.length ? `, ${feita.recibosFaltando.length} recibo(s) faltando` : ""}.`}{feita.observacao ? ` “${feita.observacao}”` : ""} Você pode conferir de novo abaixo.
@@ -78,6 +82,20 @@ export function ConferenciaEnvelope({ caixaId, onMsg }: { caixaId: string; onMsg
                       <Dinheiro className={`${inputCls} !w-36`} aria-label={`${e.titulo} no envelope`} value={contado[e.id]} onChange={(ev) => setContado({ ...contado, [e.id]: ev.target.value })} />
                       <button type="button" className={btn2Cls} onClick={() => setContado({ ...contado, [e.id]: toInput(e.esperado) || "0" })}>Tem {brl(e.esperado)}</button>
                     </div>
+                    {e.id === "pix" && pixLinhas.length > 0 && (
+                      <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                        <p className="text-xs font-semibold text-slate-600">Algum Pix foi pago em outro dia? Marque a data real e anote.</p>
+                        <ul className="space-y-2">
+                          {pixLinhas.map((l) => (
+                            <li key={l.id} className="flex flex-wrap items-center gap-2 text-sm">
+                              <span className="min-w-40 flex-1"><strong>{l.alunoNome}</strong> <span className="tabular-nums">{brl(l.valorCents)}</span></span>
+                              <input type="date" aria-label={`Pix de ${l.alunoNome} foi pago em`} max={data} className={`${inputCls} !w-40 !py-1.5`} value={linhas[l.id]?.dataPagamento ?? ""} onChange={(ev) => setLinhas({ ...linhas, [l.id]: { texto: linhas[l.id]?.texto ?? "", dataPagamento: ev.target.value } })} />
+                              <input aria-label={`Observação do Pix de ${l.alunoNome}`} className={`${inputCls} !w-52 !py-1.5`} placeholder="Observação" value={linhas[l.id]?.texto ?? ""} onChange={(ev) => setLinhas({ ...linhas, [l.id]: { dataPagamento: linhas[l.id]?.dataPagamento ?? "", texto: ev.target.value } })} />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <button type="button" className={btnCls} disabled={contado[e.id] === ""} onClick={() => setOk({ ...ok, [e.id]: true })}>{e.titulo} conferido</button>
                   </div>
                 )}

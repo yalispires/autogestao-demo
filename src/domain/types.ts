@@ -110,6 +110,7 @@ export interface State {
   tratativas?: Tratativa[];
   /** Conferências do envelope do dia feitas pelo gerente/gestor. Ausente em dados antigos. */
   conferencias?: ConferenciaEnvelope[];
+  notasDia?: NotaDia[];
   prelista: PreItem[];
   /** Permissões ajustadas pelo gestor (por cargo e por pessoa). Ausente = padrões do sistema. */
   permissoes?: Permissoes;
@@ -335,7 +336,11 @@ export interface ConferenciaEnvelope {
   /** Movimentos de despesa cujo recibo estava no envelope. */
   recibosConferidos: string[]; recibosFaltando: string[];
   diferencaCents: number; observacao?: string;
+  /** Observações de lançamentos específicos (ex.: Pix baixado hoje, mas pago de fato dias antes). */
+  linhas?: { movimentoId: string; texto: string; dataPagamento?: string }[];
 }
+/** Recado da funcionária para quem vai conferir o envelope do dia. */
+export interface NotaDia { contaId: string; data: string; texto: string; porId: string; em: string }
 export interface CategoriaDespesa { id: string; nome: string }
 /** Grupo de despesas (ex.: "Gastos com pessoal"). A categoria é onde cada lançamento cai (ex.: "Salários"). */
 export interface GrupoDespesa { id: string; nome: string; categorias: CategoriaDespesa[] }

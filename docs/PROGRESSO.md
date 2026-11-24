@@ -527,3 +527,12 @@ Tela refeita como um extrato do dia, de cima para baixo: **Recebido hoje** (cada
 - **Conferir envelope** (botão no Meu caixa, só gerente/gestor): escolhe o dia (hoje ou os 6 anteriores) e confere em passos: 1) dinheiro (esperado = dinheiro recebido − despesas pagas da gaveta, sem contar o troco de abertura), 2) cartão (com quantos comprovantes da maquininha), 3) Pix (com quantos comprovantes), 4) recibos das despesas (marca os que achou). Diferença ou recibo faltando exige explicação. Quem confere não pode ser a dona do caixa; cada conferência fica registrada (com a diferença) na auditoria e pode ser refeita.
 - Limites: o troco de abertura e boletos não entram na conferência; a conferência não move o envelope ao cofre (isso continua em "Envelopes e cofre").
 - Testes: 411 unitários.
+
+## Conferência de envelopes de todas as unidades (substitui a planilha)
+- **Nova tela "Conferência de envelopes"** (gestor/gerente; permissão "Confirmar Pix e cartão"): lista **todos os envelopes ainda sem conferir, de todas as unidades**, agrupados por unidade, do mais antigo ao mais novo, com filtro de unidade. Clicar em **Conferir** abre a conferência em passos (dinheiro, cartão, Pix, recibos).
+- **Protocolo automático:** vendeu, recebeu ou pagou despesa da gaveta no dia → aparece o envelope daquele dia para conferir. Dia sem movimento não aparece (ex.: Laury vendeu dia 10 → aparece; não vendeu → não aparece). Venda a prazo (sem dinheiro entrando) também conta como dia com venda. O dia de hoje aparece como "em andamento".
+- **Quadro do mês**, igual à planilha: uma coluna por atendente, uma linha por dia; verde = conferido, âmbar = conferido com diferença, vermelho = falta conferir (clicável), traço = sem movimento. Seletor dos últimos 6 meses.
+- **Pendência automática** "Conferir N envelopes de NOME" para o gestor (um aviso por atendente, só com dias que já terminaram; fica alta com 3+ dias de atraso).
+- **Observações:** na conferência do Pix, cada Pix tem campo de **data real do pagamento** e observação (caso de Pix baixado hoje mas pago dias antes); e a atendente pode deixar um **recado do dia** (Ver movimentações › Recado para quem vai conferir) que aparece para o gestor na conferência.
+- Limite: a lista olha os últimos 60 dias; a pendência automática, os últimos 30.
+- Testes: 417 unitários.

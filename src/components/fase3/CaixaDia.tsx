@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Icone } from "@/components/Icone";
 import { Badge, Card } from "@/components/ui";
+import { notaDoDia, salvarNotaDoDia } from "@/domain/conferencia";
 import { relatorioDoDia, type LinhaRecebida } from "@/domain/despesas";
 import { fazerSangria, gavetaDoCaixa } from "@/domain/finance";
 import { agoraTexto } from "@/domain/relogio";
@@ -140,6 +141,22 @@ export function Sangria({ caixaId, onFeita }: { caixaId: string; onFeita: (t: st
           <button type="button" className={btnCls} disabled={parseBrl(valor) <= 0 || parseBrl(valor) > gaveta} onClick={confirmar}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Confirmar sangria</button>
         </div>
       )}
+    </Card>
+  );
+}
+
+/** Recado do dia: a funcionária deixa para quem vai conferir o envelope (ex.: "Pix do aluno X caiu na sexta"). */
+export function NotaDoDia({ caixaId, onMsg }: { caixaId: string; onMsg: (t: string, ok: boolean) => void }) {
+  const { state, run } = useStore();
+  const u = useUsuarioAtual();
+  const atual = notaDoDia(state, caixaId, HOJE)?.texto ?? "";
+  const [texto, setTexto] = useState(atual);
+  return (
+    <Card title="Recado para quem vai conferir o envelope">
+      <div className="space-y-2">
+        <textarea className={`${inputCls} min-h-20`} maxLength={300} aria-label="Recado do dia" placeholder="Ex.: o Pix da Maria caiu na sexta, mas só dei baixa hoje" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <button type="button" className={btn2Cls} disabled={texto.trim() === atual.trim()} onClick={() => { const r = run((s) => salvarNotaDoDia(s, { contaId: caixaId, data: HOJE, texto, hoje: HOJE, usuarioId: u.id })); onMsg(r.ok ? "Recado salvo." : r.erro, r.ok); }}>Salvar recado</button>
+      </div>
     </Card>
   );
 }

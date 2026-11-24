@@ -2,11 +2,12 @@
 // aberta → em andamento → concluída, com transferência e cancelamento justificado). Uma pendência não some sem resolução, cancelamento justificado ou transferência.
 import { addDays } from "../lib/money";
 import { abertoRecebivel, gavetaDoCaixa, pendenteDe, TOLERANCIA_ATRASO_DIAS } from "./finance";
+import { envelopesPendentes } from "./conferencia";
 import type { HistoricoPend, PendenciaManual, PrioridadePend, Resultado, State, Tratativa } from "./types";
 
 /** Uma parcela vencida que gerou a pendência de cobrança (mostrada na própria pendência, para conferir). */
 export interface ParcelaVencida { id: string; descricao: string; valorCents: number; vencimento: string; diasAtraso: number }
-export type TipoPend = "lead" | "cobranca" | "confirma" | "contrato" | "resultado" | "novatentativa" | "orc" | "caixa" | "tox";
+export type TipoPend = "conferencia" | "lead" | "cobranca" | "confirma" | "contrato" | "resultado" | "novatentativa" | "orc" | "caixa" | "tox";
 
 export interface Pendencia {
   id: string; origem: "auto" | "manual"; titulo: string; descricao?: string; alunoId?: string; unidade: string;
@@ -70,6 +71,14 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
   for (const c of s.fin.contas) {
     if (c.tipo !== "caixa" || gavetaDoCaixa(s, c.id) <= 0) continue;
     add({ id: `auto:caixa:${c.id}`, titulo: "Fazer a sangria do dia", descricao: c.nome, unidade: c.unidade ?? "Empresa", responsavelId: resp(c.donoId), prazo: hoje, prioridade: "baixa", modulo: "caixa" });
+  }
+  const porCaixa = new Map<string, string[]>();
+  for (const e of envelopesPendentes(s, { hoje, dias: 30 })) if (!e.emAndamento) porCaixa.set(e.contaId, [...(porCaixa.get(e.contaId) ?? []), e.data]);
+  for (const [contaId, datas] of porCaixa) {
+    const c = s.fin.contas.find((x) => x.id === contaId)!;
+    const dono = s.funcionarios.find((f) => f.id === c.donoId)?.nome ?? c.nome;
+    const gestor = s.funcionarios.find((f) => f.ativo && f.cargo === "gestor") ?? gerenteAtivo(s);
+    add({ id: `auto:conferencia:${contaId}`, titulo: `Conferir ${datas.length === 1 ? "o envelope" : `${datas.length} envelopes`} de ${dono}`, descricao: datas.slice(0, 4).map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ") + (datas.length > 4 ? " …" : ""), unidade: c.unidade ?? "Empresa", responsavelId: gestor.id, prazo: addDays(datas[0], 1), prioridade: addDays(datas[0], 3) < hoje ? "alta" : "media", modulo: "conferencia" });
   }
   for (const a of s.alunos) {
     if (!a.toxicologicoVenc || a.toxicologicoVenc > addDays(hoje, 60)) continue;

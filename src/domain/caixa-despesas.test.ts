@@ -264,3 +264,58 @@ describe("conferência do envelope pelo gerente/gestor", () => {
     expect((a.auditoria ?? []).some((x) => x.acao.startsWith("Envelope conferido"))).toBe(true);
   });
 });
+
+import { diasComMovimento, envelopesPendentes, notaDoDia, quadroDoMes, salvarNotaDoDia, situacaoDoEnvelope } from "./conferencia";
+describe("envelopes pendentes e quadro do mês", () => {
+  const D1 = "2026-11-10", D2 = "2026-11-11", HJ = "2026-11-14";
+  const caixa = seed.fin.contas.find((c) => c.id === "CX1")!;
+  const vendeu = (s: State, dia: string, valor = 5000) => comMov(s, mov("V" + dia + valor, valor, "dinheiro", { data: dia }));
+  const limpo = (): State => ({ ...seed, vendas: [], conferencias: [], fin: { ...seed.fin, movimentos: [], recebiveis: seed.fin.recebiveis } });
+  it("só aparece o dia em que a atendente vendeu; dia sem venda não gera envelope", () => {
+    const s = vendeu(limpo(), D1);
+    const p = envelopesPendentes(s, { hoje: HJ }).filter((x) => x.contaId === "CX1");
+    expect(p.map((x) => x.data)).toEqual([D1]);
+    expect(situacaoDoEnvelope(s, caixa, D2, HJ)).toBe("sem_movimento");
+    expect(situacaoDoEnvelope(s, caixa, "2026-11-20", HJ)).toBe("futuro");
+  });
+  it("venda a prazo, sem dinheiro entrando, também gera envelope; despesa também", () => {
+    const venda = { ...seed.vendas[0], id: "VZ", criadaEm: D2, caixaId: "F3" };
+    expect(diasComMovimento({ ...limpo(), vendas: [venda] }, caixa).has(D2)).toBe(true);
+    const comDespesa = comMov(limpo(), mov("S1", 500, "dinheiro", { tipo: "saida", data: D1, contaDestinoId: undefined, contaOrigemId: "CX1", categoria: "lanche" }));
+    expect(diasComMovimento(comDespesa, caixa).has(D1)).toBe(true);
+  });
+  it("depois de conferido, sai da lista e a célula do quadro fica verde (ou âmbar, se houve diferença)", () => {
+    let s = vendeu(vendeu(limpo(), D1), D2, 7000);
+    const antes = envelopesPendentes(s, { hoje: HJ }).filter((x) => x.contaId === "CX1").length;
+    expect(antes).toBe(2);
+    s = must(registrarConferencia(s, { contaId: "CX1", data: D1, hoje: HJ, usuarioId: "F1", dinheiroCents: 5000, cartaoCents: 0, pixCents: 0, recibosConferidos: [] }));
+    s = must(registrarConferencia(s, { contaId: "CX1", data: D2, hoje: HJ, usuarioId: "F1", dinheiroCents: 6000, cartaoCents: 0, pixCents: 0, recibosConferidos: [], observacao: "faltou" }));
+    expect(envelopesPendentes(s, { hoje: HJ }).filter((x) => x.contaId === "CX1")).toHaveLength(0);
+    const q = quadroDoMes(s, { mes: "2026-11", hoje: HJ });
+    const dia = (d: string) => q.dias.find((x) => x.data === d)!.celulas.CX1;
+    expect(dia(D1)).toBe("conferido"); expect(dia(D2)).toBe("com_diferenca"); expect(dia("2026-11-12")).toBe("sem_movimento"); expect(dia("2026-11-30")).toBe("futuro");
+    expect(q.dias).toHaveLength(30);
+  });
+  it("filtra por unidade e cada atendente tem a sua coluna", () => {
+    const s = vendeu(vendeu(limpo(), D1), D1, 100);
+    const s2 = comMov(s, mov("OX", 900, "dinheiro", { data: D1, usuarioId: "F5", contaDestinoId: "CX2", unidade: "Unidade Serra" }));
+    expect(envelopesPendentes(s2, { hoje: HJ, unidades: ["Unidade Serra"] }).map((x) => x.contaId)).toEqual(["CX2"]);
+    expect(quadroDoMes(s2, { mes: "2026-11", hoje: HJ }).caixas.map((c) => c.id)).toEqual(expect.arrayContaining(["CX1", "CX2"]));
+  });
+  it("gera uma pendência automática por atendente com dias a conferir (só dias que já acabaram)", () => {
+    const s = vendeu(vendeu(vendeu(limpo(), D1), D2), HJ);
+    const p = todasPendencias(s, HJ).filter((x) => x.id === "auto:conferencia:CX1");
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ tipo: "conferencia", modulo: "conferencia" });
+    expect(p[0].titulo).toContain("2 envelopes"); // hoje ainda está em andamento
+    expect(todasPendencias(vendeu(limpo(), HJ), HJ).some((x) => x.id === "auto:conferencia:CX1")).toBe(false);
+  });
+  it("registra a data real de um Pix e o recado da atendente", () => {
+    let s = comMov(limpo(), mov("PX", 3000, "pix", { data: D1, contaDestinoId: "BANCO" }));
+    s = must(salvarNotaDoDia(s, { contaId: "CX1", data: D1, texto: "Pix da Maria caiu na sexta", hoje: HJ, usuarioId: "F3" }));
+    expect(notaDoDia(s, "CX1", D1)?.texto).toContain("sexta");
+    expect(falha(salvarNotaDoDia(s, { contaId: "CX1", data: D1, texto: "x", hoje: HJ, usuarioId: "F5" }))).toMatch(/dona do caixa/);
+    s = must(registrarConferencia(s, { contaId: "CX1", data: D1, hoje: HJ, usuarioId: "F1", dinheiroCents: 0, cartaoCents: 0, pixCents: 3000, recibosConferidos: [], linhas: [{ movimentoId: "PX", texto: "pago na sexta", dataPagamento: "2026-11-07" }] }));
+    expect(ultimaConferencia(s, "CX1", D1)!.linhas).toEqual([{ movimentoId: "PX", texto: "pago na sexta", dataPagamento: "2026-11-07" }]);
+  });
+});
