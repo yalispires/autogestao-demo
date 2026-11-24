@@ -641,7 +641,7 @@ const seqDe = (id: string) => Number(id.replace(/\D/g, "")) || 0;
 /** Dinheiro que está de fato na gaveta: o saldo do caixa menos o que já foi para envelopes lacrados (ainda não conferidos). */
 export const gavetaDoCaixa = (s: State, contaId: string) => saldoConta(s, contaId) - s.fin.fechamentos.filter((f) => f.contaId === contaId && f.status === "lacrado").reduce((a, f) => a + f.valorEnvelopeCents, 0);
 
-/** Sangria: tira dinheiro do caixa para um envelope lacrado, a qualquer hora e quantas vezes precisar. O caixa continua aberto e vendendo. */
+/** Sangria: tira dinheiro do caixa e já o guarda no cofre (em envelope), a qualquer hora e quantas vezes precisar. O caixa continua aberto e vendendo. */
 export function fazerSangria(s: State, d: { contaId: string; valorCents: number; hoje: string; usuarioId: string }): Resultado {
   const conta = s.fin.contas.find((c) => c.id === d.contaId);
   if (!conta || conta.tipo !== "caixa") return erro("Selecione um caixa.");
@@ -649,8 +649,12 @@ export function fazerSangria(s: State, d: { contaId: string; valorCents: number;
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe quanto vai retirar.");
   const gaveta = gavetaDoCaixa(s, d.contaId);
   if (d.valorCents > gaveta) return erro(`Só há ${(gaveta / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} na gaveta.`);
-  const [st, id] = nid(s, "FC");
-  const f: Fechamento = { id, contaId: d.contaId, data: d.hoje, esperadoCents: gaveta, contadoCents: gaveta, diferencaCents: 0, valorEnvelopeCents: d.valorCents, fechadoPorId: d.usuarioId, status: "lacrado", sangria: true };
+  const cofre = s.fin.contas.find((c) => c.tipo === "cofre" && c.ativa !== false);
+  if (!cofre) return erro("Cofre não cadastrado.");
+  const [st0, id] = nid(s, "FC");
+  // O envelope já vai direto para o cofre; o gestor confere depois (Conferência de envelopes).
+  const [st] = novoMov(st0, { data: d.hoje, tipo: "transferencia", valorCents: d.valorCents, unidade: conta.unidade ?? "Empresa", contaOrigemId: conta.id, contaDestinoId: cofre.id, categoria: "transferencia_interna", descricao: `Sangria ${id} → cofre`, usuarioId: d.usuarioId, confirmado: true });
+  const f: Fechamento = { id, contaId: d.contaId, data: d.hoje, esperadoCents: gaveta, contadoCents: gaveta, diferencaCents: 0, valorEnvelopeCents: d.valorCents, fechadoPorId: d.usuarioId, status: "no_cofre", sangria: true };
   return ok(withFin(st, { fechamentos: [...st.fin.fechamentos, f] }), id);
 }
 

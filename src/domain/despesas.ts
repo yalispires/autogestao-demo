@@ -153,6 +153,6 @@ export function relatorioDoDia(s: State, contaId: string, data: string): Relator
     data, funcionarioNome: nomeFunc(dono), caixaNome: conta?.nome ?? "",
     resumo: { ...resumoBase, sangriasCents, saidasCents: resumoBase.despesasCents },
     dinheiro: linhas.filter((l) => l.meio === "dinheiro"), pix: linhas.filter((l) => l.meio === "pix"), cartao: linhas.filter((l) => l.meio === "cartao"), outros: linhas.filter((l) => l.meio === "outros"),
-    aReceber, descontos, saidas, sangrias: sangrias.map((f) => ({ id: f.id, valorCents: f.valorEnvelopeCents, status: f.status === "lacrado" ? "lacrado, esperando conferência" : f.status === "no_cofre" ? "no cofre" : "depositado" })),
+    aReceber, descontos, saidas, sangrias: sangrias.map((f) => ({ id: f.id, valorCents: f.valorEnvelopeCents, status: f.status === "lacrado" ? "lacrado, esperando conferência" : f.status === "no_cofre" ? (f.conferidoPorId ? "no cofre, conferido pelo gestor" : "no cofre, aguardando conferência do gestor") : "depositado" })),
   };
 }

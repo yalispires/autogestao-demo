@@ -110,7 +110,7 @@ export function SangriasDoDia({ caixaId }: { caixaId: string }) {
     <Card title="Sangrias de hoje" action={l.length > 0 ? <span className="text-sm font-semibold tabular-nums">{brl(l.reduce((a, f) => a + f.valorEnvelopeCents, 0))}</span> : undefined}>
       {l.length === 0 ? <p className="text-sm text-slate-500">Nenhuma sangria hoje.</p> : (
         <ul className="divide-y divide-slate-100 text-sm">
-          {l.map((f) => <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5"><span className="text-slate-700">Envelope {f.status === "lacrado" ? "lacrado, esperando conferência" : f.status === "no_cofre" ? "no cofre" : "depositado"}</span><strong className="tabular-nums">− {brl(f.valorEnvelopeCents)}</strong></li>)}
+          {l.map((f) => <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5"><span className="text-slate-700">Envelope {f.status === "lacrado" ? "lacrado, esperando conferência" : f.status === "no_cofre" ? (f.conferidoPorId ? "no cofre, conferido" : "no cofre, aguardando conferência") : "depositado"}</span><strong className="tabular-nums">− {brl(f.valorEnvelopeCents)}</strong></li>)}
         </ul>
       )}
     </Card>
@@ -125,7 +125,7 @@ export function Sangria({ caixaId, onFeita }: { caixaId: string; onFeita: (t: st
   const [valor, setValor] = useState("");
   const confirmar = () => {
     const res = run((s) => fazerSangria(s, { contaId: caixaId, valorCents: parseBrl(valor), hoje: HOJE, usuarioId: u.id }));
-    onFeita(res.ok ? "Sangria feita. Pode continuar vendendo; outra pessoa confere o envelope depois." : res.erro, res.ok);
+    onFeita(res.ok ? "Sangria feita. O envelope já está no cofre, esperando a conferência do gestor. Pode continuar vendendo." : res.erro, res.ok);
     if (res.ok) setValor("");
   };
   return (
@@ -137,7 +137,7 @@ export function Sangria({ caixaId, onFeita }: { caixaId: string; onFeita: (t: st
             <Dinheiro className={`${inputCls} !w-36`} aria-label="Valor da sangria" value={valor} onChange={(e) => setValor(e.target.value)} />
             <button type="button" className={btn2Cls} onClick={() => setValor(toInput(gaveta))}>Tudo ({brl(gaveta)})</button>
           </div>
-          <p className="text-xs text-slate-500">O dinheiro vai para um envelope lacrado. O caixa continua aberto: se vender mais, é só fazer outra sangria depois.</p>
+          <p className="text-xs text-slate-500">O dinheiro vai em um envelope direto para o cofre, e o gestor confere depois. O caixa continua aberto: se vender mais, é só fazer outra sangria.</p>
           <button type="button" className={btnCls} disabled={parseBrl(valor) <= 0 || parseBrl(valor) > gaveta} onClick={confirmar}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Confirmar sangria</button>
         </div>
       )}

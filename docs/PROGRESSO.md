@@ -547,3 +547,6 @@ Saiu do "Meu caixa" o cartão "Abrir o caixa de hoje" (e o de reabertura). O cai
 
 ## Meu caixa mais enxuto
 Saíram da tela do caixa as seções **"Envelopes e cofre"** e **"Receber de um aluno"**. Sobram: resumo do dia, Ver movimentações, Fazer sangria (e Conferir envelope para a gerência) e, quando há, "Aguardando confirmação" para quem pode confirmar. Receber de um aluno continua pela **ficha do aluno** (Financeiro). Atenção: a tela de levar o envelope ao cofre e depositar no banco foi retirada; as funções existem no sistema (`entregarCofre`, `depositarBanco`), mas hoje não há botão para elas.
+
+## Sangria vai direto para o cofre
+Fazer a sangria já significa que o envelope está no cofre, esperando a conferência do gestor: o dinheiro sai do caixa e entra no cofre na hora (transferência, não é receita) e o envelope fica "no cofre, aguardando conferência". Não existe mais o passo "levar ao cofre". Quando o gestor registra a **conferência do dia**, as sangrias daquele caixa e dia passam a constar como conferidas pelo gestor. O relatório do dia mostra o estado de cada envelope. Testes: 420.

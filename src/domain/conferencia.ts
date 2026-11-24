@@ -51,7 +51,9 @@ export function registrarConferencia(s: State, d: { contaId: string; data: strin
     recibosConferidos, recibosFaltando: faltando, diferencaCents: dif, ...(d.observacao?.trim() ? { observacao: d.observacao.trim() } : {}),
     ...(d.linhas?.some((l) => l.texto.trim() || l.dataPagamento) ? { linhas: d.linhas.filter((l) => l.texto.trim() || l.dataPagamento).map((l) => ({ movimentoId: l.movimentoId, texto: l.texto.trim(), ...(l.dataPagamento ? { dataPagamento: l.dataPagamento } : {}) })) } : {}),
   };
-  return { ok: true, state: { ...s, seq: s.seq + 1, conferencias: [...(s.conferencias ?? []), c] }, id };
+  // O gestor abriu os envelopes daquele dia: as sangrias do caixa nesse dia passam a constar como conferidas.
+  const fechamentos = s.fin.fechamentos.map((f) => (f.contaId === d.contaId && f.data === d.data && f.sangria && !f.conferidoPorId ? { ...f, conferidoPorId: u.id } : f));
+  return { ok: true, state: { ...s, seq: s.seq + 1, conferencias: [...(s.conferencias ?? []), c], fin: { ...s.fin, fechamentos } }, id };
 }
 
 // ---------------- Quais envelopes faltam conferir ----------------

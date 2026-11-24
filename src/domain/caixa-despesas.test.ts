@@ -126,16 +126,19 @@ describe("extrato do dia", () => {
   });
 });
 
-import { abertoRecebivel, pendenteDe, fazerSangria, gavetaDoCaixa, registrarRecebimento, statusCaixa, entregarCofre } from "./finance";
+import { abertoRecebivel, pendenteDe, fazerSangria, gavetaDoCaixa, registrarRecebimento, statusCaixa } from "./finance";
 import { todasPendencias } from "./pendencias";
 describe("sangria sem bloquear o caixa", () => {
   const com = () => comMov(aberto(), mov("M1", 100000, "dinheiro"));
   const g0 = () => gavetaDoCaixa(com(), "CX1");
-  it("retira um valor para envelope lacrado e o caixa continua aberto", () => {
+  it("retira um valor direto para o cofre (envelope aguardando o gestor) e o caixa continua aberto", () => {
     const s = must(fazerSangria(com(), { contaId: "CX1", valorCents: 60000, hoje: H, usuarioId: "F3" }));
     expect(statusCaixa(s, "CX1", H)).toBe("aberto");
     expect(gavetaDoCaixa(s, "CX1")).toBe(g0() - 60000);
-    expect(s.fin.fechamentos.at(-1)).toMatchObject({ status: "lacrado", valorEnvelopeCents: 60000, sangria: true });
+    expect(s.fin.fechamentos.at(-1)).toMatchObject({ status: "no_cofre", valorEnvelopeCents: 60000, sangria: true });
+    expect(s.fin.fechamentos.at(-1)!.conferidoPorId).toBeUndefined();
+    expect(saldoConta(s, "CX1")).toBe(saldoConta(com(), "CX1") - 60000); // o dinheiro já saiu do caixa
+    expect(saldoConta(s, s.fin.contas.find((c) => c.tipo === "cofre")!.id)).toBe(60000);
   });
   it("pode fazer várias sangrias no mesmo dia, mesmo sem conferir a anterior, sem contar o mesmo dinheiro duas vezes", () => {
     let s = must(fazerSangria(com(), { contaId: "CX1", valorCents: 50000, hoje: H, usuarioId: "F3" }));
@@ -151,9 +154,10 @@ describe("sangria sem bloquear o caixa", () => {
     expect(r.ok ? "" : r.erro).toBe("");
     expect(r.ok && gavetaDoCaixa(r.state, "CX1")).toBe(1000);
   });
-  it("quando o envelope é conferido e vai ao cofre, a gaveta não muda de novo", () => {
+  it("quando o gestor confere o dia, as sangrias do dia ficam marcadas como conferidas e a gaveta não muda", () => {
     const s1 = must(fazerSangria(com(), { contaId: "CX1", valorCents: 40000, hoje: H, usuarioId: "F3" }));
-    const s2 = must(entregarCofre(s1, { fechamentoId: s1.fin.fechamentos.at(-1)!.id, conferenteId: "F2", hoje: H }));
+    const s2 = must(registrarConferencia(s1, { contaId: "CX1", data: H, hoje: H, usuarioId: "F1", dinheiroCents: 100000, cartaoCents: 0, pixCents: 0, recibosConferidos: [] }));
+    expect(s2.fin.fechamentos.at(-1)!.conferidoPorId).toBe("F1");
     expect(gavetaDoCaixa(s2, "CX1")).toBe(gavetaDoCaixa(s1, "CX1"));
   });
   it("valida valor, caixa e quem faz", () => {
