@@ -17,7 +17,7 @@ type Passo = "dinheiro" | "cartao" | "pix" | "recibos" | "fim";
  * Conferência do envelope do dia, para o gerente/gestor: abre o relatório e o envelope e confere, nesta ordem,
  * dinheiro, cartão (com os comprovantes), Pix e os recibos das despesas.
  */
-export function ConferenciaEnvelope({ caixaId, dataInicial, onMsg }: { caixaId: string; dataInicial?: string; onMsg: (t: string, ok: boolean) => void }) {
+export function ConferenciaEnvelope({ caixaId, dataInicial, diaFixo, onMsg }: { caixaId: string; dataInicial?: string; /** Esconde a escolha do dia (quando o dia já veio da fila). */ diaFixo?: boolean; onMsg: (t: string, ok: boolean) => void }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
   const [data, setData] = useState(dataInicial ?? HOJE);
@@ -55,7 +55,7 @@ export function ConferenciaEnvelope({ caixaId, dataInicial, onMsg }: { caixaId: 
 
   if (!u.gerencia) return null;
   return (
-    <Card title="Conferir o envelope" action={<Chips small label="Dia" value={data} onChange={reiniciar} options={dias.map((d) => ({ id: d, label: d === HOJE ? `Hoje (${dm(d)})` : dm(d) }))} />}>
+    <Card title="Conferir o envelope" action={diaFixo ? undefined : <Chips small label="Dia" value={data} onChange={reiniciar} options={dias.map((d) => ({ id: d, label: d === HOJE ? `Hoje (${dm(d)})` : dm(d) }))} />}>
       <div className="space-y-4">
         {dono === u.id && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Este é o seu próprio caixa. A conferência precisa ser feita por outra pessoa.</p>}
         {nota && nota.texto && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900"><strong>Recado de {nomeFunc(state, nota.porId)}:</strong> {nota.texto}</p>}

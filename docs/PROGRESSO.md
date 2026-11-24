@@ -550,3 +550,10 @@ Saíram da tela do caixa as seções **"Envelopes e cofre"** e **"Receber de um 
 
 ## Sangria vai direto para o cofre
 Fazer a sangria já significa que o envelope está no cofre, esperando a conferência do gestor: o dinheiro sai do caixa e entra no cofre na hora (transferência, não é receita) e o envelope fica "no cofre, aguardando conferência". Não existe mais o passo "levar ao cofre". Quando o gestor registra a **conferência do dia**, as sangrias daquele caixa e dia passam a constar como conferidas pelo gestor. O relatório do dia mostra o estado de cada envelope. Testes: 420.
+
+## Conferência de envelopes: nova interface
+- **Fila curta:** a tela mostra só os **3 envelopes mais antigos** para conferir; "Ver mais N" (discreto) revela mais 5 por vez e "Mostrar menos" volta. O título resume: quantos faltam, o mais antigo e quantos têm 3 dias ou mais.
+- **Cada item** traz iniciais da atendente, unidade, dia da semana e data, quão atrasado está (hoje / ontem / há N dias, com cor) e uma **prévia do que deve ter no envelope** (total e quanto de dinheiro, cartão e Pix, e nº de despesas), para decidir por onde começar.
+- **Conferência ao lado** (telas largas) ou logo abaixo (celular, com rolagem automática): ao conferir, o sistema **já abre o próximo envelope** da fila.
+- **Quadro do mês** mais enxuto: colunas por atendente com contador de pendências, dia da semana, hoje destacado, células curtas (ok, diferença, conferir) clicáveis, últimos 10 dias com "Ver mais dias".
+- Acessibilidade: itens da fila e células do quadro são botões com nome falado, foco visível, animação reduzida respeitada.
