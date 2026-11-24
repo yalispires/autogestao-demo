@@ -12,6 +12,8 @@ import type { Recebivel, State, TipoExame } from "./types";
 /** Limites de "aluno sem movimentação" por etapa (decisão 6). */
 export const LIMITE_PARADO = { teorica: 15, pratica: 10, aguardando_exame: 20 } as const;
 export type EtapaAluno = keyof typeof LIMITE_PARADO;
+/** Limites de "aluno parado" da empresa (configuráveis); sem configuração valem os padrões. */
+export const limitesParado = (s: State): Record<EtapaAluno, number> => ({ ...LIMITE_PARADO, ...(s.config.limitesParado ?? {}) });
 export const NOME_ETAPA: Record<EtapaAluno, string> = { teorica: "Teórica", pratica: "Prática", aguardando_exame: "Aguardando exame" };
 
 /** Um registro que compõe o indicador (aparece ao clicar no cartão). */
@@ -167,11 +169,11 @@ export function situacaoAluno(s: State, alunoId: string, ate: string): { etapa: 
 }
 function parados(s: State, f: Filtro): Calc {
   const ativos = [...new Set(s.matriculas.filter((m) => m.status === "ativa").map((m) => m.alunoId))].filter((id) => !f.unidade || unAluno(s, id) === f.unidade);
-  const l = ativos.map((id) => ({ id, ...situacaoAluno(s, id, f.ate) })).map((x) => ({ ...x, dias: diasEntre(x.ultima, f.ate) })).filter((x) => x.dias > LIMITE_PARADO[x.etapa]).sort((a, b) => b.dias - a.dias);
+  const l = ativos.map((id) => ({ id, ...situacaoAluno(s, id, f.ate) })).map((x) => ({ ...x, dias: diasEntre(x.ultima, f.ate) })).filter((x) => x.dias > limitesParado(s)[x.etapa]).sort((a, b) => b.dias - a.dias);
   return {
     valor: comValor(l.length), nota: `de ${ativos.length} aluno(s) com matrícula ativa`,
-    aviso: `Situação em ${dm(f.ate)}. Limites: teórica ${LIMITE_PARADO.teorica}, prática ${LIMITE_PARADO.pratica}, aguardando exame ${LIMITE_PARADO.aguardando_exame} dias.`,
-    registros: l.map((x) => ({ id: x.id, titulo: nomeAluno(s, x.id), detalhe: `${NOME_ETAPA[x.etapa]} · última: ${x.ultimaTexto} em ${dm(x.ultima)}`, data: x.ultima, alunoId: x.id, selo: { texto: `${x.dias} dias`, tom: x.dias > LIMITE_PARADO[x.etapa] * 2 ? "alta" as const : "media" as const } })),
+    aviso: `Situação em ${dm(f.ate)}. Limites: teórica ${limitesParado(s).teorica}, prática ${limitesParado(s).pratica}, aguardando exame ${limitesParado(s).aguardando_exame} dias.`,
+    registros: l.map((x) => ({ id: x.id, titulo: nomeAluno(s, x.id), detalhe: `${NOME_ETAPA[x.etapa]} · última: ${x.ultimaTexto} em ${dm(x.ultima)}`, data: x.ultima, alunoId: x.id, selo: { texto: `${x.dias} dias`, tom: x.dias > limitesParado(s)[x.etapa] * 2 ? "alta" as const : "media" as const } })),
   };
 }
 

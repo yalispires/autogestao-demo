@@ -75,6 +75,8 @@ export type StatusMatricula = "ativa" | "concluida" | "cancelada";
 export interface Matricula {
   id: string; alunoId: string; categoria: string; tipoProcesso: string;
   status: StatusMatricula; vendaId: string;
+  /** Data em que o processo foi concluído (dados antigos não têm). */
+  concluidaEm?: string;
 }
 
 export interface AlteracaoAutoria { em: string; deId: string; paraId: string; justificativa: string; aprovadorId: string }
@@ -313,6 +315,8 @@ export interface Regras {
   gruposDespesa?: GrupoDespesa[];
   /** Política de comissão definida pelo gestor. Ausente = padrão (1% base, sem faixas, instrutor sem valor fixo). */
   comissao?: ConfigComissao;
+  /** Dias sem movimento para considerar o aluno parado, por etapa. Ausente = 15 / 10 / 20. */
+  limitesParado?: { teorica: number; pratica: number; aguardando_exame: number };
   taxasCartao?: { debitoBp: number; creditoVistaBp: number; parceladoBp: Record<string, number> };    // exame só com número de processo/protocolo
   indicadoPorObrigatorio: boolean;
   concluirProcessoAutomatico: boolean;

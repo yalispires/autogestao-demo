@@ -40,19 +40,19 @@ export function podeConcluir(s: State, alunoId: string): { ok: boolean; faltam: 
   return { ok: e.length > 0 && faltam.length === 0, faltam };
 }
 
-export function concluirProcesso(s: State, matriculaId: string): Resultado {
+export function concluirProcesso(s: State, matriculaId: string, hoje?: string): Resultado {
   const m = s.matriculas.find((x) => x.id === matriculaId);
   if (!m) return { ok: false, erro: "Matrícula não encontrada." };
   if (m.status === "concluida") return { ok: false, erro: "Processo já concluído." };
   const p = podeConcluir(s, m.alunoId);
   if (!p.ok) return { ok: false, erro: `Ainda falta: ${p.faltam.join("; ")}.` };
-  return { ok: true, state: { ...s, matriculas: s.matriculas.map((x) => x.id === matriculaId ? { ...x, status: "concluida" } : x) } };
+  return { ok: true, state: { ...s, matriculas: s.matriculas.map((x) => x.id === matriculaId ? { ...x, status: "concluida", ...(hoje ? { concluidaEm: hoje } : {}) } : x) } };
 }
 
 /** Se a empresa ativou "concluir automaticamente", conclui todo processo que já cumpriu tudo. Histórico permanece. */
-export function aplicarConclusaoAutomatica(s: State): State {
+export function aplicarConclusaoAutomatica(s: State, hoje?: string): State {
   if (!s.config.concluirProcessoAutomatico) return s;
   let st = s;
-  for (const m of s.matriculas) if (m.status === "ativa") { const r = concluirProcesso(st, m.id); if (r.ok) st = r.state; }
+  for (const m of s.matriculas) if (m.status === "ativa") { const r = concluirProcesso(st, m.id, hoje); if (r.ok) st = r.state; }
   return st;
 }

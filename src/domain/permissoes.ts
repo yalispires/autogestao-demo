@@ -19,7 +19,7 @@ export const PERMISSOES: DefinicaoPermissao[] = [
 export const permissao = (id: string) => PERMISSOES.find((p) => p.id === id);
 
 /** Telas guardadas por permissão (o que não está aqui segue só as regras do cargo). */
-export const PERMISSAO_DA_TELA: Record<string, PermissaoId> = { indicadores: "painel", relatorios: "relatorios", auditoria: "auditoria", comercial: "comercial", comissoes: "comercial", conferencia: "confirmar_recebimentos" };
+export const PERMISSAO_DA_TELA: Record<string, PermissaoId> = { indicadores: "painel", relatorios: "relatorios", auditoria: "auditoria", comercial: "comercial", comissoes: "comercial", conferencia: "confirmar_recebimentos", pedagogico: "painel" };
 
 /** Cargos que o gestor pode ajustar (o gestor sempre tem tudo; instrutor e aluno usam só os seus portais). */
 export const CARGOS_AJUSTAVEIS: Cargo[] = ["gerente", "atendente"];

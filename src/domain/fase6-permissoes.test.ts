@@ -112,7 +112,7 @@ describe("permissões: aplicadas nas funções do dinheiro", () => {
 describe("permissões: menu", () => {
   it("telas guardadas somem do menu de quem não tem a permissão", () => {
     const slugs = (id: string, s: State, p: "gestor" | "gerente" | "atendente") => perfilComPermissoes(perfis[p], s, id).nav.map((n) => n.slug);
-    expect(Object.keys(PERMISSAO_DA_TELA).sort()).toEqual(["auditoria", "comercial", "comissoes", "conferencia", "indicadores", "relatorios"]);
+    expect(Object.keys(PERMISSAO_DA_TELA).sort()).toEqual(["auditoria", "comercial", "comissoes", "conferencia", "indicadores", "pedagogico", "relatorios"]);
     expect(slugs("F3", seed, "atendente")).not.toContain("relatorios");
     expect(slugs("F2", seed, "gerente")).toEqual(expect.arrayContaining(["relatorios", "indicadores", "auditoria"]));
     const s = must(definirPermissaoPessoa(seed, { funcionarioId: "F3", permissao: "relatorios", valor: true, usuarioId: "F1", hoje: H }));

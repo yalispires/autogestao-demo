@@ -557,3 +557,14 @@ Fazer a sangria já significa que o envelope está no cofre, esperando a confer�
 - **Conferência ao lado** (telas largas) ou logo abaixo (celular, com rolagem automática): ao conferir, o sistema **já abre o próximo envelope** da fila.
 - **Quadro do mês** mais enxuto: colunas por atendente com contador de pendências, dia da semana, hoje destacado, células curtas (ok, diferença, conferir) clicáveis, últimos 10 dias com "Ver mais dias".
 - Acessibilidade: itens da fila e células do quadro são botões com nome falado, foco visível, animação reduzida respeitada.
+
+## Fase 6 · Bloco 7 — Pedagógico
+- **Nova tela Pedagógico** (gestor/gerente, mesma permissão do Painel): filtros de período e unidade iguais aos do painel.
+  - **Cartões:** aprovação teórica e prática na 1ª tentativa (ausência não conta; mesmos números do painel), **tempo médio até concluir** (dias entre a matrícula e a conclusão do processo) e **evasão** (matrículas do período que hoje estão canceladas ÷ matrículas do período).
+  - **Alunos parados por etapa** (teórica, prática, aguardando exame): 3 primeiros de cada etapa e "Ver mais"; nome abre a ficha; vermelho = parado há mais que o dobro do limite (risco de abandono).
+  - **Instrutores:** aulas no período, alunos em que é o principal / participante e aprovação prática (1ª vez) dos alunos em que é o principal. Principal = quem deu mais aulas realizadas ao aluno (empate: aula mais recente).
+  - **Faltas e cancelamentos:** realizadas, faltas, cancelamentos (com % sobre aulas que já tiveram desfecho), motivos mais comuns e alunos com 2+ faltas.
+- **Limites de "aluno parado" configuráveis** na própria tela (gerente/gestor), padrão 15 / 10 / 20 dias; o indicador do Painel passa a usar os mesmos limites. Mudança fica no histórico de regras.
+- **Dado novo:** `concluidaEm` na matrícula, gravado ao concluir o processo. Processos concluídos antes disso entram no tempo médio com a última movimentação como data estimada (a tela avisa quantos).
+- **Limites honestos:** o sistema não guarda a data do cancelamento da matrícula nem quem pediu o cancelamento da aula; por isso a evasão é por coorte de matrícula e os motivos vêm só da justificativa. "Instrutor principal" usa só aulas realizadas.
+- Testes: `fase6-pedagogico.test.ts` (14). Total de unitários: 434.
