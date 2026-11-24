@@ -70,7 +70,15 @@ export function adicionarFuncionario(s: State, d: { nome: string; cargo: Cargo; 
   if (s.funcionarios.some((f) => f.nome.toLowerCase() === nome.toLowerCase() && f.cargo === d.cargo)) return erro("Já existe funcionário com esse nome e cargo.");
   const id = `F${s.seq + 1}`;
   const f: Funcionario = { id, nome, cargo: d.cargo, unidade: nomeUnidade(d.cidade), ativo: true, ...(d.cargo === "instrutor" ? { cidades: d.cidades?.length ? d.cidades : [d.cidade] } : {}) };
-  return { ok: true, id, state: { ...s, seq: s.seq + 1, funcionarios: [...s.funcionarios, f] } };
+  return { ok: true, id, state: garantirCaixas({ ...s, seq: s.seq + 1, funcionarios: [...s.funcionarios, f] }) };
+}
+
+/** Toda atendente ativa tem o seu caixa (o "Meu caixa" dela). Cria o que faltar; não mexe nos caixas que já existem. */
+export function garantirCaixas(s: State): State {
+  const faltam = s.funcionarios.filter((f) => f.ativo && f.cargo === "atendente" && !s.fin.contas.some((c) => c.tipo === "caixa" && c.donoId === f.id));
+  if (faltam.length === 0) return s;
+  const novas = faltam.map((f) => ({ id: `CXF${f.id}`, nome: `Caixa — ${f.nome.split(" ")[0]} (${f.unidade.replace("Unidade ", "")})`, tipo: "caixa" as const, donoId: f.id, unidade: f.unidade, saldoInicialCents: 0 }));
+  return { ...s, fin: { ...s.fin, contas: [...s.fin.contas, ...novas.filter((n) => !s.fin.contas.some((c) => c.id === n.id))] } };
 }
 
 export function atualizarFuncionario(s: State, id: string, patch: { nome?: string; ativo?: boolean; cidades?: Cidade[]; unidade?: string }): Resultado {

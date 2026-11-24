@@ -536,3 +536,8 @@ Tela refeita como um extrato do dia, de cima para baixo: **Recebido hoje** (cada
 - **Observações:** na conferência do Pix, cada Pix tem campo de **data real do pagamento** e observação (caso de Pix baixado hoje mas pago dias antes); e a atendente pode deixar um **recado do dia** (Ver movimentações › Recado para quem vai conferir) que aparece para o gestor na conferência.
 - Limite: a lista olha os últimos 60 dias; a pendência automática, os últimos 30.
 - Testes: 417 unitários.
+
+## Perfil Atendente selecionável (várias atendentes)
+- No perfil **Atendente**, o topo ganhou o seletor **"Entrando como"** (igual ao do instrutor), com todas as atendentes ativas. A escolhida vale para o caixa, as vendas, as pendências e a auditoria. Sem escolha, continua a Carla.
+- **Toda atendente tem o seu caixa:** ao cadastrar uma atendente o caixa dela nasce junto, e quem já estava cadastrada sem caixa ganha o dela ao abrir o sistema (`garantirCaixas`). Isso faz o "Meu caixa" e a conferência de envelopes funcionarem para a nova atendente.
+- Testes: 420 unitários.

@@ -16,8 +16,8 @@ interface Ctx {
   /** Volta à base inicial (cidades, funcionários e locais informados + 5 alunos fictícios). */
   reset: () => void;
   /** Quem está "logado" nos portais de demonstração (instrutor e aluno). No sistema real virá do login. */
-  atores: { instrutor?: string; aluno?: string };
-  setAtor: (perfil: "instrutor" | "aluno", id: string) => void;
+  atores: { instrutor?: string; aluno?: string; atendente?: string };
+  setAtor: (perfil: "instrutor" | "aluno" | "atendente", id: string) => void;
   /** Substitui tudo pelos dados de demonstração. */
   carregarDemo: () => void;
   /** Substitui os dados por um backup (texto JSON). Devolve mensagem de erro, ou null se deu certo. */
@@ -32,19 +32,14 @@ interface Ctx {
 }
 const StoreCtx = createContext<Ctx | null>(null);
 
-/** Usuário de demonstração de cada perfil (no sistema real virá do login). Instrutor e aluno escolhem "quem são". */
-const USUARIO_DO_PERFIL: Record<string, string> = { gestor: "F1", gerente: "F2", atendente: "F3", instrutor: "F4" };
-export function usuarioDoPerfil(perfil: string, state: State, atores: { instrutor?: string; aluno?: string }): string {
-  if (perfil === "instrutor") { const ins = state.funcionarios.filter((f) => f.cargo === "instrutor" && f.ativo); return ins.find((f) => f.id === atores.instrutor)?.id ?? ins[0]?.id ?? ""; }
-  if (perfil === "aluno") return state.alunos.find((a) => a.id === atores.aluno)?.id ?? state.alunos[0]?.id ?? "";
-  return USUARIO_DO_PERFIL[perfil] ?? "F3";
-}
+export { usuarioDoPerfil } from "@/domain/usuarios";
+import { usuarioDoPerfil } from "@/domain/usuarios";
 
 /** Estado salvo automaticamente neste navegador (localStorage). Sem servidor ainda: o banco de dados real vem na Fase 7. */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(seedInicial);
   const [pronto, setPronto] = useState(false);
-  const [atores, setAtores] = useState<{ instrutor?: string; aluno?: string }>({});
+  const [atores, setAtores] = useState<{ instrutor?: string; aluno?: string; atendente?: string }>({});
   // Carrega o que estava salvo (depois de montar, para o servidor e o navegador começarem iguais).
   useEffect(() => {
     const salvo = lerSalvo();

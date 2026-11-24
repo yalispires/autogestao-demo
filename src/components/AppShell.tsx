@@ -123,15 +123,15 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
           <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden" onClick={() => setGaveta(true)} aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
           <p className="hidden text-sm font-semibold text-slate-700 sm:block">{atual?.label ?? perfil.nome}</p>
           <div className="flex-1" />
-          {!equipe && (perfil.id === "instrutor" || perfil.id === "aluno") && (
+          {(perfil.id === "instrutor" || perfil.id === "aluno" || perfil.id === "atendente") && (
             <label className="flex min-w-0 max-w-xs flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-3 py-1.5 text-xs text-slate-500 shadow-sm">
               <span className="hidden shrink-0 font-semibold sm:inline">Entrando como</span>
               <select
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-800 outline-none"
-                value={perfil.id === "instrutor" ? usuarioId : alunoId} onChange={(e) => setAtor(perfil.id as "instrutor" | "aluno", e.target.value)} aria-label="Escolher quem está usando o portal (demonstração)"
+                value={perfil.id === "aluno" ? alunoId : usuarioId} onChange={(e) => setAtor(perfil.id as "instrutor" | "aluno" | "atendente", e.target.value)} aria-label="Escolher quem está usando o portal (demonstração)"
               >
-                {perfil.id === "instrutor"
-                  ? state.funcionarios.filter((f) => f.cargo === "instrutor" && f.ativo).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)
+                {perfil.id === "instrutor" || perfil.id === "atendente"
+                  ? state.funcionarios.filter((f) => f.cargo === perfil.id && f.ativo).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)
                   : state.alunos.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
               </select>
             </label>

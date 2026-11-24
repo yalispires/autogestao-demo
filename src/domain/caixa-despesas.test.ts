@@ -319,3 +319,30 @@ describe("envelopes pendentes e quadro do mês", () => {
     expect(ultimaConferencia(s, "CX1", D1)!.linhas).toEqual([{ movimentoId: "PX", texto: "pago na sexta", dataPagamento: "2026-11-07" }]);
   });
 });
+
+import { adicionarFuncionario, garantirCaixas } from "./cadastro";
+import { usuarioDoPerfil } from "./usuarios";
+describe("nova atendente com caixa e perfil selecionável", () => {
+  it("ao cadastrar uma atendente, o caixa dela nasce junto (e não duplica)", () => {
+    const r = must(adicionarFuncionario(seed, { nome: "Laury Mendes", cargo: "atendente", cidade: "Centro" }));
+    const nova = r.funcionarios.at(-1)!;
+    const cx = r.fin.contas.filter((c) => c.tipo === "caixa" && c.donoId === nova.id);
+    expect(cx).toHaveLength(1);
+    expect(cx[0]).toMatchObject({ unidade: nova.unidade, saldoInicialCents: 0 });
+    expect(garantirCaixas(r).fin.contas.length).toBe(r.fin.contas.length);
+  });
+  it("atendente que já existia sem caixa ganha o dela ao carregar os dados", () => {
+    const sem = { ...seed, funcionarios: [...seed.funcionarios, { id: "F99", nome: "Laury Mendes", cargo: "atendente" as const, unidade: "Unidade Centro", ativo: true }] };
+    const s = garantirCaixas(sem);
+    expect(s.fin.contas.some((c) => c.tipo === "caixa" && c.donoId === "F99")).toBe(true);
+    expect(garantirCaixas({ ...sem, funcionarios: sem.funcionarios.map((f) => (f.id === "F99" ? { ...f, ativo: false } : f)) }).fin.contas.some((c) => c.donoId === "F99")).toBe(false);
+  });
+  it("o perfil atendente usa a atendente escolhida (padrão: Carla) e ignora inativas", () => {
+    const s = { ...seed, funcionarios: [...seed.funcionarios, { id: "F99", nome: "Laury Mendes", cargo: "atendente" as const, unidade: "Unidade Centro", ativo: true }] };
+    expect(usuarioDoPerfil("atendente", s, {})).toBe("F3");
+    expect(usuarioDoPerfil("atendente", s, { atendente: "F99" })).toBe("F99");
+    expect(usuarioDoPerfil("atendente", s, { atendente: "F4" })).toBe("F3"); // instrutor não vale
+    const inativa = { ...s, funcionarios: s.funcionarios.map((f) => (f.id === "F99" ? { ...f, ativo: false } : f)) };
+    expect(usuarioDoPerfil("atendente", inativa, { atendente: "F99" })).toBe("F3");
+  });
+});

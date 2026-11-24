@@ -1,5 +1,6 @@
 // Salvamento automático no navegador (localStorage). Os dados ficam NESTE computador/navegador.
 import { regrasPadrao } from "../domain/padroes";
+import { garantirCaixas } from "../domain/cadastro";
 import type { State } from "../domain/types";
 
 export const CHAVE_SALVO = "autogestao:dados:v1";
@@ -13,7 +14,7 @@ export function estadoValido(d: unknown): d is State {
 }
 
 /** Dados salvos antes de uma configuração existir ganham o padrão dela (o que já estava salvo continua valendo). */
-export const comPadroes = (d: State): State => ({ ...d, config: { ...regrasPadrao, ...d.config } });
+export const comPadroes = (d: State): State => garantirCaixas({ ...d, config: { ...regrasPadrao, ...d.config } });
 
 export function lerSalvo(): State | null {
   try {
