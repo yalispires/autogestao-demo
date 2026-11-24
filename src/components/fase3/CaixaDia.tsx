@@ -71,7 +71,7 @@ export function RelatorioDoDia({ caixaId }: { caixaId: string }) {
             {r.saidas.length === 0 ? <p className="py-1 text-sm text-slate-500">Nenhuma despesa hoje.</p> : r.saidas.map((g) => (
               <div key={g.grupo} className="mb-2">
                 <p className="flex justify-between text-xs font-semibold text-slate-500"><span>{g.grupo}</span><span className="tabular-nums">{brl(g.totalCents)}</span></p>
-                <ul className="divide-y divide-slate-100 text-sm">{g.itens.map((i) => <li key={i.id} className="flex justify-between gap-3 py-1.5"><span>{i.descricao} <span className="text-xs text-slate-500">· {i.tipo}</span></span><span className="tabular-nums">− {brl(i.valorCents)}</span></li>)}</ul>
+                <ul className="divide-y divide-slate-100 text-sm">{g.itens.map((i) => <li key={i.id} className="flex justify-between gap-3 py-1.5"><span>{i.descricao} <span className="text-xs text-slate-500">· {i.tipo} · {i.comprovante ? "com recibo" : "sem recibo"}</span></span><span className="tabular-nums">− {brl(i.valorCents)}</span></li>)}</ul>
               </div>
             ))}
           </section>

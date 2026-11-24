@@ -51,7 +51,7 @@ export function definirGruposDespesa(s: State, grupos: GrupoDespesa[], o: { usua
 }
 
 /** Despesa paga com o dinheiro do caixa (lanche, café, compra pequena...). Sai do saldo do caixa na hora. */
-export function lancarDespesaDoDia(s: State, d: { contaId: string; categoriaId: string; descricao: string; valorCents: number; hoje: string; usuarioId: string }): Resultado {
+export function lancarDespesaDoDia(s: State, d: { contaId: string; categoriaId: string; descricao: string; valorCents: number; hoje: string; usuarioId: string; comprovante?: boolean }): Resultado {
   const conta = s.fin.contas.find((c) => c.id === d.contaId);
   if (!conta || conta.tipo !== "caixa") return erro("Selecione um caixa.");
   const u = s.funcionarios.find((f) => f.id === d.usuarioId && f.ativo);
@@ -62,7 +62,7 @@ export function lancarDespesaDoDia(s: State, d: { contaId: string; categoriaId: 
   if (d.descricao.trim().length < 2) return erro("Diga o que foi comprado.");
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe um valor maior que zero.");
   if (d.valorCents > gavetaDoCaixa(s, conta.id)) return erro("O caixa não tem esse dinheiro. Confira o valor.");
-  const [st] = novoMov(s, { data: d.hoje, tipo: "saida", valorCents: d.valorCents, unidade: conta.unidade ?? "Empresa", contaOrigemId: conta.id, categoria: d.categoriaId, descricao: d.descricao.trim(), usuarioId: u.id, confirmado: true, meio: "dinheiro" });
+  const [st] = novoMov(s, { data: d.hoje, tipo: "saida", valorCents: d.valorCents, unidade: conta.unidade ?? "Empresa", contaOrigemId: conta.id, categoria: d.categoriaId, descricao: d.descricao.trim(), usuarioId: u.id, confirmado: true, meio: "dinheiro", ...(d.comprovante ? { comprovante: true } : {}) });
   return { ok: true, state: st };
 }
 
@@ -118,7 +118,7 @@ export interface RelatorioDia {
   /** Vendas feitas hoje com pagamento para depois (promissória, boleto, parcelas). */
   aReceber: { id: string; alunoNome: string; descricao: string; vencimento: string; forma: string; valorCents: number }[];
   descontos: { id: string; alunoNome: string; valorCents: number; liberadoPor: string }[];
-  saidas: { grupo: string; itens: { id: string; descricao: string; tipo: string; valorCents: number }[]; totalCents: number }[];
+  saidas: { grupo: string; itens: { id: string; descricao: string; tipo: string; valorCents: number; comprovante: boolean }[]; totalCents: number }[];
   sangrias: { id: string; valorCents: number; status: string }[];
 }
 
@@ -145,7 +145,7 @@ export function relatorioDoDia(s: State, contaId: string, data: string): Relator
   for (const m of despesasDoDia(s, contaId, data)) {
     const g = grupoDaCategoria(s, m.categoria) ?? "Outros";
     const e = porGrupo.get(g) ?? { grupo: g, itens: [], totalCents: 0 };
-    e.itens.push({ id: m.id, descricao: m.descricao, tipo: nomeDaCategoria(s, m.categoria), valorCents: m.valorCents }); e.totalCents += m.valorCents;
+    e.itens.push({ id: m.id, descricao: m.descricao, tipo: nomeDaCategoria(s, m.categoria), valorCents: m.valorCents, comprovante: !!m.comprovante }); e.totalCents += m.valorCents;
     porGrupo.set(g, e);
   }
   const saidas = [...porGrupo.values()];

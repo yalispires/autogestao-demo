@@ -13,6 +13,7 @@ import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/componen
 import { ReceberPanel, data, nomeAluno, nomeConta, useUsuarioAtual } from "./shared";
 import { DespesasDoDia } from "./DespesasDoDia";
 import { RelatorioDoDia, Sangria } from "./CaixaDia";
+import { ConferenciaEnvelope } from "./ConferenciaEnvelope";
 
 const FILTROS = [{ id: "venc", label: "Vencidos" }, { id: "hoje", label: "Hoje" }, { id: "prox", label: "A vencer" }, { id: "todos", label: "Todos" }] as const;
 
@@ -49,7 +50,7 @@ export function CaixaView() {
   const gaveta = gavetaDoCaixa(state, caixaId);
   const resumo = resumoDoCaixa(state, caixaId, HOJE);
   const sangriasHoje = state.fin.fechamentos.filter((f) => f.contaId === caixaId && f.data === HOJE && f.sangria).reduce((a, f) => a + f.valorEnvelopeCents, 0);
-  const [painel, setPainel] = useState<"mov" | "sangria" | null>(null);
+  const [painel, setPainel] = useState<"mov" | "sangria" | "conf" | null>(null);
 
   if (!caixaId) return <div className="space-y-4"><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{u.gerencia ? "Caixas" : "Meu caixa"}</h1><p className="text-sm text-slate-500">Nenhum caixa cadastrado para você.</p></div>;
 
@@ -89,9 +90,11 @@ export function CaixaView() {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" aria-pressed={painel === "mov"} className={painel === "mov" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "mov" ? null : "mov")}><Icone nome="clipboard-list" className="h-4 w-4 shrink-0" /> Ver movimentações</button>
+          {u.gerencia && <button type="button" aria-pressed={painel === "conf"} className={painel === "conf" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "conf" ? null : "conf")}><Icone nome="clipboard-check" className="h-4 w-4 shrink-0" /> Conferir envelope</button>}
           <button type="button" aria-pressed={painel === "sangria"} className={painel === "sangria" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "sangria" ? null : "sangria")}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Fazer sangria</button>
         </div>
       </Card>
+      {painel === "conf" && <ConferenciaEnvelope caixaId={caixaId} onMsg={(t, ok) => setMsg({ t, ok })} />}
       {painel === "sangria" && <Sangria caixaId={caixaId} onFeita={(t, ok) => { setMsg({ t, ok }); if (ok) setPainel("mov"); }} />}
       {painel === "mov" && (<>
         <RelatorioDoDia caixaId={caixaId} />

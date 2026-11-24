@@ -108,6 +108,8 @@ export interface State {
   pendencias: PendenciaManual[];
   /** Pendências automáticas em espera por retorno do cliente. Ausente em dados antigos. */
   tratativas?: Tratativa[];
+  /** Conferências do envelope do dia feitas pelo gerente/gestor. Ausente em dados antigos. */
+  conferencias?: ConferenciaEnvelope[];
   prelista: PreItem[];
   /** Permissões ajustadas pelo gestor (por cargo e por pessoa). Ausente = padrões do sistema. */
   permissoes?: Permissoes;
@@ -157,6 +159,8 @@ export interface Movimento {
   meio?: FormaPagamento; recebivelId?: string; repasseId?: string; contaPagarId?: string;
   estornoDe?: string; justificativa?: string; rejeitado?: boolean; // rejeitado = Pix/comprovante que não foi confirmado
   cartao?: CartaoRecebimento;
+  /** Despesa paga do caixa: a funcionária guardou o recibo/comprovante no envelope. */
+  comprovante?: boolean;
 }
 
 /** Taxa oficial recebida de aluno para repasse ao Detran: obrigação de terceiros, NÃO despesa. */
@@ -323,6 +327,15 @@ export interface PendenciaManual {
   prazo: string; prioridade: PrioridadePend; status: StatusPend; historico: HistoricoPend[];
 }
 
+export interface ItemConferencia { esperadoCents: number; contadoCents: number }
+/** O gerente/gestor abre o envelope da funcionária e confere dinheiro, cartão, Pix e recibos das despesas do dia. */
+export interface ConferenciaEnvelope {
+  id: string; contaId: string; data: string; porId: string; em: string;
+  dinheiro: ItemConferencia; cartao: ItemConferencia; pix: ItemConferencia;
+  /** Movimentos de despesa cujo recibo estava no envelope. */
+  recibosConferidos: string[]; recibosFaltando: string[];
+  diferencaCents: number; observacao?: string;
+}
 export interface CategoriaDespesa { id: string; nome: string }
 /** Grupo de despesas (ex.: "Gastos com pessoal"). A categoria é onde cada lançamento cai (ex.: "Salários"). */
 export interface GrupoDespesa { id: string; nome: string; categorias: CategoriaDespesa[] }

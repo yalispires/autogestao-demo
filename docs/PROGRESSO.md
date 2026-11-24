@@ -520,3 +520,10 @@ Tela refeita como um extrato do dia, de cima para baixo: **Recebido hoje** (cada
 - **Skill do projeto** `.claude/skills/relatorio-padrao/SKILL.md` guarda o modelo (cabeçalho, cores, regras de conteúdo e onde está o código de referência) para qualquer relatório futuro seguir o mesmo desenho.
 - A logo vem do Cadastro da empresa (`Cadastros › Empresa`); sem logo cadastrada, sai o nome.
 - Testes: 406 unitários.
+
+## Conferência do envelope (como o proprietário confere)
+- Rotina da empresa: as atendentes vendem o dia todo e guardam no envelope o dinheiro, os comprovantes de cartão e de Pix, e os recibos das despesas. No fim, o gestor abre o relatório delas e o envelope e confere.
+- **Despesa do dia** ganhou a caixa "Recibo no envelope" (marcada por padrão). O relatório mostra "com recibo" / "sem recibo".
+- **Conferir envelope** (botão no Meu caixa, só gerente/gestor): escolhe o dia (hoje ou os 6 anteriores) e confere em passos: 1) dinheiro (esperado = dinheiro recebido − despesas pagas da gaveta, sem contar o troco de abertura), 2) cartão (com quantos comprovantes da maquininha), 3) Pix (com quantos comprovantes), 4) recibos das despesas (marca os que achou). Diferença ou recibo faltando exige explicação. Quem confere não pode ser a dona do caixa; cada conferência fica registrada (com a diferença) na auditoria e pode ser refeita.
+- Limites: o troco de abertura e boletos não entram na conferência; a conferência não move o envelope ao cofre (isso continua em "Envelopes e cofre").
+- Testes: 411 unitários.

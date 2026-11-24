@@ -17,14 +17,14 @@ const novoId = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${(cont
 export function DespesasDoDia({ caixaId, aberto, semLista }: { caixaId: string; aberto: boolean; semLista?: boolean }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
-  const [f, setF] = useState({ descricao: "", valor: "", categoriaId: "" });
+  const [f, setF] = useState({ descricao: "", valor: "", categoriaId: "", recibo: true });
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const lista = despesasDoDia(state, caixaId, HOJE);
   const total = lista.reduce((a, m) => a + m.valorCents, 0);
   const grupos = gruposDespesa(state);
 
   const lancar = () => {
-    const r = run((s) => lancarDespesaDoDia(s, { contaId: caixaId, categoriaId: f.categoriaId, descricao: f.descricao, valorCents: parseBrl(f.valor), hoje: HOJE, usuarioId: u.id }));
+    const r = run((s) => lancarDespesaDoDia(s, { contaId: caixaId, categoriaId: f.categoriaId, descricao: f.descricao, valorCents: parseBrl(f.valor), hoje: HOJE, usuarioId: u.id, comprovante: f.recibo }));
     setMsg(r.ok ? { t: "Despesa lançada. Já saiu do caixa.", ok: true } : { t: r.erro, ok: false });
     if (r.ok) setF({ ...f, descricao: "", valor: "" });
   };
@@ -52,6 +52,7 @@ export function DespesasDoDia({ caixaId, aberto, semLista }: { caixaId: string; 
                 {grupos.map((g) => <optgroup key={g.id} label={g.nome}>{g.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</optgroup>)}
               </select>
             </label>
+            <label className="flex items-center gap-2 pb-2 text-sm text-slate-700"><input type="checkbox" checked={f.recibo} onChange={(e) => setF({ ...f, recibo: e.target.checked })} /> Recibo no envelope</label>
             <button className={btnCls} disabled={!f.categoriaId || !f.descricao.trim() || parseBrl(f.valor) <= 0} onClick={lancar}>Lançar</button>
           </div>
         )}

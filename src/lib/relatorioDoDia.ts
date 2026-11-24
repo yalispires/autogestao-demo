@@ -58,7 +58,7 @@ ${tabela("Recebido no cartão (para conferir)", soma(r.cartao), ["Aluno", "Refer
 ${r.outros.length ? tabela("Boleto e outros", soma(r.outros), ["Aluno", "Referente a", "Valor"], rec(r.outros), "") : ""}
 </div>
 <div class="grupo saida"><h2><span>Saídas</span><span>${brl(r.resumo.saidasCents)}</span></h2>
-${r.saidas.length === 0 ? '<p class="vazio">Nenhuma despesa hoje.</p>' : r.saidas.map((g) => tabela(g.grupo, g.totalCents, ["Descrição", "Tipo", "Valor"], g.itens.map((i) => [esc(i.descricao), esc(i.tipo), esc(brl(i.valorCents))]), "")).join("")}
+${r.saidas.length === 0 ? '<p class="vazio">Nenhuma despesa hoje.</p>' : r.saidas.map((g) => tabela(g.grupo, g.totalCents, ["Descrição", "Tipo e recibo", "Valor"], g.itens.map((i) => [esc(i.descricao), esc(`${i.tipo} · ${i.comprovante ? "com recibo" : "sem recibo"}`), esc(brl(i.valorCents))]), "")).join("")}
 </div>
 <div class="total ${resultado >= 0 ? "pos" : "neg"}"><span>Resultado do dia (entradas − saídas)</span><span>${resultado < 0 ? "− " : ""}${brl(Math.abs(resultado))}</span></div>
 <div class="gaveta"><span>Sangrias do dia: ${brl(r.resumo.sangriasCents)}</span><span>Dinheiro na gaveta agora: <strong>${brl(r.resumo.naGavetaCents)}</strong></span></div>

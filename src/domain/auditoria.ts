@@ -115,6 +115,13 @@ export function diferencasAuditaveis(a: State, b: State): Novo[] {
     else if (!x.devolvido && c.devolvido) r.push({ area: "credito", acao: "Crédito devolvido ao aluno", refId: c.id, resumo: `${c.qtd} ${c.servico.replace("_", " ")}`, alunoId: c.alunoId });
   }
 
+  // Conferência do envelope do dia
+  const cfA = new Set((a.conferencias ?? []).map((c) => c.id));
+  for (const c of b.conferencias ?? []) {
+    if (cfA.has(c.id)) continue;
+    r.push({ area: "caixa", acao: c.diferencaCents === 0 ? "Envelope conferido" : "Envelope conferido com diferença", refId: c.id, resumo: `${c.data.split("-").reverse().join("/")}${c.observacao ? ` · ${c.observacao}` : ""}`, valorCents: Math.abs(c.diferencaCents) });
+  }
+
   // Regras da empresa
   if (b.config.alteracoes.length > a.config.alteracoes.length) { const al = b.config.alteracoes.at(-1)!; r.push({ area: "regras", acao: al.texto.startsWith("Permissão") || al.texto.startsWith("Unidades de") ? "Permissões alteradas" : "Regras alteradas", refId: "config", resumo: al.texto }); }
   return r;

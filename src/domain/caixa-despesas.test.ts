@@ -224,3 +224,43 @@ describe("relatório do dia em PDF (modelo padrão)", () => {
     expect(html).not.toContain("<b>x</b>");
   });
 });
+
+import { esperadoDoEnvelope, registrarConferencia, ultimaConferencia } from "./conferencia";
+describe("conferência do envelope pelo gerente/gestor", () => {
+  const dia = () => {
+    let s = comMov(aberto(), mov("M1", 100000, "dinheiro"), mov("M2", 40000, "cartao", { contaDestinoId: "BANCO" }), mov("M3", 25000, "pix", { contaDestinoId: "BANCO", confirmado: false }));
+    s = must(lancarDespesaDoDia(s, { contaId: "CX1", categoriaId: "lanche", descricao: "Café", valorCents: 3000, hoje: H, usuarioId: "F3", comprovante: true }));
+    s = must(lancarDespesaDoDia(s, { contaId: "CX1", categoriaId: "outros", descricao: "Táxi", valorCents: 2000, hoje: H, usuarioId: "F3" }));
+    return s;
+  };
+  const base = { contaId: "CX1", data: H, hoje: H, usuarioId: "F1" };
+  it("o dinheiro esperado é o recebido menos as despesas pagas da gaveta", () => {
+    const e = esperadoDoEnvelope(dia(), "CX1", H);
+    expect(e).toMatchObject({ dinheiroRecebidoCents: 100000, despesasCents: 5000, dinheiroCents: 95000, cartaoCents: 40000, pixCents: 25000, qtdCartao: 1, qtdPix: 1 });
+  });
+  it("tudo batendo, sem observação, e fica registrado", () => {
+    const s = dia(); const comRecibo = esperadoDoEnvelope(s, "CX1", H).despesas.filter((m) => m.comprovante).map((m) => m.id);
+    const r = must(registrarConferencia(s, { ...base, dinheiroCents: 95000, cartaoCents: 40000, pixCents: 25000, recibosConferidos: comRecibo }));
+    expect(ultimaConferencia(r, "CX1", H)).toMatchObject({ diferencaCents: 0, porId: "F1", recibosFaltando: [] });
+  });
+  it("diferença ou recibo faltando exige explicação", () => {
+    const s = dia();
+    expect(falha(registrarConferencia(s, { ...base, dinheiroCents: 94000, cartaoCents: 40000, pixCents: 25000, recibosConferidos: [] }))).toMatch(/explique/i);
+    const ok = must(registrarConferencia(s, { ...base, dinheiroCents: 94000, cartaoCents: 40000, pixCents: 25000, recibosConferidos: [], observacao: "faltou 10 reais" }));
+    expect(ultimaConferencia(ok, "CX1", H)).toMatchObject({ diferencaCents: -1000, observacao: "faltou 10 reais" });
+    expect(ultimaConferencia(ok, "CX1", H)!.recibosFaltando).toHaveLength(1);
+  });
+  it("só gerente/gestor, nunca a dona do caixa, nunca dia futuro", () => {
+    const s = dia(); const v = { dinheiroCents: 95000, cartaoCents: 40000, pixCents: 25000, recibosConferidos: [] as string[], observacao: "x" };
+    expect(falha(registrarConferencia(s, { ...base, ...v, usuarioId: "F5" }))).toMatch(/gerente ou gestor/);
+    expect(falha(registrarConferencia(s, { ...base, ...v, usuarioId: "F3" }))).toMatch(/gerente ou gestor/);
+    expect(falha(registrarConferencia(s, { ...base, ...v, data: "2026-12-30" }))).toMatch(/ainda não aconteceu/);
+    expect(falha(registrarConferencia(s, { ...base, ...v, dinheiroCents: -1 }))).toMatch(/valores contados/);
+  });
+  it("a conferência fica na auditoria", async () => {
+    const { auditar } = await import("./auditoria");
+    const s = dia(); const r = must(registrarConferencia(s, { ...base, dinheiroCents: 95000, cartaoCents: 40000, pixCents: 25000, recibosConferidos: [], observacao: "um recibo esquecido" }));
+    const a = auditar(s, r, { porId: "F1", em: "2026-11-21 18:00" });
+    expect((a.auditoria ?? []).some((x) => x.acao.startsWith("Envelope conferido"))).toBe(true);
+  });
+});
