@@ -124,3 +124,73 @@ describe("extrato do dia", () => {
     expect(l[1].confirmado).toBe(false);
   });
 });
+
+import { abertoRecebivel, pendenteDe, fazerSangria, gavetaDoCaixa, registrarRecebimento, statusCaixa, entregarCofre } from "./finance";
+import { todasPendencias } from "./pendencias";
+describe("sangria sem bloquear o caixa", () => {
+  const com = () => comMov(aberto(), mov("M1", 100000, "dinheiro"));
+  const g0 = () => gavetaDoCaixa(com(), "CX1");
+  it("retira um valor para envelope lacrado e o caixa continua aberto", () => {
+    const s = must(fazerSangria(com(), { contaId: "CX1", valorCents: 60000, hoje: H, usuarioId: "F3" }));
+    expect(statusCaixa(s, "CX1", H)).toBe("aberto");
+    expect(gavetaDoCaixa(s, "CX1")).toBe(g0() - 60000);
+    expect(s.fin.fechamentos.at(-1)).toMatchObject({ status: "lacrado", valorEnvelopeCents: 60000, sangria: true });
+  });
+  it("pode fazer várias sangrias no mesmo dia, mesmo sem conferir a anterior, sem contar o mesmo dinheiro duas vezes", () => {
+    let s = must(fazerSangria(com(), { contaId: "CX1", valorCents: 50000, hoje: H, usuarioId: "F3" }));
+    s = must(fazerSangria(s, { contaId: "CX1", valorCents: 30000, hoje: H, usuarioId: "F3" }));
+    expect(s.fin.fechamentos.filter((f) => f.sangria)).toHaveLength(2);
+    expect(gavetaDoCaixa(s, "CX1")).toBe(g0() - 80000);
+    expect(falha(fazerSangria(s, { contaId: "CX1", valorCents: g0() - 80000 + 1, hoje: H, usuarioId: "F3" }))).toMatch(/Só há/);
+  });
+  it("continua recebendo em dinheiro depois da sangria", () => {
+    const s = must(fazerSangria(com(), { contaId: "CX1", valorCents: g0(), hoje: H, usuarioId: "F3" }));
+    const rb = s.fin.recebiveis.find((r) => abertoRecebivel(r) - pendenteDe(s, r.id) >= 1000)!;
+    const r = registrarRecebimento(s, { recebivelId: rb.id, valorCents: 1000, meio: "dinheiro", contaId: "CX1", hoje: H, usuarioId: "F3" });
+    expect(r.ok ? "" : r.erro).toBe("");
+    expect(r.ok && gavetaDoCaixa(r.state, "CX1")).toBe(1000);
+  });
+  it("quando o envelope é conferido e vai ao cofre, a gaveta não muda de novo", () => {
+    const s1 = must(fazerSangria(com(), { contaId: "CX1", valorCents: 40000, hoje: H, usuarioId: "F3" }));
+    const s2 = must(entregarCofre(s1, { fechamentoId: s1.fin.fechamentos.at(-1)!.id, conferenteId: "F2", hoje: H }));
+    expect(gavetaDoCaixa(s2, "CX1")).toBe(gavetaDoCaixa(s1, "CX1"));
+  });
+  it("valida valor, caixa e quem faz", () => {
+    expect(falha(fazerSangria(com(), { contaId: "CX1", valorCents: 0, hoje: H, usuarioId: "F3" }))).toMatch(/quanto/);
+    expect(falha(fazerSangria(com(), { contaId: "CX1", valorCents: 100, hoje: H, usuarioId: "F5" }))).toMatch(/dono/);
+    expect(falha(fazerSangria(com(), { contaId: "XX", valorCents: 100, hoje: H, usuarioId: "F3" }))).toMatch(/Selecione/);
+  });
+  it("a pendência 'fazer a sangria' some quando a gaveta zera e volta se entrar mais dinheiro", () => {
+    const tem = (s: State) => todasPendencias(s, H).some((p) => p.id === "auto:caixa:CX1");
+    const s = com();
+    expect(tem(s)).toBe(true);
+    const zerou = must(fazerSangria(s, { contaId: "CX1", valorCents: gavetaDoCaixa(s, "CX1"), hoje: H, usuarioId: "F3" }));
+    expect(tem(zerou)).toBe(false);
+    expect(tem(comMov(zerou, mov("M2", 500, "dinheiro")))).toBe(true);
+  });
+});
+
+import { relatorioDoDia } from "./despesas";
+describe("relatório do dia da funcionária", () => {
+  it("junta recebido por forma, despesas por grupo, sangrias e a gaveta, batendo com o resumo", () => {
+    const rb = seed.fin.recebiveis[0];
+    let s = comMov(aberto(), mov("M1", 100000, "dinheiro", { recebivelId: rb.id }), mov("M2", 5000, "pix", { recebivelId: rb.id, confirmado: false }), mov("M3", 7000, "cartao", { recebivelId: rb.id, cartao: { modo: "debito", parcelas: 1, taxaBp: 0, acrescimoCents: 0 } as never }));
+    s = must(lancarDespesaDoDia(s, { contaId: "CX1", categoriaId: "lanche", descricao: "Café", valorCents: 2000, hoje: H, usuarioId: "F3" }));
+    s = must(lancarDespesaDoDia(s, { contaId: "CX1", categoriaId: "marketing", descricao: "Panfletos", valorCents: 3000, hoje: H, usuarioId: "F3" }));
+    s = must(fazerSangria(s, { contaId: "CX1", valorCents: 50000, hoje: H, usuarioId: "F3" }));
+    const r = relatorioDoDia(s, "CX1", H);
+    expect(r.dinheiro).toHaveLength(1); expect(r.pix).toHaveLength(1); expect(r.cartao[0].detalhe).toBe("Débito");
+    expect(r.saidas.map((g) => [g.grupo, g.totalCents])).toEqual([["Despesas do dia", 2000], ["Gastos com vendas", 3000]]);
+    expect(r.resumo).toMatchObject({ saidasCents: 5000, sangriasCents: 50000 });
+    expect(r.resumo.naGavetaCents).toBe(gavetaDoCaixa(s, "CX1"));
+    expect(r.sangrias).toHaveLength(1);
+  });
+  it("lista vendas a prazo e descontos feitos hoje pela funcionária", () => {
+    const v = { ...seed.vendas[0], id: "VX", criadaEm: H, caixaId: "F3", negociadorId: "F3", operadorId: "F3", descontoCents: 5000, orcamentoId: undefined };
+    const rbx = { ...seed.fin.recebiveis[0], id: "RX", vendaId: "VX", vencimento: "2026-12-21", pagoCents: 0, valorCents: 30000, meio: "promissoria" as const };
+    const s = { ...seed, vendas: [...seed.vendas, v], fin: { ...seed.fin, recebiveis: [...seed.fin.recebiveis, rbx] } };
+    const r = relatorioDoDia(s, "CX1", H);
+    expect(r.aReceber.find((x) => x.id === "RX")).toMatchObject({ forma: "Promissória", valorCents: 30000, vencimento: "2026-12-21" });
+    expect(r.descontos.find((x) => x.id === "VX")).toMatchObject({ valorCents: 5000 });
+  });
+});

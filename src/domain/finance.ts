@@ -638,9 +638,25 @@ export function alterarRecorrencia(s: State, recId: string, d: { valorCents?: nu
 // ---------------- Abertura do caixa ----------------
 const seqDe = (id: string) => Number(id.replace(/\D/g, "")) || 0;
 /** Situação do caixa no dia: ainda não aberto, aberto ou fechado (a última ação do dia vale). */
+/** Dinheiro que está de fato na gaveta: o saldo do caixa menos o que já foi para envelopes lacrados (ainda não conferidos). */
+export const gavetaDoCaixa = (s: State, contaId: string) => saldoConta(s, contaId) - s.fin.fechamentos.filter((f) => f.contaId === contaId && f.status === "lacrado").reduce((a, f) => a + f.valorEnvelopeCents, 0);
+
+/** Sangria: tira dinheiro do caixa para um envelope lacrado, a qualquer hora e quantas vezes precisar. O caixa continua aberto e vendendo. */
+export function fazerSangria(s: State, d: { contaId: string; valorCents: number; hoje: string; usuarioId: string }): Resultado {
+  const conta = s.fin.contas.find((c) => c.id === d.contaId);
+  if (!conta || conta.tipo !== "caixa") return erro("Selecione um caixa.");
+  if (!(conta.donoId === d.usuarioId && ativo(s, d.usuarioId)) && !gerencia(s, d.usuarioId)) return erro("Só o dono do caixa ou gerente/gestor faz a sangria deste caixa.");
+  if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe quanto vai retirar.");
+  const gaveta = gavetaDoCaixa(s, d.contaId);
+  if (d.valorCents > gaveta) return erro(`Só há ${(gaveta / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} na gaveta.`);
+  const [st, id] = nid(s, "FC");
+  const f: Fechamento = { id, contaId: d.contaId, data: d.hoje, esperadoCents: gaveta, contadoCents: gaveta, diferencaCents: 0, valorEnvelopeCents: d.valorCents, fechadoPorId: d.usuarioId, status: "lacrado", sangria: true };
+  return ok(withFin(st, { fechamentos: [...st.fin.fechamentos, f] }), id);
+}
+
 export function statusCaixa(s: State, contaId: string, data: string): "nao_aberto" | "aberto" | "fechado" {
   const ab = (s.fin.aberturas ?? []).filter((x) => x.contaId === contaId && x.data === data).map((x) => seqDe(x.id));
-  const fc = s.fin.fechamentos.filter((x) => x.contaId === contaId && x.data === data).map((x) => seqDe(x.id));
+  const fc = s.fin.fechamentos.filter((x) => x.contaId === contaId && x.data === data && !x.sangria).map((x) => seqDe(x.id)); // sangria não fecha o caixa
   const ultAb = Math.max(0, ...ab), ultFc = Math.max(0, ...fc);
   if (ultFc > ultAb) return "fechado";
   return ultAb > 0 ? "aberto" : "nao_aberto";
@@ -658,7 +674,7 @@ export function abrirCaixa(s: State, d: { contaId: string; data: string; informa
   const reabertura = st0 === "fechado";
   if (reabertura && !gerencia(s, d.usuarioId)) return erro("O caixa já foi fechado hoje: reabrir exige gerente/gestor.");
   if (reabertura && !d.justificativa?.trim()) return erro("Informe o motivo da reabertura.");
-  const esperado = saldoConta(s, d.contaId);
+  const esperado = gavetaDoCaixa(s, d.contaId);
   const dif = d.informadoCents - esperado;
   if (dif !== 0 && !d.justificativa?.trim()) return erro("O valor contado é diferente do esperado: informe a justificativa.");
   const [st, id] = nid(s, "AB");

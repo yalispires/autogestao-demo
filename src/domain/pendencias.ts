@@ -1,7 +1,7 @@
 // Central de pendências: automáticas (calculadas do estado, somem quando resolvidas) + manuais (ciclo completo:
 // aberta → em andamento → concluída, com transferência e cancelamento justificado). Uma pendência não some sem resolução, cancelamento justificado ou transferência.
 import { addDays } from "../lib/money";
-import { abertoRecebivel, pendenteDe, saldoConta, TOLERANCIA_ATRASO_DIAS } from "./finance";
+import { abertoRecebivel, gavetaDoCaixa, pendenteDe, TOLERANCIA_ATRASO_DIAS } from "./finance";
 import type { HistoricoPend, PendenciaManual, PrioridadePend, Resultado, State, Tratativa } from "./types";
 
 /** Uma parcela vencida que gerou a pendência de cobrança (mostrada na própria pendência, para conferir). */
@@ -68,8 +68,7 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
     add({ id: `auto:orc:${o.id}`, titulo: o.status === "aprovado" ? `Concluir matrícula do orçamento ${o.id}` : `Orçamento ${o.id} perto de vencer`, descricao: l?.nome, unidade: l?.unidade ?? "Empresa", responsavelId: resp(o.responsavelId), prazo: v.validade, prioridade: v.validade < hoje ? "alta" : "media", modulo: "orcamentos" });
   }
   for (const c of s.fin.contas) {
-    if (c.tipo !== "caixa" || saldoConta(s, c.id) <= 0) continue;
-    if (s.fin.fechamentos.some((f) => f.contaId === c.id && f.status === "lacrado")) continue;
+    if (c.tipo !== "caixa" || gavetaDoCaixa(s, c.id) <= 0) continue;
     add({ id: `auto:caixa:${c.id}`, titulo: "Fazer a sangria do dia", descricao: c.nome, unidade: c.unidade ?? "Empresa", responsavelId: resp(c.donoId), prazo: hoje, prioridade: "baixa", modulo: "caixa" });
   }
   for (const a of s.alunos) {

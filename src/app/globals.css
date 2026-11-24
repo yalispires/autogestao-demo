@@ -33,3 +33,10 @@ tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
 .anim-surgir { animation: surgir .45s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .anim-barra, .anim-surgir { animation: none !important; } }
 
+
+/* Imprimir o relatório do dia: só a área do relatório aparece. */
+@media print {
+  body * { visibility: hidden; }
+  .area-impressao, .area-impressao * { visibility: visible; }
+  .area-impressao { position: absolute; left: 0; top: 0; width: 100%; }
+}

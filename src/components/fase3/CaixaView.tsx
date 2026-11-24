@@ -5,13 +5,14 @@ import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips, Mais } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
-import { abertoRecebivel, abrirCaixa, statusCaixa, confirmarMovimento, depositarBanco, entregarCofre, pendenteDe, rejeitarMovimento, saldoConta } from "@/domain/finance";
+import { abertoRecebivel, abrirCaixa, gavetaDoCaixa, statusCaixa, confirmarMovimento, depositarBanco, entregarCofre, pendenteDe, rejeitarMovimento, saldoConta } from "@/domain/finance";
 import { HOJE } from "@/domain/relogio";
 import { brl, parseBrl, toInput } from "@/lib/money";
+import { resumoDoCaixa } from "@/domain/despesas";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { ReceberPanel, data, nomeAluno, nomeConta, useUsuarioAtual } from "./shared";
 import { DespesasDoDia } from "./DespesasDoDia";
-import { ExtratoDoDia, FechamentoDoDia } from "./CaixaDia";
+import { RelatorioDoDia, Sangria } from "./CaixaDia";
 
 const FILTROS = [{ id: "venc", label: "Vencidos" }, { id: "hoje", label: "Hoje" }, { id: "prox", label: "A vencer" }, { id: "todos", label: "Todos" }] as const;
 
@@ -31,7 +32,7 @@ export function CaixaView() {
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 
-  const saldo = saldoConta(state, caixaId);
+  const saldo = gavetaDoCaixa(state, caixaId);
   const pendentes = state.fin.movimentos.filter((m) => !m.confirmado && !m.rejeitado && m.tipo === "entrada");
   const abertos = state.fin.recebiveis.filter((r) => abertoRecebivel(r) - pendenteDe(state, r.id) > 0).filter((r) =>
     filtro === "todos" ? true : filtro === "venc" ? r.vencimento < HOJE : filtro === "hoje" ? r.vencimento === HOJE : r.vencimento > HOJE,
@@ -45,7 +46,10 @@ export function CaixaView() {
   const difAb = parseBrl(troco) - saldo;
   const aberturaHoje = (state.fin.aberturas ?? []).filter((x) => x.contaId === caixaId && x.data === HOJE).at(-1);
   const envelopes = state.fin.fechamentos.filter((f) => f.status !== "depositado").concat(state.fin.fechamentos.filter((f) => f.status === "depositado").slice(-2));
-  const sangriaFeita = stCaixa === "fechado";
+  const gaveta = gavetaDoCaixa(state, caixaId);
+  const resumo = resumoDoCaixa(state, caixaId, HOJE);
+  const sangriasHoje = state.fin.fechamentos.filter((f) => f.contaId === caixaId && f.data === HOJE && f.sangria).reduce((a, f) => a + f.valorEnvelopeCents, 0);
+  const [painel, setPainel] = useState<"mov" | "sangria" | null>(null);
 
   if (!caixaId) return <div className="space-y-4"><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{u.gerencia ? "Caixas" : "Meu caixa"}</h1><p className="text-sm text-slate-500">Nenhum caixa cadastrado para você.</p></div>;
 
@@ -75,10 +79,24 @@ export function CaixaView() {
       )}
       {stCaixa === "fechado" && !u.gerencia && <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Sangria feita hoje. Para receber em dinheiro de novo, peça a reabertura a um gerente.</p>}
 
-      {/* 2. O dia, na ordem em que se confere */}
-      <ExtratoDoDia caixaId={caixaId} />
-      <DespesasDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} />
-      <FechamentoDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} fechado={sangriaFeita} onMsg={(t, ok) => setMsg({ t, ok })} />
+      {/* 2. O dia: dois botões */}
+      <Card title="Hoje" action={<span className="text-xs text-slate-500">{data(HOJE)}</span>}>
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div><p className="text-xs text-slate-500">Na gaveta agora</p><p className="text-xl font-bold tabular-nums text-slate-900">{brl(gaveta)}</p></div>
+          <div><p className="text-xs text-slate-500">Recebido hoje</p><p className="text-lg font-semibold tabular-nums">{brl(resumo.totalCents)}</p></div>
+          <div><p className="text-xs text-slate-500">Despesas</p><p className="text-lg font-semibold tabular-nums">{brl(resumo.despesasCents)}</p></div>
+          <div><p className="text-xs text-slate-500">Já retirado (sangria)</p><p className="text-lg font-semibold tabular-nums">{brl(sangriasHoje)}</p></div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" aria-pressed={painel === "mov"} className={painel === "mov" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "mov" ? null : "mov")}><Icone nome="clipboard-list" className="h-4 w-4 shrink-0" /> Ver movimentações</button>
+          <button type="button" aria-pressed={painel === "sangria"} className={painel === "sangria" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "sangria" ? null : "sangria")}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Fazer sangria</button>
+        </div>
+      </Card>
+      {painel === "sangria" && <Sangria caixaId={caixaId} onFeita={(t, ok) => { setMsg({ t, ok }); if (ok) setPainel("mov"); }} />}
+      {painel === "mov" && (<>
+        <RelatorioDoDia caixaId={caixaId} />
+        <DespesasDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} semLista />
+      </>)}
 
       {/* 4. Receber */}
       <Mais resumo="Receber de um aluno">

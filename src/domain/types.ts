@@ -186,7 +186,7 @@ export interface AberturaCaixa { id: string; contaId: string; data: string; espe
 export type StatusEnvelope = "lacrado" | "no_cofre" | "depositado";
 export interface Fechamento {
   id: string; contaId: string; data: string; esperadoCents: number; contadoCents: number; diferencaCents: number; valorEnvelopeCents: number;
-  justificativa?: string; fechadoPorId: string; status: StatusEnvelope; conferidoPorId?: string; bancoId?: string;
+  justificativa?: string; fechadoPorId: string; status: StatusEnvelope; /** Retirada de dinheiro no meio do dia: não fecha nem bloqueia o caixa. */ sangria?: boolean; conferidoPorId?: string; bancoId?: string;
 }
 
 export type StatusAssinatura = "rascunho" | "enviado" | "assinado";

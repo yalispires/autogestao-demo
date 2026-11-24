@@ -3,121 +3,130 @@ import { useState } from "react";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Icone } from "@/components/Icone";
 import { Badge, Card } from "@/components/ui";
-import { recebidosDoDia, resumoDoCaixa, type LinhaRecebida } from "@/domain/despesas";
-import { fecharCaixa, saldoConta } from "@/domain/finance";
+import { relatorioDoDia, type LinhaRecebida } from "@/domain/despesas";
+import { fazerSangria, gavetaDoCaixa } from "@/domain/finance";
 import { HOJE } from "@/domain/relogio";
 import { brl, parseBrl, toInput } from "@/lib/money";
 import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "./shared";
 
-const FORMAS: { id: LinhaRecebida["meio"]; nome: string }[] = [{ id: "dinheiro", nome: "Dinheiro" }, { id: "pix", nome: "Pix" }, { id: "cartao", nome: "Cartão" }, { id: "outros", nome: "Boleto e outros" }];
 
-/** O que foi recebido hoje: cada pagamento com o nome do aluno e o valor, agrupado por forma de pagamento. */
-export function ExtratoDoDia({ caixaId }: { caixaId: string }) {
-  const { state } = useStore();
-  const linhas = recebidosDoDia(state, caixaId, HOJE);
-  const r = resumoDoCaixa(state, caixaId, HOJE);
-  const totais = { dinheiro: r.dinheiroCents, pix: r.pixCents, cartao: r.cartaoCents, outros: r.outrosCents };
+const dm = (d: string) => d.split("-").reverse().join("/");
+
+function Tabela({ titulo, total, vazio, colunas, children, vazioTexto }: { titulo: string; total?: number; vazio: boolean; colunas: string[]; children: React.ReactNode; vazioTexto?: string }) {
   return (
-    <Card title="Recebido hoje" action={<strong className="text-lg tabular-nums">{brl(r.totalCents)}</strong>}>
-      {linhas.length === 0 ? <p className="text-sm text-slate-500">Nenhum recebimento hoje ainda.</p> : (
-        <div className="space-y-5">
-          {FORMAS.filter((f) => linhas.some((l) => l.meio === f.id)).map((f) => (
-            <section key={f.id} aria-label={f.nome}>
-              <h3 className="mb-1 flex items-baseline justify-between text-sm font-semibold text-slate-800"><span>{f.nome}</span><span className="tabular-nums">{brl(totais[f.id])}</span></h3>
-              <ul className="divide-y divide-slate-100 text-sm">
-                {linhas.filter((l) => l.meio === f.id).map((l) => (
-                  <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">
-                    <span className="min-w-0"><span className="font-medium text-slate-800">{l.alunoNome}</span> <span className="text-xs text-slate-500">{l.estorno ? "estorno" : l.descricao}</span></span>
-                    <span className="flex items-center gap-2 tabular-nums">{!l.confirmado && !l.estorno && <Badge tom="media">aguardando</Badge>}<span className={l.valorCents < 0 ? "text-red-600" : ""}>{brl(l.valorCents)}</span></span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+    <section aria-label={titulo} className="break-inside-avoid">
+      <h3 className="mb-1.5 flex items-baseline justify-between border-b border-slate-200 pb-1 text-sm font-semibold text-slate-800"><span>{titulo}</span>{total !== undefined && <span className="tabular-nums">{brl(total)}</span>}</h3>
+      {vazio ? <p className="py-1 text-sm text-slate-500">{vazioTexto ?? "Nada hoje."}</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[420px] text-left text-sm">
+            <thead className="text-xs text-slate-500"><tr>{colunas.map((x, k) => <th key={x} className={`py-1 pr-3 font-medium ${k === colunas.length - 1 ? "text-right" : ""}`}>{x}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-100">{children}</tbody>
+          </table>
         </div>
+      )}
+    </section>
+  );
+}
+const Td = ({ children, fim, fraco }: { children: React.ReactNode; fim?: boolean; fraco?: boolean }) => <td className={`py-1.5 pr-3 ${fim ? "text-right font-semibold tabular-nums" : ""} ${fraco ? "text-xs text-slate-500" : ""}`}>{children}</td>;
+
+/** O relatório do dia da funcionária: tudo o que ela movimentou, no desenho do relatório de fechamento que a equipe já conhece. */
+export function RelatorioDoDia({ caixaId }: { caixaId: string }) {
+  const { state } = useStore();
+  const r = relatorioDoDia(state, caixaId, HOJE);
+  const linha = (l: LinhaRecebida, extra?: string) => (
+    <tr key={l.id}>
+      <Td>{l.alunoNome}</Td><Td fraco>{l.estorno ? "estorno" : l.descricao}{extra ? ` · ${extra}` : ""}</Td>
+      <Td fim>{!l.confirmado && !l.estorno && <span className="mr-2 align-middle"><Badge tom="media">aguardando</Badge></span>}<span className={l.valorCents < 0 ? "text-red-600" : ""}>{brl(l.valorCents)}</span></Td>
+    </tr>
+  );
+  const soma = (l: LinhaRecebida[]) => l.reduce((a, x) => a + x.valorCents, 0);
+  const entradas = r.resumo.dinheiroCents + r.resumo.pixCents + r.resumo.cartaoCents + r.resumo.outrosCents;
+  const cards: [string, number][] = [["Dinheiro", r.resumo.dinheiroCents], ["Pix e transferência", r.resumo.pixCents], ["Cartão", r.resumo.cartaoCents], ["Total recebido", entradas]];
+  return (
+    <div className="area-impressao space-y-5">
+      <Card title="Movimentações do dia" action={<button type="button" className={`${btn2Cls} print:hidden`} onClick={() => window.print()}><Icone nome="receipt" className="h-4 w-4 shrink-0" /> Imprimir / PDF</button>}>
+        <p className="mb-4 text-sm text-slate-600"><strong className="text-slate-900">{r.funcionarioNome}</strong> · {r.caixaNome} · {dm(r.data)}</p>
+        <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {cards.map(([k, v]) => (
+            <div key={k} className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{k}</dt><dd className="text-lg font-bold tabular-nums">{brl(v)}</dd></div>
+          ))}
+        </dl>
+        <div className="space-y-6">
+          <Tabela titulo="Recebido em dinheiro" total={soma(r.dinheiro)} vazio={r.dinheiro.length === 0} colunas={["Aluno", "Referente a", "Valor"]}>{r.dinheiro.map((l) => linha(l))}</Tabela>
+          <Tabela titulo="Recebido por Pix e transferência" total={soma(r.pix)} vazio={r.pix.length === 0} colunas={["Aluno", "Referente a", "Valor"]}>{r.pix.map((l) => linha(l, l.contaNome))}</Tabela>
+          <Tabela titulo="Recebido no cartão (para conferir)" total={soma(r.cartao)} vazio={r.cartao.length === 0} colunas={["Aluno", "Referente a", "Valor"]}>{r.cartao.map((l) => linha(l, [l.detalhe, l.contaNome].filter(Boolean).join(" · ")))}</Tabela>
+          {r.outros.length > 0 && <Tabela titulo="Boleto e outros" total={soma(r.outros)} vazio={false} colunas={["Aluno", "Referente a", "Valor"]}>{r.outros.map((l) => linha(l))}</Tabela>}
+          <Tabela titulo="Vendas de hoje para receber depois" total={r.aReceber.reduce((a, x) => a + x.valorCents, 0)} vazio={r.aReceber.length === 0} colunas={["Aluno", "Forma e vencimento", "Valor"]} vazioTexto="Nenhuma venda a prazo hoje.">
+            {r.aReceber.slice(0, 12).map((x) => <tr key={x.id}><Td>{x.alunoNome}</Td><Td fraco>{x.forma} · vence {dm(x.vencimento)} · {x.descricao}</Td><Td fim>{brl(x.valorCents)}</Td></tr>)}
+          </Tabela>
+          {r.aReceber.length > 12 && <p className="-mt-4 text-xs text-slate-500">Mostrando 12 de {r.aReceber.length} parcelas; o total acima inclui todas.</p>}
+          {r.descontos.length > 0 && <Tabela titulo="Descontos liberados" total={r.descontos.reduce((a, x) => a + x.valorCents, 0)} vazio={false} colunas={["Aluno", "Liberado por", "Valor"]}>
+            {r.descontos.map((x) => <tr key={x.id}><Td>{x.alunoNome}</Td><Td fraco>{x.liberadoPor}</Td><Td fim>{brl(x.valorCents)}</Td></tr>)}
+          </Tabela>}
+          <section aria-label="Saídas do caixa" className="break-inside-avoid">
+            <h3 className="mb-1.5 flex items-baseline justify-between border-b border-slate-200 pb-1 text-sm font-semibold text-slate-800"><span>Saídas do caixa</span><span className="tabular-nums">{brl(r.resumo.saidasCents)}</span></h3>
+            {r.saidas.length === 0 ? <p className="py-1 text-sm text-slate-500">Nenhuma despesa hoje.</p> : r.saidas.map((g) => (
+              <div key={g.grupo} className="mb-2">
+                <p className="flex justify-between text-xs font-semibold text-slate-500"><span>{g.grupo}</span><span className="tabular-nums">{brl(g.totalCents)}</span></p>
+                <ul className="divide-y divide-slate-100 text-sm">{g.itens.map((i) => <li key={i.id} className="flex justify-between gap-3 py-1.5"><span>{i.descricao} <span className="text-xs text-slate-500">· {i.tipo}</span></span><span className="tabular-nums">− {brl(i.valorCents)}</span></li>)}</ul>
+              </div>
+            ))}
+          </section>
+          <Tabela titulo="Sangrias" total={r.resumo.sangriasCents} vazio={r.sangrias.length === 0} colunas={["Envelope", "Valor"]} vazioTexto="Nenhuma sangria hoje.">
+            {r.sangrias.map((x) => <tr key={x.id}><Td fraco>{x.status}</Td><Td fim>− {brl(x.valorCents)}</Td></tr>)}
+          </Tabela>
+        </div>
+        <dl className="mt-6 space-y-1 rounded-2xl bg-slate-50 p-4 text-sm">
+          <div className="flex justify-between"><dt>Dinheiro recebido</dt><dd className="tabular-nums">+ {brl(r.resumo.dinheiroCents)}</dd></div>
+          <div className="flex justify-between"><dt>Despesas pagas do caixa</dt><dd className="tabular-nums">− {brl(r.resumo.saidasCents)}</dd></div>
+          <div className="flex justify-between"><dt>Sangrias</dt><dd className="tabular-nums">− {brl(r.resumo.sangriasCents)}</dd></div>
+          <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold"><dt>Dinheiro na gaveta agora</dt><dd className="tabular-nums">{brl(r.resumo.naGavetaCents)}</dd></div>
+        </dl>
+      </Card>
+    </div>
+  );
+}
+
+/** Retiradas de dinheiro de hoje (cada uma vai para um envelope lacrado). */
+export function SangriasDoDia({ caixaId }: { caixaId: string }) {
+  const { state } = useStore();
+  const l = state.fin.fechamentos.filter((f) => f.contaId === caixaId && f.data === HOJE && f.sangria);
+  return (
+    <Card title="Sangrias de hoje" action={l.length > 0 ? <span className="text-sm font-semibold tabular-nums">{brl(l.reduce((a, f) => a + f.valorEnvelopeCents, 0))}</span> : undefined}>
+      {l.length === 0 ? <p className="text-sm text-slate-500">Nenhuma sangria hoje.</p> : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {l.map((f) => <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5"><span className="text-slate-700">Envelope {f.status === "lacrado" ? "lacrado, esperando conferência" : f.status === "no_cofre" ? "no cofre" : "depositado"}</span><strong className="tabular-nums">− {brl(f.valorEnvelopeCents)}</strong></li>)}
+        </ul>
       )}
     </Card>
   );
 }
 
-type Passo = "dinheiro" | "pix" | "cartao" | "resumo";
-
-/**
- * Fechar o dia em passos: conferir o dinheiro, depois o Pix, depois o cartão, e só então confirmar a sangria.
- * Passo sem valor no dia é pulado.
- */
-export function FechamentoDoDia({ caixaId, aberto, fechado, onMsg }: { caixaId: string; aberto: boolean; fechado: boolean; onMsg: (t: string, ok: boolean) => void }) {
+/** Sangria: tira dinheiro da gaveta a qualquer hora, quantas vezes precisar. Não fecha o caixa. */
+export function Sangria({ caixaId, onFeita }: { caixaId: string; onFeita: (t: string, ok: boolean) => void }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
-  const r = resumoDoCaixa(state, caixaId, HOJE);
-  const saldo = saldoConta(state, caixaId);
-  const linhas = recebidosDoDia(state, caixaId, HOJE);
-  const [contado, setContado] = useState("");
-  const [just, setJust] = useState("");
-  const [feitos, setFeitos] = useState<Record<string, boolean>>({});
-  const dif = parseBrl(contado) - saldo;
-
-  const passos: { id: Passo; titulo: string; esperado: number; vazio: boolean }[] = [
-    { id: "dinheiro", titulo: "Conferir o dinheiro", esperado: saldo, vazio: false },
-    { id: "pix", titulo: "Conferir o Pix", esperado: r.pixCents, vazio: r.pixCents === 0 && !linhas.some((l) => l.meio === "pix") },
-    { id: "cartao", titulo: "Conferir o cartão", esperado: r.cartaoCents, vazio: r.cartaoCents === 0 && !linhas.some((l) => l.meio === "cartao") },
-  ];
-  const concluido = (id: Passo) => id === "dinheiro" ? feitos.dinheiro && contado !== "" && (dif === 0 || just.trim().length > 0) : feitos[id] || passos.find((p) => p.id === id)?.vazio;
-  const atual = passos.find((p) => !concluido(p.id))?.id ?? "resumo";
-  const tudoPronto = atual === "resumo";
-
-  if (fechado) return <Card title="Fechamento do dia"><p className="text-sm font-medium text-emerald-700">Sangria de hoje já foi feita. O envelope espera a conferência de outra pessoa.</p></Card>;
-  if (!aberto) return <Card title="Fechamento do dia"><p className="text-sm text-slate-500">Abra o caixa para poder fechar o dia.</p></Card>;
-
+  const gaveta = gavetaDoCaixa(state, caixaId);
+  const [valor, setValor] = useState("");
   const confirmar = () => {
-    const res = run((s) => fecharCaixa(s, { contaId: caixaId, data: HOJE, contadoCents: parseBrl(contado), justificativa: just, usuarioId: u.id }));
-    onMsg(res.ok ? "Sangria feita. Envelope lacrado, falta outra pessoa conferir." : res.erro, res.ok);
-    if (res.ok) { setContado(""); setJust(""); setFeitos({}); }
+    const res = run((s) => fazerSangria(s, { contaId: caixaId, valorCents: parseBrl(valor), hoje: HOJE, usuarioId: u.id }));
+    onFeita(res.ok ? "Sangria feita. Pode continuar vendendo; outra pessoa confere o envelope depois." : res.erro, res.ok);
+    if (res.ok) setValor("");
   };
-
   return (
-    <Card title="Fechamento do dia">
-      <ol className="space-y-3">
-        {passos.map((p, i) => {
-          const feito = !!concluido(p.id), emCurso = atual === p.id;
-          return (
-            <li key={p.id} className={`rounded-2xl border p-3 ${emCurso ? "border-orange-300 bg-orange-50/50" : "border-slate-200 bg-white"}`}>
-              <div className="flex items-center gap-3">
-                <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${feito ? "bg-emerald-500 text-white" : emCurso ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-600"}`}>{feito ? <Icone nome="check-circle" className="h-4 w-4" /> : i + 1}</span>
-                <p className="flex-1 text-sm font-semibold text-slate-800">{p.titulo}</p>
-                {feito && <span className="text-sm tabular-nums text-slate-600">{p.vazio ? "nada hoje" : p.id === "dinheiro" ? brl(parseBrl(contado)) : brl(p.esperado)}</span>}
-              </div>
-              {emCurso && p.id === "dinheiro" && (
-                <div className="mt-3 space-y-3 pl-9">
-                  <p className="text-sm text-slate-600">Deveria ter <strong>{brl(saldo)}</strong> na gaveta. Conte e digite.</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Dinheiro className={`${inputCls} !w-36`} aria-label="Dinheiro contado" value={contado} onChange={(e) => { setContado(e.target.value); setFeitos({ ...feitos, dinheiro: false }); }} />
-                    <button type="button" className={btn2Cls} onClick={() => { setContado(toInput(saldo) || "0"); setFeitos({ ...feitos, dinheiro: false }); }}>Tem {brl(saldo)}</button>
-                  </div>
-                  {contado !== "" && dif !== 0 && (
-                    <label className="block"><span className="mb-1 block text-xs font-semibold text-amber-800">Diferença de {brl(Math.abs(dif))} {dif < 0 ? "a menos" : "a mais"}. Explique:</span>
-                      <input className={inputCls} placeholder="Justificativa" value={just} onChange={(e) => setJust(e.target.value)} /></label>
-                  )}
-                  <button type="button" className={btnCls} disabled={contado === "" || (dif !== 0 && !just.trim())} onClick={() => setFeitos({ ...feitos, dinheiro: true })}>Dinheiro conferido</button>
-                </div>
-              )}
-              {emCurso && p.id !== "dinheiro" && (
-                <div className="mt-3 space-y-3 pl-9">
-                  <p className="text-sm text-slate-600">Os {p.id === "pix" ? "Pix" : "pagamentos no cartão"} de hoje somam <strong>{brl(p.esperado)}</strong>. Confira na lista acima, no extrato do banco ou na maquininha.</p>
-                  {r.aguardandoCents > 0 && <p className="text-xs text-amber-700">Alguns ainda aguardam confirmação da gerência; isso não impede a sangria.</p>}
-                  <button type="button" className={btnCls} onClick={() => setFeitos({ ...feitos, [p.id]: true })}>{p.id === "pix" ? "Pix conferido" : "Cartão conferido"}</button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
-        <p className="text-sm text-slate-600">{tudoPronto ? <>Vai para o envelope: <strong className="text-slate-900">{brl(parseBrl(contado))}</strong> em dinheiro.</> : "Termine as conferências acima para liberar a sangria."}</p>
-        <button type="button" className={btnCls} disabled={!tudoPronto} onClick={confirmar}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Confirmar e fazer sangria</button>
-      </div>
+    <Card title="Fazer sangria">
+      {gaveta <= 0 ? <p className="text-sm text-slate-500">Não há dinheiro na gaveta para retirar.</p> : (
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">Na gaveta agora: <strong className="text-slate-900">{brl(gaveta)}</strong>. Quanto você vai retirar?</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Dinheiro className={`${inputCls} !w-36`} aria-label="Valor da sangria" value={valor} onChange={(e) => setValor(e.target.value)} />
+            <button type="button" className={btn2Cls} onClick={() => setValor(toInput(gaveta))}>Tudo ({brl(gaveta)})</button>
+          </div>
+          <p className="text-xs text-slate-500">O dinheiro vai para um envelope lacrado. O caixa continua aberto: se vender mais, é só fazer outra sangria depois.</p>
+          <button type="button" className={btnCls} disabled={parseBrl(valor) <= 0 || parseBrl(valor) > gaveta} onClick={confirmar}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Confirmar sangria</button>
+        </div>
+      )}
     </Card>
   );
 }
-

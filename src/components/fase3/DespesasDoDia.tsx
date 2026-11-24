@@ -14,7 +14,7 @@ let contador = 0;
 const novoId = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${(contador++).toString(36)}`;
 
 /** Quanto dinheiro saiu do caixa hoje (lanche, café, compras pequenas), por tipo de despesa. */
-export function DespesasDoDia({ caixaId, aberto }: { caixaId: string; aberto: boolean }) {
+export function DespesasDoDia({ caixaId, aberto, semLista }: { caixaId: string; aberto: boolean; semLista?: boolean }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
   const [f, setF] = useState({ descricao: "", valor: "", categoriaId: "" });
@@ -30,9 +30,9 @@ export function DespesasDoDia({ caixaId, aberto }: { caixaId: string; aberto: bo
   };
 
   return (
-    <Card title="Despesas do dia" action={total > 0 ? <span className="text-sm font-semibold tabular-nums">{brl(total)}</span> : undefined}>
+    <Card title={semLista ? "Lançar despesa" : "Despesas do dia"} action={total > 0 ? <span className="text-sm font-semibold tabular-nums">{brl(total)}</span> : undefined}>
       <div className="space-y-4">
-        {lista.length > 0 ? (
+        {semLista ? null : lista.length > 0 ? (
           <ul className="divide-y divide-slate-100 text-sm">
             {lista.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
