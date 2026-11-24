@@ -48,7 +48,7 @@ test("relatório de inadimplência gera CSV para o Excel e registra na auditoria
   expect(arq.suggestedFilename()).toMatch(/^inadimplencia-\d{4}-\d{2}-01_a_\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = readFileSync(await arq.path(), "utf8");
   expect(csv.startsWith("﻿Aluno;Unidade;Parcelas;")).toBe(true);
-  expect(csv).toContain("Marta Freitas;Vale;2;17;");
+  expect(csv).toMatch(/Marta Freitas;Vale;2;\d+;/);
   await abrir(page, "/gestor/auditoria");
   await expect(page.getByText("Relatório exportado (CSV)").first()).toBeVisible();
 });

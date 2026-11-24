@@ -580,3 +580,6 @@ Causa: gerente e gestor não tinham caixa próprio; o recebimento caía no prime
 - Os perfis **Gerente** e **Gestor** ganharam o seletor "Entrando como" (como atendente e instrutor), com as pessoas ativas de cada cargo. Mais gerentes/gestores se cadastram em Cadastros › Funcionários e aparecem na lista.
 - Nomes: **Gerente = Yalis Petherson**, **Gestor = Agnaldo Galvao** (sistema novo). Dados já salvos que ainda tinham os nomes provisórios "Gerente" e "Gestor" são atualizados ao abrir; nomes já trocados por vocês não mudam. Cada um tem o seu caixa (o nome do caixa dos já existentes pode continuar com o nome antigo).
 - Testes: 438 unitários.
+
+## Painéis por perfil (branch feature/dashboards-role-based-experience)
+Visão geral (gestor), Gestão da unidade (gerente) e Meu dia (atendente), com menus por responsabilidade. Detalhes, decisões, testes e pendências em `docs/role-based-dashboard-implementation.md`.
