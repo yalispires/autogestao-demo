@@ -351,3 +351,19 @@ describe("nova atendente com caixa e perfil selecionável", () => {
     expect(usuarioDoPerfil("atendente", inativa, { atendente: "F99" })).toBe("F3");
   });
 });
+
+describe("quem vende e recebe tem o seu caixa (gerente e gestor também)", () => {
+  it("gerente e gestor ganham caixa próprio; instrutor não", () => {
+    const s = garantirCaixas(seed);
+    for (const id of ["F1", "F2", "F3"]) expect(s.fin.contas.some((c) => c.tipo === "caixa" && c.donoId === id)).toBe(true);
+    expect(s.fin.contas.some((c) => c.tipo === "caixa" && c.donoId === "F4")).toBe(false);
+    expect(garantirCaixas(s).fin.contas).toHaveLength(s.fin.contas.length); // sem duplicar
+  });
+  it("a venda de um gerente gera o envelope do gerente, com o nome dele, e não o da atendente", () => {
+    const s = garantirCaixas(seed);
+    const cxG = s.fin.contas.find((c) => c.tipo === "caixa" && c.donoId === "F2")!;
+    const t = { ...s, vendas: [{ ...seed.vendas[0], id: "VG", criadaEm: H, caixaId: "F2", operadorId: "F2", negociadorId: "F2" }, ...s.vendas.filter(() => false)], fin: { ...s.fin, movimentos: [] } };
+    const p = envelopesPendentes(t, { hoje: H });
+    expect(p.map((x) => [x.contaId, x.donoNome])).toEqual([[cxG.id, seed.funcionarios.find((f) => f.id === "F2")!.nome]]);
+  });
+});

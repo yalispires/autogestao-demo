@@ -18,7 +18,7 @@ export function CaixaView() {
   const caixas = state.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (u.gerencia || c.donoId === u.id));
   // O caixa escolhido vale só se ainda existir nesta lista (os dados salvos carregam depois da primeira tela).
   const [caixaSel, setCaixaId] = useState("");
-  const caixaId = caixas.find((c) => c.id === caixaSel)?.id ?? caixas[0]?.id ?? "";
+  const caixaId = caixas.find((c) => c.id === caixaSel)?.id ?? caixas.find((c) => c.donoId === u.id)?.id ?? caixas[0]?.id ?? "";
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 

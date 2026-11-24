@@ -76,6 +76,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (telaAtual !== "matricula" && rascunho) setRascunho(null);
   }
   const porId = usuarioDoPerfil(caminho.split("/")[1] ?? "", state, atores);
+  // Quem está logado é, por padrão, quem negocia, conclui e recebe a venda (dá para trocar no passo de responsáveis).
+  const definirRascunho = (r: Rascunho | null) => {
+    const eu = state.funcionarios.find((f) => f.id === porId && f.ativo && f.cargo !== "instrutor");
+    setRascunho(r && eu ? { ...r, operadorId: eu.id, caixaId: eu.id, ...(r.orcamentoId ? {} : { negociadorId: eu.id }) } : r);
+  };
   // Caminho único de gravação: aplica a operação e registra na auditoria o que ela mudou (dinheiro, vendas, contratos...).
   const run = useCallback((fn: (s: State) => Resultado) => {
     const r = fn(state);
@@ -92,7 +97,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setState(registrarAuditoria(comPadroes(d), { area: "dados", acao: "Backup restaurado", refId: "backup", resumo: `Arquivo salvo em ${typeof o?.salvoEm === "string" ? o.salvoEm.slice(0, 16).replace("T", " ") : "data desconhecida"}` }, { porId, em: agoraTexto() }));
         return null;
       } catch { return "Não consegui ler o arquivo (JSON inválido)."; }
-    }, rascunho, setRascunho, fichaAlunoId, setFichaAlunoId, intencao, setIntencao }}>{children}</StoreCtx.Provider>;
+    }, rascunho, setRascunho: definirRascunho, fichaAlunoId, setFichaAlunoId, intencao, setIntencao }}>{children}</StoreCtx.Provider>;
 }
 
 /** Abre o assistente de matrícula (já pré-preenchido) na tela "Nova matrícula" do perfil atual. */

@@ -73,9 +73,9 @@ export function adicionarFuncionario(s: State, d: { nome: string; cargo: Cargo; 
   return { ok: true, id, state: garantirCaixas({ ...s, seq: s.seq + 1, funcionarios: [...s.funcionarios, f] }) };
 }
 
-/** Toda atendente ativa tem o seu caixa (o "Meu caixa" dela). Cria o que faltar; não mexe nos caixas que já existem. */
+/** Quem vende e recebe (atendente, gerente e gestor) tem o seu caixa. Cria o que faltar; não mexe nos caixas que já existem. */
 export function garantirCaixas(s: State): State {
-  const faltam = s.funcionarios.filter((f) => f.ativo && f.cargo === "atendente" && !s.fin.contas.some((c) => c.tipo === "caixa" && c.donoId === f.id));
+  const faltam = s.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor" && !s.fin.contas.some((c) => c.tipo === "caixa" && c.donoId === f.id));
   if (faltam.length === 0) return s;
   const novas = faltam.map((f) => ({ id: `CXF${f.id}`, nome: `Caixa — ${f.nome.split(" ")[0]} (${f.unidade.replace("Unidade ", "")})`, tipo: "caixa" as const, donoId: f.id, unidade: f.unidade, saldoInicialCents: 0 }));
   return { ...s, fin: { ...s.fin, contas: [...s.fin.contas, ...novas.filter((n) => !s.fin.contas.some((c) => c.id === n.id))] } };

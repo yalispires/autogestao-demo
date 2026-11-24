@@ -568,3 +568,10 @@ Fazer a sangria já significa que o envelope está no cofre, esperando a confer�
 - **Dado novo:** `concluidaEm` na matrícula, gravado ao concluir o processo. Processos concluídos antes disso entram no tempo médio com a última movimentação como data estimada (a tela avisa quantos).
 - **Limites honestos:** o sistema não guarda a data do cancelamento da matrícula nem quem pediu o cancelamento da aula; por isso a evasão é por coorte de matrícula e os motivos vêm só da justificativa. "Instrutor principal" usa só aulas realizadas.
 - Testes: `fase6-pedagogico.test.ts` (14). Total de unitários: 434.
+
+## Correção: envelope sai no nome de quem vendeu
+Causa: gerente e gestor não tinham caixa próprio; o recebimento caía no primeiro caixa da lista (o da atendente), e a matrícula nascia com "Quem recebe no caixa" = atendente. Por isso o envelope aparecia como "Atendente".
+- Gerente e gestor agora também têm o **seu caixa** (criado junto com o cadastro, ao carregar dados antigos e no sistema novo). A tela "Caixas" já abre no caixa de quem entrou.
+- A **matrícula** passa a nascer com quem está logado como negociador, operador e quem recebe no caixa (orçamento mantém o negociador original; dá para trocar no passo de responsáveis).
+- Vendas e recebimentos já feitos antes da correção continuam no caixa em que foram lançados (não são movidos automaticamente).
+- Testes: 436 unitários.

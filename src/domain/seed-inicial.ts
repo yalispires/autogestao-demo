@@ -2,6 +2,7 @@
 // Cidades, funcionários e locais de prova abaixo vieram do que o dono informou. Os 5 alunos são FICTÍCIOS (CPFs inventados).
 // Nomes "Gestor", "Gerente" e "Atendente" são provisórios: troque em Cadastros → Funcionários.
 import { catalogoPadrao, regrasPadrao } from "./padroes";
+import { garantirCaixas } from "./cadastro";
 import { HOJE } from "./relogio";
 import { addDays, toInput } from "../lib/money";
 import { finalizarMatricula, novoRascunho, totais, type Rascunho } from "./wizard";
@@ -81,4 +82,4 @@ function montar(b: State): State {
   return s;
 }
 
-export const seedInicial: State = montar(base);
+export const seedInicial: State = garantirCaixas(montar(base));
