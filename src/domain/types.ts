@@ -315,6 +315,8 @@ export interface Regras {
   gruposDespesa?: GrupoDespesa[];
   /** Política de comissão definida pelo gestor. Ausente = padrão (1% base, sem faixas, instrutor sem valor fixo). */
   comissao?: ConfigComissao;
+  /** Meta mensal de vendas (valor comercial): da empresa toda e/ou de cada unidade. Ausente = sem meta. */
+  metasVendas?: { empresaCents?: number; porUnidade?: Record<string, number> };
   /** Dias sem movimento para considerar o aluno parado, por etapa. Ausente = 15 / 10 / 20. */
   limitesParado?: { teorica: number; pratica: number; aguardando_exame: number };
   taxasCartao?: { debitoBp: number; creditoVistaBp: number; parceladoBp: Record<string, number> };    // exame só com número de processo/protocolo

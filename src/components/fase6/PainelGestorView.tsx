@@ -22,7 +22,7 @@ const DESTINO: Record<string, { slug: string; label: string }> = {
   matriculas: { slug: "alunos", label: "Abrir alunos" }, conversao: { slug: "orcamentos", label: "Abrir orçamentos" }, aprov_teorica: { slug: "exames", label: "Abrir exames" },
   aprov_pratica: { slug: "exames", label: "Abrir exames" }, parados: { slug: "agenda", label: "Marcar aulas" }, ocupacao_frota: { slug: "agenda", label: "Abrir agenda" },
 };
-const fmt = (r: ResultadoIndicador, v: Valor) => v.tipo !== "ok" ? "—" : r.def.medida === "brl" ? brl(v.valor) : r.def.medida === "pct" ? `${String(v.valor).replace(".", ",")}%` : String(v.valor);
+export const fmt = (r: ResultadoIndicador, v: Valor) => v.tipo !== "ok" ? "—" : r.def.medida === "brl" ? brl(v.valor) : r.def.medida === "pct" ? `${String(v.valor).replace(".", ",")}%` : String(v.valor);
 const dma = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
 
 function Cartao({ r, onAbrir }: { r: ResultadoIndicador; onAbrir: () => void }) {
@@ -46,7 +46,7 @@ function Cartao({ r, onAbrir }: { r: ResultadoIndicador; onAbrir: () => void }) 
   );
 }
 
-function Detalhe({ r, rotuloPeriodo, rotuloAnterior, onFechar }: { r: ResultadoIndicador; rotuloPeriodo: string; rotuloAnterior: string; onFechar: () => void }) {
+export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, onFechar }: { r: ResultadoIndicador; rotuloPeriodo: string; rotuloAnterior: string; onFechar: () => void }) {
   const abrirFicha = useAbrirFicha();
   const irPara = useIrPara();
   const [limite, setLimite] = useState(40);

@@ -1,10 +1,10 @@
 import {
-  Ban, Banknote, Bell, CircleCheck, CircleX, ClipboardList, Gauge, Hand, Landmark, Lock, LockOpen, MessageCircle, PartyPopper, Pencil, Receipt, Search, Send, SquarePen, ThumbsUp, Truck, UserRound, X, Zap, PenLine, BellPlus, BookOpen, Calendar, CalendarPlus, Car, ChartColumn, Circle, ClipboardCheck, FileSignature, FileText, Fuel,
+  Info, Ban, Banknote, Bell, CircleCheck, CircleX, ClipboardList, Gauge, Hand, Landmark, Lock, LockOpen, MessageCircle, PartyPopper, Pencil, Receipt, Search, Send, SquarePen, ThumbsUp, Truck, UserRound, X, Zap, PenLine, BellPlus, BookOpen, Calendar, CalendarPlus, Car, ChartColumn, Circle, ClipboardCheck, FileSignature, FileText, Fuel,
   GraduationCap, House, Percent, Settings, ShoppingBag, SlidersHorizontal, Ticket, UserPlus, Users, Wallet, Wrench, TrendingUp, type LucideIcon,
 } from "lucide-react";
 
 const MAPA: Record<string, LucideIcon> = {
-  home: House, users: Users, "file-text": FileText, "user-plus": UserPlus, "shopping-bag": ShoppingBag, "graduation-cap": GraduationCap,
+  info: Info, home: House, users: Users, "file-text": FileText, "user-plus": UserPlus, "shopping-bag": ShoppingBag, "graduation-cap": GraduationCap,
   ticket: Ticket, "file-signature": FileSignature, calendar: Calendar, "calendar-plus": CalendarPlus, car: Car, "clipboard-check": ClipboardCheck,
   wallet: Wallet, banknote: Banknote, percent: Percent, bell: Bell, "bell-plus": BellPlus, sliders: SlidersHorizontal, "bar-chart": ChartColumn, "trending-up": TrendingUp,
   lock: Lock, unlock: LockOpen, message: MessageCircle, thumbs: ThumbsUp, receipt: Receipt, pencil: Pencil, zap: Zap, landmark: Landmark, send: Send,

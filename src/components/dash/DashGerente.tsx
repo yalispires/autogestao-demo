@@ -1,0 +1,193 @@
+"use client";
+import { useState } from "react";
+import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
+import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
+import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
+import { useUsuarioAtual } from "@/components/fase3/shared";
+import { agendaOperacional, decisoesPendentes, pendenciasPorArea, progressoMeta, resumoBancas, resumoCaixasUnidade, supervisaoEquipe, type EstadoHorario } from "@/domain/dashboards";
+import { periodoAnterior } from "@/domain/indicadores";
+import { calcularPainel } from "@/domain/painel";
+import { HOJE } from "@/domain/relogio";
+import { useSaudacao } from "@/lib/saudacao";
+import { brl } from "@/lib/money";
+import { AcoesRapidas, Barra, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
+
+const ESTADO: Record<EstadoHorario, { sigla: string; nome: string; cls: string }> = {
+  livre: { sigla: "livre", nome: "Livre", cls: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200" },
+  agendado: { sigla: "aula", nome: "Agendado", cls: "bg-sky-100 text-sky-900" },
+  realizado: { sigla: "feita", nome: "Realizado", cls: "bg-emerald-100 text-emerald-900" },
+  falta: { sigla: "falta", nome: "Falta", cls: "bg-amber-100 text-amber-900" },
+  bloqueado: { sigla: "bloq.", nome: "Bloqueado", cls: "bg-slate-200 text-slate-700" },
+  deslocamento: { sigla: "viag.", nome: "Deslocamento", cls: "bg-violet-100 text-violet-900" },
+};
+const FUNCAO: Record<string, string> = { gestor: "Gestor", gerente: "Gerente", atendente: "Atendente" };
+
+/** Gestão da unidade: o dia da operação, a equipe e o que precisa ser resolvido. */
+export function DashGerente() {
+  const { state } = useStore();
+  const irPara = useIrPara();
+  const abrirFicha = useAbrirFicha();
+  const saudacao = useSaudacao();
+  const u = useUsuarioAtual();
+  const eu = state.funcionarios.find((f) => f.id === u.id);
+  const { p, unidade, barra } = useFiltroPeriodo("hoje", eu?.unidade ?? "");
+  const ant = periodoAnterior(p);
+  const [aberto, setAberto] = useState<string | null>(null);
+  const res = calcularPainel(state, p, { hoje: HOJE, unidade });
+  const r = (id: string) => res.find((x) => x.def.id === id)!;
+  const sel = res.find((x) => x.def.id === aberto);
+  const f = { de: p.de, ate: p.ate };
+  const equipe = supervisaoEquipe(state, { hoje: HOJE, ...f, unidade });
+  const areas = pendenciasPorArea(state, { hoje: HOJE, unidade });
+  const agenda = agendaOperacional(state, { data: HOJE, unidade });
+  const bancas = resumoBancas(state, { hoje: HOJE, unidade });
+  const caixas = resumoCaixasUnidade(state, { hoje: HOJE, unidade });
+  const unidades = (unidade ? [unidade] : undefined);
+  const solicitacoes = decisoesPendentes(state, { hoje: HOJE, unidades });
+  const meta = progressoMeta(state, { hoje: HOJE, unidade });
+  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade)).length;
+  const pend = areas.flatMap((a) => a.itens);
+  const urgentes = pend.filter((x) => x.prioridade === "alta").length;
+  const cobrancas = state.fin.recebiveis.filter((x) => !x.cancelado && !x.substituidoPor && x.vencimento < HOJE && x.valorCents - x.pagoCents > 0 && (!unidade || x.unidade === unidade)).length;
+  const nome = eu?.nome.split(" ")[0] ?? "";
+  const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const ind = (id: string) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={() => setAberto(id)} />;
+  const mediaAbertas = equipe.length ? equipe.reduce((a, x) => a + x.abertas, 0) / equipe.length : 0;
+  const sobrecarregado = (x: (typeof equipe)[number]) => x.atrasadas >= 3 || (x.abertas >= 6 && x.abertas > mediaAbertas * 1.5);
+
+  return (
+    <div className="space-y-6">
+      <CabecalhoPainel titulo="Gestão da unidade" saudacao={`${saudacao}, ${nome}`} contexto={`${unidade ? unidade.replace("Unidade ", "") : "Todas as unidades"} · ${dia}`}>
+        <AcoesRapidas perfil="gerente" />
+        {barra}
+      </CabecalhoPainel>
+
+      <Secao id="m-resumo" titulo={p.id === "hoje" ? "Hoje na unidade" : p.rotulo}>
+        <FaixaMetricas>
+          {ind("vendas")}{ind("recebimentos")}{ind("matriculas")}
+          <Metrica rotulo="Orçamentos em aberto" valor={String(orcAbertos)} nota="aguardando o cliente" onAbrir={() => irPara("orcamentos")} rotuloAbrir="Abrir orçamentos" />
+          <Metrica rotulo="Aulas de hoje" valor={String(agenda.aulas)} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
+          <Metrica rotulo="Pendências urgentes" valor={String(urgentes)} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias")} rotuloAbrir="Abrir as pendências" />
+        </FaixaMetricas>
+        <div className="mt-3"><FaixaMetricas colunas="sm:grid-cols-4">
+          <Metrica rotulo="Horários vagos hoje" valor={String(agenda.horariosLivres)} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
+          <Metrica rotulo="Exames a registrar" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames")} rotuloAbrir="Abrir exames" />
+          <Metrica rotulo="Cobranças em atraso" valor={String(cobrancas)} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro")} rotuloAbrir="Abrir o financeiro" />
+          <Metrica rotulo="Envelopes a conferir" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "em dia"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />
+        </FaixaMetricas></div>
+        <p className="mt-2 text-xs text-slate-500">Comparando com {ant.rotulo}. Meta e aulas usam sempre o mês e o dia de hoje.</p>
+      </Secao>
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <Secao id="m-meta" titulo="Meta da unidade (mês)">
+          <Superficie>
+            {meta ? (
+              <>
+                <p className="flex items-baseline gap-2"><span className="text-3xl font-semibold tabular-nums">{pctTxt(meta.pct)}</span><span className="text-sm text-slate-600">de {brl(meta.metaCents)}</span></p>
+                <div className="mt-2"><Barra pct={meta.pct} rotulo="Progresso da meta da unidade" tom={meta.pct >= 100 ? "ok" : "marca"} /></div>
+                <p className="mt-2 text-sm text-slate-600">Vendido {brl(meta.vendidoCents)}. Faltam {brl(meta.restanteCents)} em {meta.diasUteisRestantes} dia(s) útil(eis){meta.ritmoNecessarioCents ? `, cerca de ${brl(meta.ritmoNecessarioCents)} por dia` : ""}.</p>
+              </>
+            ) : <Vazio>A meta desta unidade ainda não foi definida pelo gestor.</Vazio>}
+          </Superficie>
+        </Secao>
+        <Secao id="m-solicitacoes" titulo={`Solicitações${solicitacoes.length ? ` (${solicitacoes.length})` : ""}`}>
+          <Superficie>
+            <ListaCurta itens={solicitacoes} inicial={3} vazio="Nenhuma solicitação aguardando." render={(d) => (
+              <LinhaItem key={d.id} rotulo={`${d.tipo}: ${d.titulo}`} onClick={() => irPara(d.destino.slug, d.destino.intencao)} principal={d.titulo} secundario={`${d.tipo}${d.detalhe ? ` · ${d.detalhe}` : ""}`} direita={<span className={`text-xs font-semibold ${d.prioridade === "alta" ? "text-red-700" : "text-amber-700"}`}>{d.prioridade === "alta" ? "urgente" : "atenção"}</span>} />
+            )} />
+            {solicitacoes.length > 0 && <p className="mt-2 text-xs text-slate-500">O que passar da sua alçada vai para o gestor.</p>}
+          </Superficie>
+        </Secao>
+        <Secao id="m-caixas" titulo="Caixas da unidade">
+          <Superficie>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-xs text-slate-500">Caixas</dt><dd className="font-semibold tabular-nums">{caixas.caixas}</dd></div>
+              <div><dt className="text-xs text-slate-500">Vendendo hoje</dt><dd className="font-semibold tabular-nums">{caixas.comMovimentoHoje}</dd></div>
+              <div><dt className="text-xs text-slate-500">Envelopes a conferir</dt><dd className="font-semibold tabular-nums">{caixas.envelopesPendentes}</dd></div>
+              <div><dt className="text-xs text-slate-500">Com diferença (14 dias)</dt><dd className={`font-semibold tabular-nums ${caixas.comDiferenca ? "text-red-700" : ""}`}>{caixas.comDiferenca}</dd></div>
+            </dl>
+            <button type="button" className="mt-3 rounded text-sm font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("conferencia")}>Conferir envelopes</button>
+          </Superficie>
+        </Secao>
+      </div>
+
+      <Secao id="m-equipe" titulo="Equipe" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Redistribuir tarefas</button>}>
+        <Superficie className="!p-0">
+          {equipe.length === 0 ? <div className="p-4"><Vazio>Nenhum funcionário ativo nesta unidade.</Vazio></div> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs text-slate-500"><tr><th className="px-4 py-2.5 font-medium">Pessoa</th><th className="px-2 font-medium">Vendas</th><th className="px-2 text-right font-medium">Vendido</th><th className="px-2 text-right font-medium">Tarefas abertas</th><th className="px-2 text-right font-medium">Atrasadas</th><th className="px-4 text-right font-medium">Situação</th></tr></thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {equipe.map((x) => (
+                    <tr key={x.funcionarioId}>
+                      <td className="px-4 py-2.5"><span className="font-medium text-slate-900">{x.nome}</span> <span className="text-xs text-slate-500">{FUNCAO[x.cargo] ?? x.cargo}</span></td>
+                      <td className="px-2">{x.vendas}</td><td className="px-2 text-right">{brl(x.vendidoCents)}</td><td className="px-2 text-right">{x.abertas}</td>
+                      <td className={`px-2 text-right ${x.atrasadas ? "font-semibold text-red-700" : ""}`}>{x.atrasadas}</td>
+                      <td className="px-4 text-right text-xs">{sobrecarregado(x) ? <span className="font-semibold text-amber-800">muitas tarefas</span> : <span className="text-slate-500">normal</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Superficie>
+        <p className="mt-2 text-xs text-slate-500">As vendas são de quem conduziu a negociação. O sistema não mede presença nem produtividade por quantidade de tarefas; “muitas tarefas” só avisa quando há 3 ou mais atrasadas, ou bem mais abertas que a média da equipe.</p>
+      </Secao>
+
+      <Secao id="m-supervisao" titulo="O que precisa ser resolvido">
+        {areas.length === 0 ? <Superficie><Vazio>Nenhuma pendência aberta. Bom trabalho!</Vazio></Superficie> : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {areas.map((a) => (
+              <Superficie key={a.area}>
+                <h3 className="mb-1 flex items-baseline justify-between text-sm font-semibold text-slate-900"><span>{a.area}</span><span className="tabular-nums text-slate-600">{a.total}{a.atrasadas ? <span className="ml-1 text-xs font-semibold text-red-700"> · {a.atrasadas} atrasada(s)</span> : null}</span></h3>
+                <ListaCurta itens={a.itens} inicial={2} passo={4} vazio="" render={(x) => (
+                  <LinhaItem key={x.id} rotulo={`${x.titulo}. Abrir`} principal={x.titulo} secundario={`${state.funcionarios.find((f) => f.id === x.responsavelId)?.nome.split(" ")[0] ?? "—"} · prazo ${dm(x.prazo)}`} onClick={() => (x.alunoId ? abrirFicha(x.alunoId) : irPara("pendencias"))} direita={x.prazo < HOJE ? <span className="text-xs font-semibold text-red-700">atrasada</span> : undefined} />
+                )} />
+              </Superficie>
+            ))}
+          </div>
+        )}
+      </Secao>
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <Secao id="m-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button>}>
+          <Superficie>
+            <p className="mb-3 text-sm text-slate-600">{agenda.aulas} aula(s): {agenda.realizadas} feita(s), {agenda.restantes} por fazer, {agenda.canceladas} cancelada(s), {agenda.faltas} falta(s). {agenda.horariosLivres} horário(s) livre(s).</p>
+            {agenda.mapa.length === 0 ? <Vazio>Nenhum veículo com horário na grade hoje (dia sem expediente ou grade bloqueada).</Vazio> : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px] border-separate border-spacing-y-1 text-xs">
+                  <tbody>
+                    {agenda.mapa.map((v) => (
+                      <tr key={v.veiculoId}>
+                        <th scope="row" className="w-32 whitespace-nowrap pr-3 text-left font-medium text-slate-700">{v.nome}</th>
+                        <td><div className="flex gap-1">
+                          {v.horarios.map((h) => (
+                            <button key={h.hora} type="button" onClick={() => irPara("agenda")} aria-label={`${v.nome} às ${h.hora}: ${ESTADO[h.estado].nome}. Abrir a agenda`} className={`min-w-[3.1rem] flex-1 rounded-md px-1 py-1 text-center leading-tight transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-orange-600 ${ESTADO[h.estado].cls}`}><span className="block font-semibold tabular-nums">{h.hora}</span><span className="block">{ESTADO[h.estado].sigla}</span></button>
+                          ))}
+                        </div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {agenda.liberados.length > 0 && <div className="mt-3 border-t border-slate-100 pt-2"><p className="text-xs font-medium text-slate-600">Horários liberados por cancelamento</p><ul className="mt-1 text-sm text-slate-700">{agenda.liberados.map((l) => <li key={l.aulaId}>{l.hora} · veículo {l.veiculo} · era de {state.alunos.find((a) => a.id === l.alunoId)?.nome.split(" ")[0] ?? "—"}</li>)}</ul><p className="mt-1 text-xs text-slate-500">O sistema ainda não sugere quem encaixar: escolha na agenda.</p></div>}
+          </Superficie>
+        </Secao>
+        <Secao id="m-bancas" titulo="Exames e bancas">
+          <Superficie>
+            <ListaCurta itens={bancas.proximas} inicial={3} vazio="Nenhuma prova marcada nas próximas 3 semanas." render={(b) => (
+              <LinhaItem key={`${b.data}${b.local}${b.tipo}${b.categoria}`} rotulo={`${b.tipo} em ${dm(b.data)}. Abrir exames`} onClick={() => irPara("exames")} aux={dm(b.data).slice(0, 5)} principal={`${b.tipo === "teorico" ? "Teórico" : "Prático"}${b.categoria ? ` ${b.categoria}` : ""} · ${b.local}`} secundario={`${b.alunos} aluno(s)`} />
+            )} />
+            <dl className="mt-3 space-y-1 border-t border-slate-100 pt-2 text-sm">
+              <div className="flex justify-between"><dt className="text-slate-600">Resultados a registrar</dt><dd className={`font-semibold tabular-nums ${bancas.resultadosARegistrar ? "text-red-700" : ""}`}>{bancas.resultadosARegistrar}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-600">Reprovados para acompanhar</dt><dd className="font-semibold tabular-nums">{bancas.reprovadosAcompanhar}</dd></div>
+            </dl>
+          </Superficie>
+        </Secao>
+      </div>
+
+      {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
+    </div>
+  );
+}

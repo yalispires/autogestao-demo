@@ -8,10 +8,10 @@ import { inputCls } from "@/components/fase2/store";
 import { useEscopoUnidade } from "@/components/fase3/shared";
 
 /** Filtros de período e unidade (os mesmos do painel do gestor), respeitando as unidades que a pessoa pode ver. */
-export function useFiltroPeriodo(inicial: PeriodoId = "mes") {
+export function useFiltroPeriodo(inicial: PeriodoId = "mes", unidadeInicial = "") {
   const [per, setPer] = useState<PeriodoId>(inicial);
   const [pers, setPers] = useState({ de: addDays(HOJE, -30), ate: HOJE });
-  const [unidadeSel, setUnidade] = useState("");
+  const [unidadeSel, setUnidade] = useState(unidadeInicial);
   const esc = useEscopoUnidade(unidadeSel);
   const p: Periodo = useMemo(() => periodo(per, HOJE, pers), [per, pers]);
   const unidade = esc.efetiva;
