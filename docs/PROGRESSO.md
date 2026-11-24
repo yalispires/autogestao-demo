@@ -544,3 +544,6 @@ Tela refeita como um extrato do dia, de cima para baixo: **Recebido hoje** (cada
 
 ## Caixa já nasce aberto
 Saiu do "Meu caixa" o cartão "Abrir o caixa de hoje" (e o de reabertura). O caixa é considerado aberto desde o login: receber, lançar despesa e fazer sangria funcionam direto. A conferência da gaveta fica por conta da sangria e da conferência do envelope. O domínio `abrirCaixa` continua existindo, mas a tela não usa mais. Testes: 420.
+
+## Meu caixa mais enxuto
+Saíram da tela do caixa as seções **"Envelopes e cofre"** e **"Receber de um aluno"**. Sobram: resumo do dia, Ver movimentações, Fazer sangria (e Conferir envelope para a gerência) e, quando há, "Aguardando confirmação" para quem pode confirmar. Receber de um aluno continua pela **ficha do aluno** (Financeiro). Atenção: a tela de levar o envelope ao cofre e depositar no banco foi retirada; as funções existem no sistema (`entregarCofre`, `depositarBanco`), mas hoje não há botão para elas.
