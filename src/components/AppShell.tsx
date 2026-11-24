@@ -124,7 +124,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
           <p className="hidden text-sm font-semibold text-slate-700 sm:block">{atual?.label ?? perfil.nome}</p>
           <div className="flex-1" />
           {(perfil.id === "instrutor" || perfil.id === "aluno" || perfil.id === "atendente" || perfil.id === "gestor" || perfil.id === "gerente") && (
-            <label className="flex min-w-0 max-w-xs flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-3 py-1.5 text-xs text-slate-500 shadow-sm">
+            <label className="flex min-w-[7rem] max-w-xs flex-1 shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-3 py-1.5 text-xs text-slate-500 shadow-sm">
               <span className="hidden shrink-0 font-semibold sm:inline">Entrando como</span>
               <select
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-800 outline-none"
@@ -137,7 +137,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
             </label>
           )}
           {equipe && (
-            <button type="button" onClick={() => setBusca(true)} className="flex h-10 w-full max-w-sm items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-3.5 text-sm text-slate-500 shadow-sm transition hover:border-orange-300 hover:shadow-md" aria-label="Pesquisar aluno ou tela">
+            <button type="button" onClick={() => setBusca(true)} className="flex h-10 w-full min-w-0 max-w-sm shrink items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-3.5 text-sm text-slate-500 shadow-sm transition hover:border-orange-300 hover:shadow-md" aria-label="Pesquisar aluno ou tela">
               <Search className="h-4 w-4" aria-hidden /> <span className="flex-1 truncate text-left">Pesquisar aluno, tela ou ação…</span>
               <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-400 sm:block">Ctrl K</kbd>
             </button>

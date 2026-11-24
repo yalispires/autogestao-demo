@@ -145,7 +145,7 @@ export function PainelGestorView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader titulo="Painel do gestor" subtitulo="Os números da empresa, comparados com o período anterior. Clique num cartão para ver de onde vem." />
+      <PageHeader titulo="Indicadores" subtitulo="Os números da empresa, comparados com o período anterior. Clique num cartão para ver de onde vem." />
       <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
           <Chips small label="Período" value={per} onChange={setPer} options={PERIODOS} />

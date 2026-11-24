@@ -38,10 +38,10 @@ function MetaComercial({ unidade }: { unidade?: string }) {
         <label className="block"><span className="mb-1 block text-xs text-slate-600">Meta mensal de vendas {unidade ? `(${unidade.replace("Unidade ", "")})` : "(empresa)"}</span><Dinheiro className="w-40 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" aria-label="Meta mensal de vendas" value={valor} onChange={(e) => setValor(e.target.value)} /></label>
         <button type="button" className={btnCls} onClick={salvar}>Salvar meta</button>
       </div>
-      {msg.t && <div className="mt-2"><Aviso msg={msg.t} ok={msg.ok} /></div>}
     </details>
   );
-  if (!pm) return <div><p className="text-sm text-slate-600">Ainda não há meta de vendas para {unidade ? "esta unidade" : "a empresa"}.</p>{editor ?? <p className="mt-1 text-xs text-slate-500">O gestor define a meta em Visão geral.</p>}</div>;
+  const aviso = msg.t ? <div className="mt-2"><Aviso msg={msg.t} ok={msg.ok} /></div> : null;
+  if (!pm) return <div><p className="text-sm text-slate-600">Ainda não há meta de vendas para {unidade ? "esta unidade" : "a empresa"}.</p>{editor ?? <p className="mt-1 text-xs text-slate-500">O gestor define a meta em Visão geral.</p>}{aviso}</div>;
   const tom = pm.pct >= 100 ? "ok" : pm.projecaoCents !== null && pm.projecaoCents < pm.metaCents * 0.85 ? "atencao" : "marca";
   return (
     <div>
@@ -55,7 +55,7 @@ function MetaComercial({ unidade }: { unidade?: string }) {
         <div><dt className="text-xs text-slate-500">Ritmo para bater</dt><dd className="font-semibold tabular-nums">{pm.ritmoNecessarioCents === null ? "—" : `${brl(pm.ritmoNecessarioCents)} por dia`}</dd></div>
       </dl>
       <p className="mt-2 text-xs text-slate-500">{pm.projecaoCents === null ? "A projeção aparece depois de 5 dias úteis no mês." : `No ritmo atual, o mês fecha em ${brl(pm.projecaoCents)}.`}</p>
-      {editor}
+      {editor}{aviso}
       <button type="button" className="mt-2 rounded text-xs font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("comercial")}>Ver o comercial</button>
     </div>
   );
@@ -116,7 +116,7 @@ export function DashGestor() {
   const irPara = useIrPara();
   const saudacao = useSaudacao();
   const u = useUsuarioAtual();
-  const { p, unidade, barra } = useFiltroPeriodo("mes");
+  const { p, unidade, barra } = useFiltroPeriodo("mes", "", true);
   const ant = periodoAnterior(p);
   const [aberto, setAberto] = useState<string | null>(null);
   const unidades = (unidade ? [unidade] : undefined);

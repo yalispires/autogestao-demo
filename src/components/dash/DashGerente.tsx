@@ -30,7 +30,7 @@ export function DashGerente() {
   const saudacao = useSaudacao();
   const u = useUsuarioAtual();
   const eu = state.funcionarios.find((f) => f.id === u.id);
-  const { p, unidade, barra } = useFiltroPeriodo("hoje", eu?.unidade ?? "");
+  const { p, unidade, barra } = useFiltroPeriodo("hoje", eu?.unidade ?? "", true);
   const ant = periodoAnterior(p);
   const [aberto, setAberto] = useState<string | null>(null);
   const res = calcularPainel(state, p, { hoje: HOJE, unidade });
@@ -73,7 +73,7 @@ export function DashGerente() {
           <Metrica rotulo="Horários vagos hoje" valor={String(agenda.horariosLivres)} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
           <Metrica rotulo="Exames a registrar" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames")} rotuloAbrir="Abrir exames" />
           <Metrica rotulo="Cobranças em atraso" valor={String(cobrancas)} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro")} rotuloAbrir="Abrir o financeiro" />
-          <Metrica rotulo="Envelopes a conferir" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "em dia"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />
+          <Metrica rotulo="Envelopes a conferir" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />
         </FaixaMetricas></div>
         <p className="mt-2 text-xs text-slate-500">Comparando com {ant.rotulo}. Meta e aulas usam sempre o mês e o dia de hoje.</p>
       </Secao>
@@ -153,7 +153,7 @@ export function DashGerente() {
         <Secao id="m-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button>}>
           <Superficie>
             <p className="mb-3 text-sm text-slate-600">{agenda.aulas} aula(s): {agenda.realizadas} feita(s), {agenda.restantes} por fazer, {agenda.canceladas} cancelada(s), {agenda.faltas} falta(s). {agenda.horariosLivres} horário(s) livre(s).</p>
-            {agenda.mapa.length === 0 ? <Vazio>Nenhum veículo com horário na grade hoje (dia sem expediente ou grade bloqueada).</Vazio> : (
+            {agenda.mapa.length === 0 ? <Vazio>{agenda.veiculosAtivos === 0 ? "Nenhum veículo ativo cadastrado nesta unidade." : "Nenhum horário de grade hoje (dia sem expediente ou grade bloqueada)."}</Vazio> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] border-separate border-spacing-y-1 text-xs">
                   <tbody>

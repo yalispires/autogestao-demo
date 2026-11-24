@@ -3,7 +3,7 @@ import { PERMISSAO_DA_TELA, temPermissao } from "../domain/permissoes";
 import type { State } from "../domain/types";
 import type { NavItem, Perfil, PerfilId } from "./profiles";
 
-export type GrupoId = "inicio" | "atendimento" | "alunos" | "agenda" | "servicos" | "dinheiro" | "gestao" | "menu";
+export type GrupoId = string | "inicio" | "atendimento" | "alunos" | "agenda" | "servicos" | "dinheiro" | "gestao" | "menu";
 export const TITULO_GRUPO: Record<GrupoId, string> = {
   inicio: "", atendimento: "Atendimento", alunos: "Alunos", agenda: "Agenda e exames", servicos: "Serviços e preços", dinheiro: "Dinheiro", gestao: "Gestão", menu: "Menu",
 };
@@ -31,9 +31,46 @@ export function perfilComPermissoes(p: Perfil, s: State, usuarioId: string): Per
 }
 
 export interface GrupoMenu { id: GrupoId; titulo: string; itens: NavItem[] }
+/**
+ * Menu de cada perfil de equipe, agrupado pela responsabilidade da pessoa (só rearruma telas que já existem: nenhuma entrada nova nem vazia).
+ * O que não estiver listado aqui cai no grupo "Mais", para nada ficar sem acesso.
+ */
+const AGRUPAMENTO: Record<"gestor" | "gerente" | "atendente", { id: string; titulo: string; slugs: string[] }[]> = {
+  gestor: [
+    { id: "inicio", titulo: "", slugs: ["painel"] },
+    { id: "gestao", titulo: "Gestão", slugs: ["indicadores", "pendencias", "conferencia"] },
+    { id: "comercial", titulo: "Comercial", slugs: ["comercial", "orcamentos", "vendas", "matricula", "venda-rapida"] },
+    { id: "financeiro", titulo: "Financeiro", slugs: ["financeiro", "caixa", "comissoes", "contratos", "taxas", "pacotes", "itens"] },
+    { id: "operacao", titulo: "Operação", slugs: ["alunos", "agenda", "exames", "pedagogico", "frota", "regras", "cadastros"] },
+    { id: "admin", titulo: "Administração", slugs: ["relatorios", "auditoria", "configuracoes"] },
+  ],
+  gerente: [
+    { id: "inicio", titulo: "", slugs: ["painel"] },
+    { id: "supervisao", titulo: "Supervisão", slugs: ["pendencias", "comercial", "pedagogico", "indicadores"] },
+    { id: "comercial", titulo: "Comercial", slugs: ["orcamentos", "matricula", "venda-rapida", "vendas"] },
+    { id: "operacao", titulo: "Operação", slugs: ["alunos", "agenda", "exames", "contratos", "frota", "regras"] },
+    { id: "financeiro", titulo: "Financeiro", slugs: ["caixa", "conferencia", "financeiro", "comissoes", "taxas"] },
+    { id: "controle", titulo: "Controle", slugs: ["relatorios", "auditoria", "cadastros", "pacotes", "itens"] },
+  ],
+  atendente: [
+    { id: "inicio", titulo: "", slugs: ["painel"] },
+    { id: "atendimento", titulo: "Atendimento", slugs: ["orcamentos", "matricula", "venda-rapida", "alunos"] },
+    { id: "operacao", titulo: "Operação", slugs: ["agenda", "exames", "contratos", "pendencias"] },
+    { id: "financeiro", titulo: "Financeiro", slugs: ["caixa"] },
+  ],
+};
+
 /** Agrupa o menu do perfil. Aluno e instrutor têm menu simples, sem grupos. */
 export function gruposDoPerfil(p: Perfil): GrupoMenu[] {
   if (p.id === "aluno" || p.id === "instrutor") return [{ id: "menu", titulo: "", itens: p.nav }];
+  const regra = AGRUPAMENTO[p.id as keyof typeof AGRUPAMENTO];
+  if (regra) {
+    const usados = new Set<string>();
+    const grupos = regra.map((g) => ({ id: g.id, titulo: g.titulo, itens: g.slugs.flatMap((sl) => p.nav.filter((n) => n.slug === sl)) })).filter((g) => g.itens.length > 0);
+    grupos.forEach((g) => g.itens.forEach((n) => usados.add(n.slug)));
+    const resto = p.nav.filter((n) => !usados.has(n.slug));
+    return resto.length ? [...grupos, { id: "mais", titulo: "Mais", itens: resto }] : grupos;
+  }
   const ordem: GrupoId[] = ["inicio", "atendimento", "alunos", "agenda", "servicos", "dinheiro", "gestao"];
   return ordem.map((g) => ({ id: g, titulo: TITULO_GRUPO[g], itens: p.nav.filter((n) => (META[n.slug]?.grupo ?? "gestao") === g) })).filter((g) => g.itens.length > 0);
 }
@@ -46,7 +83,7 @@ export const ACOES: Acao[] = [
   { id: "matricula", label: "Matrícula completa", slug: "matricula", icone: "graduation-cap", perfis: EQUIPE },
   { id: "venda-rapida", label: "Venda rápida", slug: "venda-rapida", icone: "zap", perfis: EQUIPE },
   { id: "agendar", label: "Agendar aula", slug: "agenda", intencao: "agenda:rapido", icone: "calendar-plus", perfis: EQUIPE },
-  { id: "receber", label: "Receber pagamento", slug: "caixa", icone: "wallet", perfis: EQUIPE },
+  { id: "receber", label: "Receber pagamento", slug: "caixa", intencao: "caixa:receber", icone: "wallet", perfis: EQUIPE },
   { id: "exame", label: "Marcar exame", slug: "exames", icone: "clipboard-check", perfis: EQUIPE },
   { id: "pendencia", label: "Nova pendência", slug: "pendencias", intencao: "pendencias:nova", icone: "bell-plus", perfis: EQUIPE },
 ];

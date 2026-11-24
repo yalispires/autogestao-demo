@@ -31,7 +31,7 @@ export const Superficie = ({ children, className = "" }: { children: ReactNode; 
 
 /** Faixa de números: uma moldura só, com os valores separados por linhas finas (em vez de seis cartões iguais). */
 export function FaixaMetricas({ children, colunas = "sm:grid-cols-3" }: { children: ReactNode; colunas?: string }) {
-  return <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${colunas}`}>{children}</div>;
+  return <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1 ${colunas}`}>{children}</div>;
 }
 
 type Avaliacao = "bom" | "ruim" | "neutro";
@@ -60,8 +60,8 @@ export function Metrica({ rotulo, valor, semDado, comparacao, nota, dica, onAbri
   );
   const base = "min-w-0 bg-white px-4 py-3.5 text-left";
   return onAbrir
-    ? <button type="button" onClick={onAbrir} aria-label={`${rotulo}: ${semDado ?? valor}. ${rotuloAbrir ?? "Ver detalhes"}`} className={`${base} transition-colors hover:bg-orange-50/60 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600`}>{conteudo}</button>
-    : <div className={base}>{conteudo}</div>;
+    ? <button type="button" onClick={onAbrir} aria-label={`${rotulo}: ${semDado ?? valor}${comparacao && !semDado ? `, ${comparacao.texto}` : ""}. ${rotuloAbrir ?? "Ver detalhes"}.${dica ? ` Como é calculado: ${dica}` : ""}`} className={`${base} transition-colors hover:bg-orange-50/60 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600`}>{conteudo}</button>
+    : <div className={base}>{conteudo}{dica && <span className="sr-only">Como é calculado: {dica}</span>}</div>;
 }
 
 /** Métrica montada direto de um indicador do painel (com a regra de comparação que já existe). */
@@ -142,7 +142,7 @@ export function AcoesRapidas({ perfil, grande = false }: { perfil: PerfilId; gra
     <nav aria-label="Ações rápidas" className={`flex flex-wrap ${grande ? "gap-2.5" : "gap-2"}`}>
       {acoes.map((a) => (
         <button key={a.id} type="button" onClick={() => irPara(a.slug, a.intencao)}
-          className={`inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${grande ? "px-3.5 py-2.5 text-sm" : "px-3 py-1.5 text-[13px]"}`}>
+          className={`inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${grande ? "px-3.5 py-2.5 text-sm" : "min-h-10 px-3 py-1.5 text-[13px] sm:min-h-0"}`}>
           <Icone nome={a.icone} className={`shrink-0 text-orange-600 ${grande ? "h-[18px] w-[18px]" : "h-4 w-4"}`} />{a.label}
         </button>
       ))}

@@ -9,11 +9,12 @@ import { resumoDoCaixa } from "@/domain/despesas";
 import { Aviso, btn2Cls, btnCls, useStore } from "@/components/fase2/store";
 import { data, nomeAluno, nomeConta, useUsuarioAtual } from "./shared";
 import { DespesasDoDia } from "./DespesasDoDia";
+import { ReceberDeAluno } from "./ReceberDeAluno";
 import { NotaDoDia, RelatorioDoDia, Sangria } from "./CaixaDia";
 import { ConferenciaEnvelope } from "./ConferenciaEnvelope";
 
 export function CaixaView() {
-  const { state, run } = useStore();
+  const { state, run, intencao } = useStore();
   const u = useUsuarioAtual();
   const caixas = state.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (u.gerencia || c.donoId === u.id));
   // O caixa escolhido vale só se ainda existir nesta lista (os dados salvos carregam depois da primeira tela).
@@ -51,6 +52,7 @@ export function CaixaView() {
           <button type="button" aria-pressed={painel === "sangria"} className={painel === "sangria" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "sangria" ? null : "sangria")}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Fazer sangria</button>
         </div>
       </Card>
+      {intencao === "caixa:receber" && <ReceberDeAluno />}
       {painel === "conf" && <ConferenciaEnvelope caixaId={caixaId} onMsg={(t, ok) => setMsg({ t, ok })} />}
       {painel === "sangria" && <Sangria caixaId={caixaId} onFeita={(t, ok) => { setMsg({ t, ok }); if (ok) setPainel("mov"); }} />}
       {painel === "mov" && (<>

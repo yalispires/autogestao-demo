@@ -103,33 +103,30 @@ test("financeiro: transferência entre contas não muda o saldo total", async ({
   expect(total(await estado(page))).toBe(antes);
 });
 
-test("caixa: atendente abre, recebe em dinheiro e lacra; o gestor confere e leva ao cofre", async ({ page }) => {
-  await abrir(page, "/atendente/caixa");
-  await page.getByLabel("Troco", { exact: true }).selectOption({ label: "Igual ao esperado" });
-  await page.getByRole("button", { name: "Abrir caixa" }).click();
-  await expect(page.getByText(/Caixa aberto/).first()).toBeVisible();
-  await page.getByLabel("Filtro", { exact: true }).selectOption({ label: "Vencidos" });
+async function receberEmDinheiro(page: import("@playwright/test").Page) {
   await page.getByPlaceholder(/Nome, CPF ou ID/).fill("*");
   await page.getByRole("button", { name: "Receber", exact: true }).first().click();
   await page.getByLabel("Forma", { exact: true }).selectOption({ label: "Dinheiro" });
   await page.getByRole("button", { name: "Registrar recebimento" }).click();
-  await expect.poll(async () => (await estado(page)).fin.movimentos.at(-1).confirmado).toBe(true);
-  await page.getByLabel("Contado", { exact: true }).selectOption({ label: "Igual ao esperado" });
-  await page.getByRole("button", { name: /Lacrar envelope/ }).click();
-  await expect(page.getByText(/Envelope lacrado/)).toBeVisible();
-  expect((await estado(page)).fin.fechamentos.at(-1).status).toBe("lacrado");
-  await abrir(page, "/gestor/caixa");
-  await page.getByRole("button", { name: "Conferir e levar ao cofre" }).click();
-  await expect(page.getByText(/guardado no cofre/)).toBeVisible();
-});
+}
 
-test("caixa fechado bloqueia o atendente até um gerente reabrir", async ({ page }) => {
-  await abrir(page, "/atendente/caixa");
-  await page.getByLabel("Troco", { exact: true }).selectOption({ label: "Igual ao esperado" });
-  await page.getByRole("button", { name: "Abrir caixa" }).click();
-  await page.getByLabel("Contado", { exact: true }).selectOption({ label: "Igual ao esperado" });
-  await page.getByRole("button", { name: /Lacrar envelope/ }).click();
-  await expect(page.getByText(/Caixa fechado hoje/)).toBeVisible();
-  await abrir(page, "/gestor/caixa");
-  await expect(page.getByText("Reabrir o caixa (já foi fechado hoje)")).toBeVisible();
+test("caixa: atendente recebe, faz sangria sem fechar o caixa e continua recebendo; o gestor vê o envelope para conferir", async ({ page }) => {
+  await abrir(page, "/atendente/painel");
+  await page.getByRole("navigation", { name: "Ações rápidas" }).getByRole("button", { name: "Receber pagamento" }).click();
+  await receberEmDinheiro(page);
+  await expect.poll(async () => (await estado(page)).fin.movimentos.at(-1).confirmado).toBe(true);
+  const antes = (await estado(page)).fin.movimentos.length;
+  await page.getByRole("button", { name: /Fazer sangria/ }).click();
+  await page.getByRole("button", { name: /^Tudo/ }).click();
+  await page.getByRole("button", { name: /Confirmar sangria/ }).click();
+  await expect(page.getByText(/Sangria feita/)).toBeVisible();
+  const fc = (await estado(page)).fin.fechamentos.at(-1);
+  expect(fc.sangria).toBe(true);
+  expect(fc.status).toBe("no_cofre");
+  // a sangria não bloqueia: dá para receber de novo
+  await receberEmDinheiro(page);
+  await expect.poll(async () => (await estado(page)).fin.movimentos.length).toBeGreaterThan(antes + 1);
+  await abrir(page, "/gestor/conferencia");
+  await expect(page.getByRole("heading", { name: /para conferir/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Conferir o envelope de/ }).first()).toBeVisible();
 });

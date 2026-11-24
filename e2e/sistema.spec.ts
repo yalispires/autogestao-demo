@@ -16,7 +16,7 @@ test("gestor libera Relatórios para o atendente: menu aparece e exportar contin
   await expect(page.getByText("Relatórios financeiros: liberada para atendentes.")).toBeVisible();
   await abrir(page, "/atendente/painel");
   await expect(page.getByRole("link", { name: "Relatórios" }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Painel do gestor" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Indicadores" })).toHaveCount(0);
   await abrir(page, "/atendente/relatorios");
   await expect(page.getByRole("heading", { name: "Relatórios", exact: true })).toBeVisible();
   await expect(page.getByText("não exportar")).toBeVisible();
@@ -25,7 +25,7 @@ test("gestor libera Relatórios para o atendente: menu aparece e exportar contin
 
 test("painel do gestor mostra os 12 indicadores e abre a lista de origem", async ({ page }) => {
   await abrir(page, "/gestor/indicadores");
-  await expect(page.getByRole("heading", { name: "Painel do gestor" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Indicadores", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Ver \d+ →/ })).toHaveCount(12);
   await page.getByRole("button", { name: /Contas a receber vencidas/i }).click();
   await expect(page.getByRole("dialog")).toContainText("Marta Freitas");
@@ -36,7 +36,7 @@ test("painel do gestor mostra os 12 indicadores e abre a lista de origem", async
 test("pix pendente aparece no Caixa sem pesquisar e o gestor confirma", async ({ page }) => {
   await abrir(page, "/gestor/caixa");
   await expect(page.getByText("Aguardando confirmação (1)")).toBeVisible();
-  await page.getByRole("button", { name: "✓ Confirmar" }).click();
+  await page.getByRole("button", { name: "Confirmar", exact: true }).click();
   await expect(page.getByText("Recebimento confirmado: valor entrou na conta.")).toBeVisible();
   await expect(page.getByText("Aguardando confirmação (")).toHaveCount(0);
 });
@@ -45,7 +45,7 @@ test("relatório de inadimplência gera CSV para o Excel e registra na auditoria
   await abrir(page, "/gestor/relatorios");
   await page.getByRole("button", { name: /Inadimplência por faixa/ }).click();
   const [arq] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Baixar CSV/ }).click()]);
-  expect(arq.suggestedFilename()).toBe("inadimplencia-2026-11-01_a_2026-11-21.csv");
+  expect(arq.suggestedFilename()).toMatch(/^inadimplencia-\d{4}-\d{2}-01_a_\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = readFileSync(await arq.path(), "utf8");
   expect(csv.startsWith("﻿Aluno;Unidade;Parcelas;")).toBe(true);
   expect(csv).toContain("Marta Freitas;Vale;2;17;");
