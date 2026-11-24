@@ -1,6 +1,6 @@
 // Despesas do dia (saída de dinheiro do caixa) e grupos de despesa personalizáveis.
 // Grupo = agrupamento para relatórios ("Gastos com pessoal"); categoria = onde o lançamento cai ("Salários").
-import { CATEGORIAS_DESPESA, gavetaDoCaixa, novoMov, statusCaixa } from "./finance";
+import { CATEGORIAS_DESPESA, gavetaDoCaixa, novoMov } from "./finance";
 import type { CategoriaDespesa, GrupoDespesa, Movimento, Resultado, State } from "./types";
 
 const erro = (e: string): Resultado => ({ ok: false, erro: e });
@@ -57,7 +57,6 @@ export function lancarDespesaDoDia(s: State, d: { contaId: string; categoriaId: 
   const u = s.funcionarios.find((f) => f.id === d.usuarioId && f.ativo);
   if (!u) return erro("Usuário inválido.");
   if (conta.donoId !== u.id && u.cargo !== "gestor" && u.cargo !== "gerente") return erro("Só o dono do caixa ou gerente/gestor lança despesas dele.");
-  if (statusCaixa(s, conta.id, d.hoje) !== "aberto") return erro("Abra o caixa de hoje antes de lançar despesas.");
   if (!categoriasDespesa(s).some((c) => c.id === d.categoriaId)) return erro("Escolha o tipo da despesa.");
   if (d.descricao.trim().length < 2) return erro("Diga o que foi comprado.");
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe um valor maior que zero.");

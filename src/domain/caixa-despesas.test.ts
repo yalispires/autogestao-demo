@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatarDinheiro, mascaraDinheiro } from "../components/Dinheiro";
 import { categoriasDespesa, definirGruposDespesa, despesasDoDia, gruposDespesa, lancarDespesaDoDia, nomeDaCategoria, resumoDoCaixa } from "./despesas";
-import { abrirCaixa, fecharCaixa, saldoConta } from "./finance";
+import { abrirCaixa, saldoConta } from "./finance";
 import { seed } from "./seed";
 import { parseBrl } from "../lib/money";
 import type { Movimento, Resultado, State } from "./types";
@@ -61,7 +61,6 @@ describe("despesas do dia", () => {
   });
   it("exige caixa aberto, dono ou gerência, valor, descrição, tipo válido e saldo", () => {
     const base = { contaId: "CX1", categoriaId: "lanche", descricao: "Café", valorCents: 500, hoje: H, usuarioId: "F3" };
-    expect(falha(lancarDespesaDoDia(seed, base))).toMatch(/Abra o caixa/);
     const s = comDinheiro();
     expect(falha(lancarDespesaDoDia(s, { ...base, usuarioId: "F5" }))).toMatch(/dono/);
     expect(falha(lancarDespesaDoDia(s, { ...base, usuarioId: "F2" }))).toBe(""); // gerente pode
@@ -70,9 +69,11 @@ describe("despesas do dia", () => {
     expect(falha(lancarDespesaDoDia(s, { ...base, categoriaId: "nao-existe" }))).toMatch(/tipo/);
     expect(falha(lancarDespesaDoDia(s, { ...base, valorCents: 99999999 }))).toMatch(/não tem esse dinheiro/);
   });
-  it("com o caixa fechado (sangria feita) não aceita mais despesa", () => {
-    const s = must(fecharCaixa(comDinheiro(), { contaId: "CX1", data: H, contadoCents: saldoConta(comDinheiro(), "CX1"), usuarioId: "F3" }));
-    expect(falha(lancarDespesaDoDia(s, { contaId: "CX1", categoriaId: "lanche", descricao: "Café", valorCents: 100, hoje: H, usuarioId: "F3" }))).toMatch(/Abra o caixa/);
+  it("não precisa abrir o caixa: já nasce aberto, e depois da sangria continua aceitando despesa", () => {
+    const s = comMov(seed, mov("M1", 20000, "dinheiro"));
+    expect(falha(lancarDespesaDoDia(s, { contaId: "CX1", categoriaId: "lanche", descricao: "Café", valorCents: 500, hoje: H, usuarioId: "F3" }))).toBe("");
+    const s2 = must(fazerSangria(s, { contaId: "CX1", valorCents: 10000, hoje: H, usuarioId: "F3" }));
+    expect(falha(lancarDespesaDoDia(s2, { contaId: "CX1", categoriaId: "lanche", descricao: "Café", valorCents: 500, hoje: H, usuarioId: "F3" }))).toBe("");
   });
 });
 

@@ -1,15 +1,14 @@
 "use client";
 import { useState } from "react";
-import { Dinheiro } from "@/components/Dinheiro";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips, Mais } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
-import { abertoRecebivel, abrirCaixa, gavetaDoCaixa, statusCaixa, confirmarMovimento, depositarBanco, entregarCofre, pendenteDe, rejeitarMovimento, saldoConta } from "@/domain/finance";
+import { abertoRecebivel, gavetaDoCaixa, confirmarMovimento, depositarBanco, entregarCofre, pendenteDe, rejeitarMovimento, saldoConta } from "@/domain/finance";
 import { HOJE } from "@/domain/relogio";
-import { brl, parseBrl, toInput } from "@/lib/money";
+import { brl } from "@/lib/money";
 import { resumoDoCaixa } from "@/domain/despesas";
-import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { ReceberPanel, data, nomeAluno, nomeConta, useUsuarioAtual } from "./shared";
 import { DespesasDoDia } from "./DespesasDoDia";
 import { NotaDoDia, RelatorioDoDia, Sangria } from "./CaixaDia";
@@ -24,8 +23,6 @@ export function CaixaView() {
   // O caixa escolhido vale só se ainda existir nesta lista (os dados salvos carregam depois da primeira tela).
   const [caixaSel, setCaixaId] = useState("");
   const caixaId = caixas.find((c) => c.id === caixaSel)?.id ?? caixas[0]?.id ?? "";
-  const [troco, setTroco] = useState("");
-  const [justAb, setJustAb] = useState("");
   const cofreId = state.fin.contas.find((c) => c.tipo === "cofre" && c.ativa !== false)?.id ?? "COFRE";
   const bancoId = state.fin.contas.find((c) => c.tipo === "banco" && c.ativa !== false)?.id ?? "";
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("venc");
@@ -33,7 +30,6 @@ export function CaixaView() {
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 
-  const saldo = gavetaDoCaixa(state, caixaId);
   const pendentes = state.fin.movimentos.filter((m) => !m.confirmado && !m.rejeitado && m.tipo === "entrada");
   const abertos = state.fin.recebiveis.filter((r) => abertoRecebivel(r) - pendenteDe(state, r.id) > 0).filter((r) =>
     filtro === "todos" ? true : filtro === "venc" ? r.vencimento < HOJE : filtro === "hoje" ? r.vencimento === HOJE : r.vencimento > HOJE,
@@ -43,9 +39,6 @@ export function CaixaView() {
   // Sem pesquisa, mostra TODOS os pendentes (Pix/cartão a confirmar não podem ficar escondidos); com pesquisa, filtra.
   const pesq = filtrarPorBusca(pendentes, busca.q, (m) => { const a = alunoDe(state.fin.recebiveis.find((r) => r.id === m.recebivelId)?.alunoId); return [a?.nome, a?.cpf, a?.codigo]; });
   const pendentesVis = pesq.modo === "curto" ? pendentes : pesq.resultados;
-  const stCaixa = caixaId ? statusCaixa(state, caixaId, HOJE) : "nao_aberto";
-  const difAb = parseBrl(troco) - saldo;
-  const aberturaHoje = (state.fin.aberturas ?? []).filter((x) => x.contaId === caixaId && x.data === HOJE).at(-1);
   const envelopes = state.fin.fechamentos.filter((f) => f.status !== "depositado").concat(state.fin.fechamentos.filter((f) => f.status === "depositado").slice(-2));
   const gaveta = gavetaDoCaixa(state, caixaId);
   const resumo = resumoDoCaixa(state, caixaId, HOJE);
@@ -59,26 +52,6 @@ export function CaixaView() {
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{u.gerencia ? "Caixas" : "Meu caixa"}</h1>
       {caixas.length > 1 && <Chips label="Caixa" value={caixaId} onChange={setCaixaId} options={caixas.map((c) => ({ id: c.id, label: c.nome.replace("Caixa — ", "") }))} />}
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
-
-      {/* 1. Abrir o caixa (some quando já está aberto) */}
-      {stCaixa === "aberto" && aberturaHoje && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Caixa aberto hoje por {nomeFunc(state, aberturaHoje.porId)}, com {brl(aberturaHoje.informadoCents)} de troco.</p>}
-      {stCaixa !== "aberto" && (stCaixa === "nao_aberto" || u.gerencia) && (
-        <Card title={stCaixa === "fechado" ? "Reabrir o caixa" : "Abrir o caixa de hoje"}>
-          <div className="space-y-3">
-            <p className="text-sm text-slate-600">Deveria ter <strong>{brl(saldo)}</strong> de troco. Conte e digite quanto tem.</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Dinheiro className={`${inputCls} !w-36`} aria-label="Troco contado" value={troco} onChange={(e) => setTroco(e.target.value)} />
-              <button type="button" className={btn2Cls} onClick={() => setTroco(toInput(saldo) || "0")}>É o mesmo valor</button>
-            </div>
-            {(stCaixa === "fechado" || (troco !== "" && difAb !== 0)) && (
-              <label className="block"><span className="mb-1 block text-xs font-semibold text-amber-800">{stCaixa === "fechado" ? "Por que reabrir?" : `Diferença de ${brl(Math.abs(difAb))} ${difAb < 0 ? "a menos" : "a mais"}. Explique:`}</span>
-                <input className={inputCls} placeholder={stCaixa === "fechado" ? "Ex.: aluno pagou depois do fechamento" : "Justificativa"} value={justAb} onChange={(e) => setJustAb(e.target.value)} /></label>
-            )}
-            <button className={btnCls} disabled={troco === ""} onClick={() => { const r = run((s) => abrirCaixa(s, { contaId: caixaId, data: HOJE, informadoCents: parseBrl(troco), justificativa: justAb, usuarioId: u.id })); out(r, stCaixa === "fechado" ? "Caixa reaberto (fica na auditoria)." : "Caixa aberto."); if (r.ok) { setTroco(""); setJustAb(""); } }}>{stCaixa === "fechado" ? "Reabrir caixa" : "Abrir caixa"}</button>
-          </div>
-        </Card>
-      )}
-      {stCaixa === "fechado" && !u.gerencia && <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Sangria feita hoje. Para receber em dinheiro de novo, peça a reabertura a um gerente.</p>}
 
       {/* 2. O dia: dois botões */}
       <Card title="Hoje" action={<span className="text-xs text-slate-500">{data(HOJE)}</span>}>
@@ -98,7 +71,7 @@ export function CaixaView() {
       {painel === "sangria" && <Sangria caixaId={caixaId} onFeita={(t, ok) => { setMsg({ t, ok }); if (ok) setPainel("mov"); }} />}
       {painel === "mov" && (<>
         <RelatorioDoDia caixaId={caixaId} />
-        <DespesasDoDia caixaId={caixaId} aberto={stCaixa === "aberto"} semLista />
+        <DespesasDoDia caixaId={caixaId} aberto semLista />
         <NotaDoDia caixaId={caixaId} onMsg={(t, ok) => setMsg({ t, ok })} />
       </>)}
 
