@@ -14,7 +14,9 @@ export function estadoValido(d: unknown): d is State {
 }
 
 /** Dados salvos antes de uma configuração existir ganham o padrão dela (o que já estava salvo continua valendo). */
-export const comPadroes = (d: State): State => garantirCaixas({ ...d, config: { ...regrasPadrao, ...d.config } });
+const NOMES_REAIS: Record<string, [string, string]> = { F1: ["Gestor", "Agnaldo Galvao"], F2: ["Gerente", "Yalis Petherson"] };
+const comNomesReais = (d: State): State => ({ ...d, funcionarios: d.funcionarios.map((f) => { const n = NOMES_REAIS[f.id]; return n && f.nome === n[0] ? { ...f, nome: n[1] } : f; }) });
+export const comPadroes = (d: State): State => garantirCaixas(comNomesReais({ ...d, config: { ...regrasPadrao, ...d.config } }));
 
 export function lerSalvo(): State | null {
   try {

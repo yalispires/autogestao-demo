@@ -16,8 +16,8 @@ interface Ctx {
   /** Volta à base inicial (cidades, funcionários e locais informados + 5 alunos fictícios). */
   reset: () => void;
   /** Quem está "logado" nos portais de demonstração (instrutor e aluno). No sistema real virá do login. */
-  atores: { instrutor?: string; aluno?: string; atendente?: string };
-  setAtor: (perfil: "instrutor" | "aluno" | "atendente", id: string) => void;
+  atores: { instrutor?: string; aluno?: string; atendente?: string; gestor?: string; gerente?: string };
+  setAtor: (perfil: "instrutor" | "aluno" | "atendente" | "gestor" | "gerente", id: string) => void;
   /** Substitui tudo pelos dados de demonstração. */
   carregarDemo: () => void;
   /** Substitui os dados por um backup (texto JSON). Devolve mensagem de erro, ou null se deu certo. */
@@ -39,7 +39,7 @@ import { usuarioDoPerfil } from "@/domain/usuarios";
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(seedInicial);
   const [pronto, setPronto] = useState(false);
-  const [atores, setAtores] = useState<{ instrutor?: string; aluno?: string; atendente?: string }>({});
+  const [atores, setAtores] = useState<{ instrutor?: string; aluno?: string; atendente?: string; gestor?: string; gerente?: string }>({});
   // Carrega o que estava salvo (depois de montar, para o servidor e o navegador começarem iguais).
   useEffect(() => {
     const salvo = lerSalvo();

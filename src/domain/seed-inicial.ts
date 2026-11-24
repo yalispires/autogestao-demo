@@ -1,6 +1,6 @@
 // BASE INICIAL REAL DO SISTEMA (usada quando não há nada salvo no navegador).
 // Cidades, funcionários e locais de prova abaixo vieram do que o dono informou. Os 5 alunos são FICTÍCIOS (CPFs inventados).
-// Nomes "Gestor", "Gerente" e "Atendente" são provisórios: troque em Cadastros → Funcionários.
+// Nomes "Atendente" e dos instrutores são provisórios: troque em Cadastros → Funcionários.
 import { catalogoPadrao, regrasPadrao } from "./padroes";
 import { garantirCaixas } from "./cadastro";
 import { HOJE } from "./relogio";
@@ -12,8 +12,8 @@ const JP = "João Pinheiro", LOW = "Luizlândia do Oeste", SGA = "São Gonçalo 
 const un = (c: string) => `Unidade ${c}`;
 
 const funcionarios: Funcionario[] = [
-  { id: "F1", nome: "Gestor", cargo: "gestor", unidade: un(JP), ativo: true },
-  { id: "F2", nome: "Gerente", cargo: "gerente", unidade: un(JP), ativo: true },
+  { id: "F1", nome: "Agnaldo Galvao", cargo: "gestor", unidade: un(JP), ativo: true },
+  { id: "F2", nome: "Yalis Petherson", cargo: "gerente", unidade: un(JP), ativo: true },
   { id: "F3", nome: "Atendente", cargo: "atendente", unidade: un(JP), ativo: true },
   { id: "F4", nome: "Neuri Moura", cargo: "instrutor", unidade: un(JP), ativo: true, cidades: [JP] },
   { id: "F5", nome: "Leonardo Nunes", cargo: "instrutor", unidade: un(JP), ativo: true, cidades: [JP] },

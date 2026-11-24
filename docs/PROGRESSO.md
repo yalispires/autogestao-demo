@@ -575,3 +575,8 @@ Causa: gerente e gestor não tinham caixa próprio; o recebimento caía no prime
 - A **matrícula** passa a nascer com quem está logado como negociador, operador e quem recebe no caixa (orçamento mantém o negociador original; dá para trocar no passo de responsáveis).
 - Vendas e recebimentos já feitos antes da correção continuam no caixa em que foram lançados (não são movidos automaticamente).
 - Testes: 436 unitários.
+
+## Perfis de gerente e gestor com os nomes reais
+- Os perfis **Gerente** e **Gestor** ganharam o seletor "Entrando como" (como atendente e instrutor), com as pessoas ativas de cada cargo. Mais gerentes/gestores se cadastram em Cadastros › Funcionários e aparecem na lista.
+- Nomes: **Gerente = Yalis Petherson**, **Gestor = Agnaldo Galvao** (sistema novo). Dados já salvos que ainda tinham os nomes provisórios "Gerente" e "Gestor" são atualizados ao abrir; nomes já trocados por vocês não mudam. Cada um tem o seu caixa (o nome do caixa dos já existentes pode continuar com o nome antigo).
+- Testes: 438 unitários.

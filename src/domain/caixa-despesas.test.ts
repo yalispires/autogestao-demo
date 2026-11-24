@@ -367,3 +367,24 @@ describe("quem vende e recebe tem o seu caixa (gerente e gestor também)", () =>
     expect(p.map((x) => [x.contaId, x.donoNome])).toEqual([[cxG.id, seed.funcionarios.find((f) => f.id === "F2")!.nome]]);
   });
 });
+
+import { comPadroes } from "../lib/persistencia";
+describe("perfis de gerente e gestor selecionáveis, com os nomes reais", () => {
+  const com = (extra: { id: string; nome: string; cargo: "gerente" | "gestor" }[]): State => ({ ...seed, funcionarios: [...seed.funcionarios, ...extra.map((e) => ({ ...e, unidade: "Unidade Centro", ativo: true }))] });
+  it("cada perfil usa a pessoa escolhida do mesmo cargo; sem escolha, o padrão", () => {
+    const s = com([{ id: "F90", nome: "Yalis Petherson", cargo: "gerente" }, { id: "F91", nome: "Agnaldo Galvao", cargo: "gestor" }]);
+    expect(usuarioDoPerfil("gerente", s, {})).toBe("F2");
+    expect(usuarioDoPerfil("gerente", s, { gerente: "F90" })).toBe("F90");
+    expect(usuarioDoPerfil("gestor", s, { gestor: "F91" })).toBe("F91");
+    expect(usuarioDoPerfil("gestor", s, { gestor: "F90" })).toBe("F1"); // gerente não vale como gestor
+    const sem = { ...s, funcionarios: s.funcionarios.map((f) => (f.id === "F90" ? { ...f, ativo: false } : f)) };
+    expect(usuarioDoPerfil("gerente", sem, { gerente: "F90" })).toBe("F2");
+  });
+  it("dados salvos com os nomes provisórios (Gestor, Gerente) ganham os nomes reais; nomes já trocados não mudam", () => {
+    const antigo = { ...seed, funcionarios: seed.funcionarios.map((f) => (f.id === "F1" ? { ...f, nome: "Gestor" } : f.id === "F2" ? { ...f, nome: "Gerente" } : f)) };
+    const novo = comPadroes(antigo);
+    expect(novo.funcionarios.find((f) => f.id === "F1")!.nome).toBe("Agnaldo Galvao");
+    expect(novo.funcionarios.find((f) => f.id === "F2")!.nome).toBe("Yalis Petherson");
+    expect(comPadroes(seed).funcionarios.find((f) => f.id === "F1")!.nome).toBe(seed.funcionarios.find((f) => f.id === "F1")!.nome);
+  });
+});
