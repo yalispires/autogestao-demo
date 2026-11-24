@@ -194,3 +194,33 @@ describe("relatório do dia da funcionária", () => {
     expect(r.descontos.find((x) => x.id === "VX")).toMatchObject({ valorCents: 5000 });
   });
 });
+
+import { htmlRelatorioDoDia } from "../lib/relatorioDoDia";
+describe("relatório do dia em PDF (modelo padrão)", () => {
+  const opt = { empresa: { nome: "Auto Escola Modelo" }, geradoPor: "Carla", geradoEm: "24/11/2026 10:00" };
+  const base = () => comMov(aberto(), mov("M1", 100000, "dinheiro"));
+  it("tem cabeçalho com nome (ou logo) da empresa e do sistema, grupos verde e vermelho", () => {
+    const html = htmlRelatorioDoDia(relatorioDoDia(base(), "CX1", H), opt);
+    expect(html).toContain("Auto Escola Modelo");
+    expect(html).toContain("Sistema AutoGestão");
+    expect(html).toContain('class="grupo entrada"');
+    expect(html).toContain('class="grupo saida"');
+    const logo = "data:image/png;base64,AAAA";
+    expect(htmlRelatorioDoDia(relatorioDoDia(base(), "CX1", H), { ...opt, empresa: { nome: "X", logo } })).toContain(`<img class="logo" src="${logo}"`);
+  });
+  it("total verde quando positivo e vermelho quando negativo", () => {
+    expect(htmlRelatorioDoDia(relatorioDoDia(base(), "CX1", H), opt)).toContain('class="total pos"');
+    const pouco = comMov(aberto(), mov("M1", 100, "dinheiro"));
+    const r = relatorioDoDia(must(lancarDespesaDoDia(pouco, { contaId: "CX1", categoriaId: "outros", descricao: "Compra", valorCents: 5000, hoje: H, usuarioId: "F3" })), "CX1", H);
+    expect(r.resumo.totalCents - r.resumo.saidasCents).toBeLessThan(0);
+    const html = htmlRelatorioDoDia(r, opt);
+    expect(html).toContain('class="total neg"');
+    expect(html).toContain("− R$");
+  });
+  it("não deixa texto de aluno virar HTML", () => {
+    const s = { ...base(), alunos: base().alunos.map((a) => ({ ...a, nome: "<b>x</b>" })) };
+    const rb = s.fin.recebiveis[0];
+    const html = htmlRelatorioDoDia(relatorioDoDia(comMov(s, mov("M7", 500, "dinheiro", { recebivelId: rb.id })), "CX1", H), opt);
+    expect(html).not.toContain("<b>x</b>");
+  });
+});

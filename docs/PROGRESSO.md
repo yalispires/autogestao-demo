@@ -513,3 +513,10 @@ Tela refeita como um extrato do dia, de cima para baixo: **Recebido hoje** (cada
 - **Relatório do dia** (em Ver movimentações), no desenho do relatório de fechamento que a equipe já usa, mais limpo: recebido em dinheiro / Pix e transferência / cartão (com débito ou crédito e conta) / boleto e outros, vendas de hoje para receber depois (promissórias e parcelas futuras), descontos liberados (e por quem), saídas do caixa por grupo de despesa, sangrias e o resumo até a gaveta. Botão Imprimir / PDF (imprime só o relatório).
 - **Do relatório antigo que ainda não existe:** "itens gratuitos", "taxas pagas" (Detran) e "entradas em outras contas" — não há esses registros por funcionário. Posso incluir se me disser de onde sairiam.
 - Testes: 403 unitários.
+
+## Relatório do dia colorido, com logo e nome (modelo padrão)
+- Tela e PDF do fechamento do dia: **Entradas em grupo verde**, **Saídas em grupo vermelho**, o que não é entrada nem saída (a receber depois, descontos, sangrias) em grupo cinza, e o **Resultado do dia** (entradas − saídas) em verde se positivo ou zero e vermelho se negativo. Sangria é transferência e não entra no resultado.
+- O PDF usa o cabeçalho dos relatórios de exames: logo da empresa (ou o nome, se não houver logo) à esquerda e nome do sistema à direita, com a linha laranja, resumo em cartões e rodapé com quem gerou. Botão Imprimir / PDF abre a página já formatada em A4.
+- **Skill do projeto** `.claude/skills/relatorio-padrao/SKILL.md` guarda o modelo (cabeçalho, cores, regras de conteúdo e onde está o código de referência) para qualquer relatório futuro seguir o mesmo desenho.
+- A logo vem do Cadastro da empresa (`Cadastros › Empresa`); sem logo cadastrada, sai o nome.
+- Testes: 406 unitários.
