@@ -15,7 +15,7 @@ import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
 import { MinhaMeta } from "./QuadroMeta";
-import { AcoesRapidas, Barra, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
+import { AcoesRapidas, Anel, Barra, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
 
 type Filtro = "todas" | "hoje" | "atrasadas" | "comercial" | "cobrancas" | "documentacao";
 const FILTROS: { id: Filtro; label: string }[] = [{ id: "todas", label: "Todas" }, { id: "hoje", label: "Para hoje" }, { id: "atrasadas", label: "Atrasadas" }, { id: "comercial", label: "Comercial" }, { id: "cobrancas", label: "Cobranças" }, { id: "documentacao", label: "Documentação" }];
@@ -72,17 +72,57 @@ export function DashAtendente() {
         <AcoesRapidas perfil="atendente" grande />
       </CabecalhoPainel>
 
-      <Secao id="a-atividades" titulo="Minhas atividades">
-        <FaixaMetricas colunas="sm:grid-cols-3 lg:grid-cols-5">
-          <Metrica rotulo="Retornos comerciais" valor={String(retornos)} nota={retornos ? "interessados para chamar" : "nenhum agora"} onAbrir={irLista("comercial")} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Cobranças de hoje" valor={String(cobrar.length)} nota="vencidas ou vencendo hoje" tom={cobrar.some((r) => r.vencimento < HOJE) ? "alerta" : undefined} onAbrir={() => document.getElementById("a-cobrancas")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Alunos para agendar" valor={String(paraAgendar.length)} nota="com aula a usar e nada marcado" onAbrir={() => document.getElementById("a-agendar")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Tarefas atrasadas" valor={String(atrasadas)} nota={`${minhas.length} no total`} tom={atrasadas ? "alerta" : undefined} onAbrir={irLista("atrasadas")} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Documentos pendentes" valor={String(docs)} nota="contrato, exame toxicológico" onAbrir={irLista("documentacao")} rotuloAbrir="Ver a lista" />
+      <Secao id="a-atividades" titulo="Minhas atividades" solta>
+        <FaixaMetricas colunas="lg:grid-cols-3 xl:grid-cols-5">
+          <Metrica rotulo="Retornos comerciais" cor="laranja" icone="users" valor={String(retornos)} nota={retornos ? "interessados para chamar" : "nenhum agora"} onAbrir={irLista("comercial")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Cobranças de hoje" cor="vermelho" icone="banknote" valor={String(cobrar.length)} anel={{ pct: cobrar.length ? (cobrar.filter((r) => r.vencimento < HOJE).length / cobrar.length) * 100 : null, legenda: "já em atraso" }} nota="vencidas ou vencendo hoje" tom={cobrar.some((r) => r.vencimento < HOJE) ? "alerta" : undefined} onAbrir={() => document.getElementById("a-cobrancas")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Alunos para agendar" cor="azul" icone="calendar" valor={String(paraAgendar.length)} nota="com aula a usar e nada marcado" onAbrir={() => document.getElementById("a-agendar")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Tarefas atrasadas" cor="ambar" icone="bell" valor={String(atrasadas)} anel={{ pct: minhas.length ? (atrasadas / minhas.length) * 100 : null, legenda: "das minhas tarefas" }} nota={`${minhas.length} no total`} tom={atrasadas ? "alerta" : undefined} onAbrir={irLista("atrasadas")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Documentos pendentes" cor="violeta" icone="clipboard-check" valor={String(docs)} nota="contrato, exame toxicológico" onAbrir={irLista("documentacao")} rotuloAbrir="Ver a lista" />
         </FaixaMetricas>
       </Secao>
 
-      <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+        <Secao id="a-meta" titulo="Minha meta do mês" className="lg:col-span-2 xl:col-span-5"><Superficie><MinhaMeta funcionarioId={u.id} /></Superficie></Secao>
+        <Secao id="a-caixa" titulo="Meu caixa" sub="Recebido hoje, por forma de pagamento" className="xl:col-span-4" acao={<button type="button" className="rounded font-semibold text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("caixa")}>Abrir meu caixa</button>}>
+          {!rc ? <Vazio>Você ainda não tem um caixa cadastrado. Peça ao gestor.</Vazio> : (() => {
+            const maior = Math.max(1, rc.dinheiroCents, rc.pixCents, rc.cartaoCents, rc.despesasCents);
+            const sangrias = state.fin.fechamentos.filter((f) => f.contaId === caixa!.id && f.data === HOJE && f.sangria).reduce((a, f) => a + f.valorEnvelopeCents, 0);
+            return (
+              <>
+                <BarrasCor itens={[
+                  { id: "din", rotulo: "Dinheiro", cor: "verde", valor: brl(rc.dinheiroCents), pct: (rc.dinheiroCents / maior) * 100 },
+                  { id: "pix", rotulo: "Pix", cor: "ciano", valor: brl(rc.pixCents), pct: (rc.pixCents / maior) * 100 },
+                  { id: "car", rotulo: "Cartão", cor: "violeta", valor: brl(rc.cartaoCents), pct: (rc.cartaoCents / maior) * 100 },
+                  { id: "des", rotulo: "Despesas pagas", cor: "vermelho", valor: brl(rc.despesasCents), pct: (rc.despesasCents / maior) * 100 },
+                ]} />
+                <dl className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                  <div><dt className="text-xs text-slate-500">Dinheiro na gaveta</dt><dd className="font-bold tabular-nums text-slate-900">{brl(gavetaDoCaixa(state, caixa!.id))}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Sangrias</dt><dd className="font-semibold tabular-nums">{brl(sangrias)}</dd></div>
+                </dl>
+                <p className="mt-2 text-xs text-slate-500">Pix e cartão não entram no dinheiro da gaveta.</p>
+              </>
+            );
+          })()}
+        </Secao>
+        <Secao id="a-resultados" titulo="Meus resultados no mês" sub="Só você vê este quadro." className="xl:col-span-3">
+          <div className="flex items-center gap-3">
+            {meu?.conversaoPct != null && <><Anel pct={meu.conversaoPct} cor="laranja" /><p className="text-xs text-slate-500">de conversão dos meus orçamentos</p></>}
+          </div>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Vendas</dt><dd className="font-bold tabular-nums text-slate-900">{meu?.vendas ?? 0}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Vendido</dt><dd className="font-bold tabular-nums text-slate-900">{brl(meu?.comercialCents ?? 0)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Conversão</dt><dd className="font-bold tabular-nums text-slate-900">{pctTxt(meu?.conversaoPct ?? null)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-600">Minha comissão</dt><dd className="font-bold tabular-nums text-emerald-700">{comissao ? brl(comissao.comissaoCents) : "—"}</dd></div>
+          </dl>
+          {meta && (
+            <div className="mt-3 border-t border-slate-100 pt-3"><p className="mb-1 flex flex-wrap justify-between gap-x-2 text-xs text-slate-600"><span>Meta da unidade no mês</span><span className="tabular-nums">{pctTxt(meta.pct)} de {brl(meta.metaCents)}</span></p><Barra pct={meta.pct} rotulo="Meta da unidade no mês" tom={meta.pct >= 100 ? "ok" : "marca"} /></div>
+          )}
+          <p className="mt-2 text-xs text-slate-500">A comissão é calculada sobre o dinheiro já confirmado.</p>
+        </Secao>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
         <Secao id="a-trabalho" titulo={`Minha lista de trabalho (${lista.length})`} className="scroll-mt-20 lg:col-span-3" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Abrir pendências</button>}>
           <Superficie>
             <div className="mb-2"><Chips small label="Mostrar" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: `${f.label} (${minhas.filter((p) => casa(f.id, p)).length})` }))} /></div>
@@ -101,7 +141,7 @@ export function DashAtendente() {
         </Secao>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Secao id="a-cobrancas" titulo={`Cobranças (${cobrar.length})`} className="scroll-mt-20" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Marcar como cobrado</button>}>
           <Superficie>
             <ListaCurta itens={cobrar} inicial={4} passo={6} vazio="Nenhuma parcela vencida ou vencendo hoje." render={(r) => (
@@ -119,7 +159,7 @@ export function DashAtendente() {
         </Secao>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Secao id="a-agendar" titulo={`Alunos para agendar (${paraAgendar.length})`} className="scroll-mt-20">
           <Superficie>
             <ListaCurta itens={paraAgendar} inicial={4} passo={6} vazio="Todos os alunos com aula a usar já têm horário." render={(a) => (
@@ -140,42 +180,6 @@ export function DashAtendente() {
             <ListaCurta itens={semPagamento} inicial={3} vazio="Nenhuma compra esperando a forma de pagamento." render={(v) => (
               <LinhaItem key={v.id} rotulo={`Compra de ${nomeAluno(v.alunoId)}. Definir o pagamento`} onClick={() => abrirFicha(v.alunoId, "lancamentos")} principal={nomeAluno(v.alunoId)} secundario={`compra ${v.id} · defina no Caixa do aluno`} direita={<span className="font-semibold tabular-nums">{brl(v.comercialCents + v.taxasCents)}</span>} />
             )} />
-          </Superficie>
-        </Secao>
-      </div>
-
-      <Secao id="a-meta" titulo="Minha meta do mês"><Superficie><MinhaMeta funcionarioId={u.id} /></Superficie></Secao>
-
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Secao id="a-resultados" titulo="Meus resultados no mês">
-          <Superficie>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-              <div><dt className="text-xs text-slate-500">Vendas</dt><dd className="text-lg font-semibold tabular-nums">{meu?.vendas ?? 0}</dd></div>
-              <div><dt className="text-xs text-slate-500">Vendido</dt><dd className="text-lg font-semibold tabular-nums">{brl(meu?.comercialCents ?? 0)}</dd></div>
-              <div><dt className="text-xs text-slate-500">Conversão</dt><dd className="text-lg font-semibold tabular-nums">{pctTxt(meu?.conversaoPct ?? null)}</dd></div>
-              <div><dt className="text-xs text-slate-500">Minha comissão</dt><dd className="text-lg font-semibold tabular-nums">{comissao ? brl(comissao.comissaoCents) : "—"}</dd></div>
-            </dl>
-            {meta && (
-              <div className="mt-3 border-t border-slate-100 pt-3"><p className="mb-1 flex justify-between text-xs text-slate-600"><span>Meta da unidade no mês</span><span className="tabular-nums">{pctTxt(meta.pct)} de {brl(meta.metaCents)}</span></p><Barra pct={meta.pct} rotulo="Meta da unidade no mês" tom={meta.pct >= 100 ? "ok" : "marca"} /></div>
-            )}
-            <p className="mt-2 text-xs text-slate-500">A comissão é calculada sobre o dinheiro já confirmado; o pagamento da comissão ainda não é registrado no sistema. Só você vê este quadro.</p>
-          </Superficie>
-        </Secao>
-        <Secao id="a-caixa" titulo="Meu caixa" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("caixa")}>Abrir meu caixa</button>}>
-          <Superficie>
-            {!rc ? <Vazio>Você ainda não tem um caixa cadastrado. Peça ao gestor.</Vazio> : (
-              <>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
-                  <div><dt className="text-xs text-slate-500">Dinheiro</dt><dd className="font-semibold tabular-nums">{brl(rc.dinheiroCents)}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Pix</dt><dd className="font-semibold tabular-nums">{brl(rc.pixCents)}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Cartão</dt><dd className="font-semibold tabular-nums">{brl(rc.cartaoCents)}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Despesas pagas</dt><dd className="font-semibold tabular-nums">{brl(rc.despesasCents)}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Sangrias</dt><dd className="font-semibold tabular-nums">{brl(state.fin.fechamentos.filter((f) => f.contaId === caixa!.id && f.data === HOJE && f.sangria).reduce((a, f) => a + f.valorEnvelopeCents, 0))}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Dinheiro na gaveta</dt><dd className="font-semibold tabular-nums text-slate-900">{brl(gavetaDoCaixa(state, caixa!.id))}</dd></div>
-                </dl>
-                <p className="mt-2 text-xs text-slate-500">Pix e cartão não entram no dinheiro da gaveta.</p>
-              </>
-            )}
           </Superficie>
         </Secao>
       </div>

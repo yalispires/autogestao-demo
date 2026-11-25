@@ -6,8 +6,9 @@ import { Aviso, btnCls, useIrPara, useStore } from "@/components/fase2/store";
 import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
 import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
 import { useUsuarioAtual } from "@/components/fase3/shared";
-import { resumoVendas, vendasPorResponsavel } from "@/domain/comercial";
-import { METRICAS_UNIDADE, comparativoUnidades, decisoesPendentes, definirMetaVendas, metaDoEscopo, progressoMeta, resumoCaixasUnidade, serieFinanceira, type MetricaUnidade } from "@/domain/dashboards";
+import { funilComercial, resumoVendas, vendasPorResponsavel } from "@/domain/comercial";
+import { progressoPessoal } from "@/domain/metas";
+import { METRICAS_UNIDADE, comparativoUnidades, decisoesPendentes, definirMetaVendas, metaDoEscopo, progressoMeta, proporcoesFinanceiras, resumoCaixasUnidade, serieFinanceira, type MetricaUnidade } from "@/domain/dashboards";
 import { fluxoProjetado } from "@/domain/fluxo";
 import { periodoAnterior } from "@/domain/indicadores";
 import { alertasPainel, calcularPainel } from "@/domain/painel";
@@ -15,10 +16,11 @@ import { faltasECancelamentos } from "@/domain/pedagogico";
 import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { addDays, brl, parseBrl, toInput } from "@/lib/money";
-import { Alerta, Barra, CabecalhoPainel, AcoesRapidas, FaixaMetricas, ListaCurta, LinhaItem, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
+import { Alerta, Barra, BarrasCor, CabecalhoPainel, AcoesRapidas, Destaques, FaixaMetricas, ListaCurta, LinhaItem, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
 import { GraficoFinanceiro } from "./GraficoFinanceiro";
 
-const FINANCEIROS = ["vendas", "recebimentos", "despesas_pagas", "saldo", "receber_vencido", "pagar_7d"];
+const CORES_SERIE: Cor[] = ["laranja", "azul", "verde", "violeta", "ambar", "ciano"];
+const CORES_FUNIL: Cor[] = ["ciano", "azul", "laranja", "ambar", "verde"];
 const DESTINO_ALERTA: Record<string, [string, string]> = { receber_vencido: ["financeiro", "Cobrar"], pagar_7d: ["financeiro", "Ver contas"], parados: ["pedagogico", "Ver alunos"] };
 const SUBTITULO_META = (mes: string) => { const m = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+mes.slice(5, 7) - 1]; return `${m} de ${mes.slice(0, 4)}`; };
 
@@ -74,19 +76,10 @@ function Comparativo({ per, unidades }: { per: ReturnType<typeof useFiltroPeriod
   return (
     <div>
       <div className="mb-3"><Chips small label="Indicador" value={metrica} onChange={setMetrica} options={METRICAS_UNIDADE.map((m) => ({ id: m.id, label: m.nome }))} /></div>
-      <ul className="space-y-2.5">
-        {linhas.map((l) => {
-          const v = l.valores[metrica];
-          return (
-            <li key={l.unidade}>
-              <button type="button" onClick={() => irPara("indicadores")} aria-label={`${l.nome}: ${mostra(v)}. Abrir análise`} className="group block w-full rounded-lg px-1 py-0.5 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-orange-600">
-                <span className="flex items-baseline justify-between gap-3 text-sm"><span className="font-medium text-slate-800">{l.nome}{melhor === l.unidade && linhas.length > 1 && <span className="ml-2 text-[11px] font-semibold text-emerald-700">melhor</span>}</span><span className={`tabular-nums ${v === null ? "text-slate-400" : "font-semibold text-slate-900"}`}>{mostra(v)}</span></span>
-                <span className="mt-1 block h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-[#1e3a5f] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${v === null ? 0 : Math.max(2, ((v) / max) * 100)}%` }} /></span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <BarrasCor itens={linhas.map((l, n) => {
+        const v = l.valores[metrica];
+        return { id: l.unidade, cor: CORES_SERIE[n % CORES_SERIE.length], rotulo: l.nome, valor: mostra(v), pct: v === null ? 0 : (v / max) * 100, sub: melhor === l.unidade && linhas.length > 1 ? "Melhor resultado neste indicador" : undefined, onClick: () => irPara("indicadores"), ariaLabel: `${l.nome}: ${mostra(v)}. Abrir análise` };
+      })} />
       {def.medida === "pct" && <p className="mt-2 text-xs text-slate-500">Cada percentual usa os números da própria unidade; não é média entre unidades.</p>}
     </div>
   );
@@ -134,74 +127,118 @@ export function DashGestor() {
   const nome = state.funcionarios.find((x) => x.id === u.id)?.nome.split(" ")[0] ?? "";
   const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const abrir = (id: string) => () => setAberto(id);
-  const ind = (id: string) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={abrir(id)} />;
-  const projNegativa = fluxoProjetado(state, { hoje: HOJE, ate: addDays(HOJE, 30), unidade }).resultado.base.primeiroNegativo;
+  const proj30 = fluxoProjetado(state, { hoje: HOJE, ate: addDays(HOJE, 30), unidade }).resultado.base;
+  const projNegativa = proj30.primeiroNegativo;
+  const prop = proporcoesFinanceiras(state, p, HOJE, unidade);
+  const pm = progressoMeta(state, { hoje: HOJE, unidade });
+  const funil = funilComercial(state, f);
+  const maxFunil = Math.max(1, ...funil.passos.map((x) => x.valor));
+  const maiorVenda = comparativoUnidades(state, p, HOJE, unidades).filter((l) => (l.valores.vendas ?? 0) > 0).sort((a, b) => (b.valores.vendas as number) - (a.valores.vendas as number))[0];
+  const valorPct = (id: string) => { const v = r(id).valor; return v.tipo === "ok" ? v.valor : null; };
+  const pagar7 = valorPct("pagar_7d"), saldo = valorPct("saldo");
+  const comprometido = pagar7 !== null && saldo !== null && saldo > 0 ? (pagar7 / saldo) * 100 : null;
+  const kpi = (id: string, cor: Cor, icone: string, anel?: { pct: number | null; legenda: string }) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={abrir(id)} cor={cor} icone={icone} anel={anel} />;
+
+  const nomeDe = (id: string) => state.funcionarios.find((x) => x.id === id)?.nome ?? "—";
+  const link = "rounded font-semibold text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <CabecalhoPainel titulo="Visão geral" saudacao={`${saudacao}, ${nome}`} contexto={`${state.cadastro.empresa?.nome ? `${state.cadastro.empresa.nome} · ` : ""}${dia}`}>
         <AcoesRapidas perfil="gestor" />
         {barra}
         <p className="text-xs text-slate-500">Comparando com {ant.rotulo}. Nada aqui é lucro: só vendas, caixa e competência.</p>
       </CabecalhoPainel>
 
-      <Secao id="g-resumo" titulo="Resumo financeiro">
-        <FaixaMetricas>{FINANCEIROS.map((id) => <span key={id} className="contents">{ind(id)}</span>)}</FaixaMetricas>
-      </Secao>
-
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Secao id="g-evolucao" titulo="Recebimentos e despesas no período" className="lg:col-span-2" acao={<span>{serie.gran === "dia" ? "por dia" : serie.gran === "semana" ? "por semana" : "por mês"}</span>}>
-          <Superficie>
-            <GraficoFinanceiro pontos={serie.pontos} descricao={`Recebimentos e despesas pagas ${serie.gran === "dia" ? "por dia" : serie.gran === "semana" ? "por semana" : "por mês"}, de ${dm(p.de)} a ${dm(p.ate)}`} />
-            <p className="mt-2 text-xs text-slate-500">Total do período: {brl(serie.recebimentos)} recebidos e {brl(serie.despesas)} pagos. Transferências entre contas e repasses ao Detran ficam de fora.</p>
-          </Superficie>
-        </Secao>
-        <Secao id="g-meta" titulo="Meta comercial do mês"><Superficie><MetaComercial unidade={unidade || undefined} /></Superficie></Secao>
-      </div>
-
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Secao id="g-unidades" titulo="Comparativo entre unidades"><Superficie><Comparativo per={p} unidades={unidades} /></Superficie></Secao>
-        <Secao id="g-decisoes" titulo={`Depende de você${decisoes.length ? ` (${decisoes.length})` : ""}`} acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Todas as pendências</button>}>
-          <Superficie>
-            <ListaCurta itens={decisoes} inicial={3} vazio="Nenhuma decisão esperando por você." render={(d) => (
-              <LinhaItem key={d.id} rotulo={`${d.tipo}: ${d.titulo}`} onClick={() => irPara(d.destino.slug, d.destino.intencao)} principal={d.titulo} secundario={`${d.tipo} · ${d.unidade.replace("Unidade ", "")}${d.detalhe ? ` · ${d.detalhe}` : ""}`} direita={<span className={`text-xs font-semibold ${d.prioridade === "alta" ? "text-red-700" : "text-amber-700"}`}>{d.prioridade === "alta" ? "urgente" : "atenção"}</span>} />
-            )} />
-            <p className="mt-2 text-xs text-slate-500">Pedidos de exceção de prazo e envelopes com diferença. Descontos e renegociações já seguem as alçadas de cada tela; não há fila própria para eles ainda.</p>
-          </Superficie>
-        </Secao>
-      </div>
-
-      <Secao id="g-estrategicos" titulo="Indicadores estratégicos">
-        <FaixaMetricas colunas="sm:grid-cols-4">
-          {ind("matriculas")}{ind("conversao")}
-          <Metrica rotulo="Ticket médio" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => irPara("comercial")} rotuloAbrir="Abrir o comercial" />
-          {ind("ocupacao_frota")}{ind("aprov_teorica")}{ind("aprov_pratica")}{ind("parados")}
-          <Metrica rotulo="Faltas e cancelamentos" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => irPara("pedagogico")} rotuloAbrir="Abrir o pedagógico" />
+      <Secao id="g-resumo" titulo="Resumo financeiro" solta>
+        <FaixaMetricas colunas="lg:grid-cols-3">
+          {kpi("vendas", "laranja", "shopping-bag", { pct: pm?.pct ?? null, legenda: "da meta deste mês" })}
+          {kpi("recebimentos", "azul", "wallet", { pct: prop.parcelasPagasPct, legenda: "das parcelas vencidas no período já pagas" })}
+          {kpi("saldo", "verde", "banknote")}
+          {kpi("despesas_pagas", "ambar", "receipt", { pct: prop.despesasSobreEntradasPct, legenda: "do que entrou no período" })}
+          {kpi("receber_vencido", "vermelho", "clipboard-check", { pct: prop.vencidoPct, legenda: "do que está em aberto já venceu" })}
+          {kpi("pagar_7d", "violeta", "calendar", { pct: comprometido, legenda: "do saldo de hoje" })}
         </FaixaMetricas>
       </Secao>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Secao id="g-alertas" titulo="Alertas">
-          <Superficie>
-            <ul className="space-y-2">
-              {alertas.map((a) => <Alerta key={a.id} tom={a.tom} titulo={a.texto} acao={DESTINO_ALERTA[a.id]?.[1]} onAcao={() => irPara(DESTINO_ALERTA[a.id]?.[0] ?? "indicadores")} />)}
-              {projNegativa && <Alerta tom="alta" titulo={`Saldo previsto negativo em ${dm(projNegativa)}`} detalhe="Segundo o fluxo projetado dos próximos 30 dias (cenário base)." acao="Ver fluxo" onAcao={() => irPara("financeiro", "financeiro:fluxo")} />}
-              {caixas.envelopesAtrasados > 0 && <Alerta tom="media" titulo={`${caixas.envelopesAtrasados} envelope(s) esperando conferência há mais de 2 dias`} acao="Conferir" onAcao={() => irPara("conferencia")} />}
-              {caixas.comDiferenca > 0 && <Alerta tom="media" titulo={`${caixas.comDiferenca} caixa(s) com diferença nos últimos 14 dias`} acao="Ver" onAcao={() => irPara("conferencia")} />}
-              {alertas.length === 0 && !projNegativa && caixas.envelopesAtrasados === 0 && caixas.comDiferenca === 0 && <Vazio>Nenhum alerta agora.</Vazio>}
-            </ul>
-          </Superficie>
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+        <Secao id="g-funil" titulo="Funil de vendas" sub="Do interessado até a venda, no período" className="order-2 xl:order-1 xl:col-span-3" acao={<button type="button" className={link} onClick={() => irPara("comercial")}>Detalhes</button>}>
+          <BarrasCor itens={funil.passos.map((x, n) => ({ id: x.id, cor: CORES_FUNIL[n % CORES_FUNIL.length], rotulo: x.rotulo, meio: x.pctDoAnterior === null ? undefined : pctTxt(x.pctDoAnterior), valor: String(x.valor), pct: (x.valor / maxFunil) * 100 }))} />
+          <p className="mt-auto rounded-lg bg-slate-50 px-3 py-2 text-center text-sm font-semibold text-emerald-700">{funil.conversaoOrcamentos === null ? "Sem orçamentos no período" : `${pctTxt(funil.conversaoOrcamentos)} dos orçamentos viraram venda`}</p>
+          <p className="mt-2 text-xs text-slate-500">A porcentagem cinza é em relação à etapa anterior.</p>
         </Secao>
-        <Secao id="g-equipe" titulo="Vendas por responsável" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("comercial")}>Ver comercial</button>}>
-          <Superficie>
-            <ListaCurta itens={equipe} inicial={4} vazio="Nenhuma venda ou orçamento no período." render={(l) => (
-              <LinhaItem key={l.funcionarioId} rotulo={`${state.funcionarios.find((x) => x.id === l.funcionarioId)?.nome}: ${brl(l.comercialCents)}`} principal={state.funcionarios.find((x) => x.id === l.funcionarioId)?.nome ?? "—"} secundario={`${l.vendas} venda(s) · conversão ${pctTxt(l.conversaoPct)}`} direita={<span className="font-semibold tabular-nums">{brl(l.comercialCents)}</span>} />
-            )} />
-            <p className="mt-2 text-xs text-slate-500">O crédito vai para quem conduziu a negociação.</p>
-          </Superficie>
+        <Secao id="g-evolucao" titulo="Recebimentos e despesas no período" sub={`Dinheiro confirmado, ${serie.gran === "dia" ? "por dia" : serie.gran === "semana" ? "por semana" : "por mês"}`} className="order-1 lg:col-span-2 xl:order-2 xl:col-span-6">
+          <GraficoFinanceiro pontos={serie.pontos} descricao={`Recebimentos e despesas pagas ${serie.gran === "dia" ? "por dia" : serie.gran === "semana" ? "por semana" : "por mês"}, de ${dm(p.de)} a ${dm(p.ate)}`} />
+          <p className="mt-2 text-xs text-slate-500">Total do período: {brl(serie.recebimentos)} recebidos e {brl(serie.despesas)} pagos. Transferências entre contas e repasses ao Detran ficam de fora.</p>
         </Secao>
+        <Secao id="g-unidades" titulo="Comparativo entre unidades" className="order-3 xl:col-span-3"><Comparativo per={p} unidades={unidades} /></Secao>
+      </div>
+
+      <Secao id="g-estrategicos" titulo="Indicadores estratégicos" solta>
+        <FaixaMetricas colunas="lg:grid-cols-4">
+          {kpi("matriculas", "azul", "users")}
+          {kpi("conversao", "laranja", "users", { pct: valorPct("conversao"), legenda: "" })}
+          <Metrica rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => irPara("comercial")} rotuloAbrir="Abrir o comercial" />
+          {kpi("ocupacao_frota", "ciano", "calendar", { pct: valorPct("ocupacao_frota"), legenda: "dos horários usados" })}
+          {kpi("aprov_teorica", "violeta", "clipboard-check", { pct: valorPct("aprov_teorica"), legenda: "" })}
+          {kpi("aprov_pratica", "verde", "clipboard-check", { pct: valorPct("aprov_pratica"), legenda: "" })}
+          {kpi("parados", "ambar", "users")}
+          <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => irPara("pedagogico")} rotuloAbrir="Abrir o pedagógico" />
+        </FaixaMetricas>
+      </Secao>
+
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+        <Secao id="g-equipe" titulo="Vendas por responsável" sub="O crédito vai para quem conduziu a negociação" className="lg:col-span-2 xl:col-span-5" acao={<button type="button" className={link} onClick={() => irPara("comercial")}>Ver comercial</button>}>
+          {equipe.length === 0 ? <Vazio>Nenhuma venda ou orçamento no período.</Vazio> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm">
+                <thead className="border-b border-slate-200 text-left text-xs text-slate-500"><tr><th className="py-2 pr-2 font-semibold">Pessoa</th><th className="px-2 text-right font-semibold">Vendas</th><th className="px-2 text-right font-semibold">Vendido</th><th className="px-2 text-right font-semibold">Conversão</th><th className="py-2 pl-2 text-right font-semibold">Meta do mês</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {equipe.slice(0, 6).map((l) => {
+                    const mp = progressoPessoal(state, l.funcionarioId, HOJE.slice(0, 7));
+                    return (
+                      <tr key={l.funcionarioId}>
+                        <td className="py-2.5 pr-2 font-medium text-slate-900">{nomeDe(l.funcionarioId)}</td>
+                        <td className="px-2 text-right">{l.vendas}</td>
+                        <td className="px-2 text-right font-semibold text-slate-900">{brl(l.comercialCents)}</td>
+                        <td className="px-2 text-right">{pctTxt(l.conversaoPct)}</td>
+                        <td className="py-2.5 pl-2 text-right"><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${!mp ? "bg-slate-100 text-slate-600" : mp.nivelAtual > 0 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{!mp ? "sem meta" : mp.nivelAtual > 0 ? `nível ${mp.nivelAtual} batido` : "em andamento"}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Secao>
+        <Secao id="g-decisoes" titulo={`Depende de você${decisoes.length ? ` (${decisoes.length})` : ""}`} className="xl:col-span-4" acao={<button type="button" className={link} onClick={() => irPara("pendencias")}>Todas as pendências</button>}>
+          <ListaCurta itens={decisoes} inicial={3} vazio="Nenhuma decisão esperando por você." render={(d) => (
+            <LinhaItem key={d.id} rotulo={`${d.tipo}: ${d.titulo}`} onClick={() => irPara(d.destino.slug, d.destino.intencao)} principal={d.titulo} secundario={`${d.tipo} · ${d.unidade.replace("Unidade ", "")}${d.detalhe ? ` · ${d.detalhe}` : ""}`} direita={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${d.prioridade === "alta" ? "bg-red-50 text-red-700" : "bg-amber-100 text-amber-800"}`}>{d.prioridade === "alta" ? "urgente" : "atenção"}</span>} />
+          )} />
+          <p className="mt-2 text-xs text-slate-500">Pedidos de exceção de prazo e envelopes com diferença. Descontos e renegociações já seguem as alçadas de cada tela; não há fila própria para eles ainda.</p>
+        </Secao>
+        <Secao id="g-alertas" titulo="Alertas" className="xl:col-span-3">
+          <ul>
+            {alertas.map((a) => <Alerta key={a.id} tom={a.tom} titulo={a.texto} acao={DESTINO_ALERTA[a.id]?.[1]} onAcao={() => irPara(DESTINO_ALERTA[a.id]?.[0] ?? "indicadores")} />)}
+            {projNegativa && <Alerta tom="alta" titulo={`Saldo previsto negativo em ${dm(projNegativa)}`} detalhe="Fluxo projetado de 30 dias, cenário base." acao="Ver fluxo" onAcao={() => irPara("financeiro", "financeiro:fluxo")} />}
+            {caixas.envelopesAtrasados > 0 && <Alerta tom="media" titulo={`${caixas.envelopesAtrasados} envelope(s) esperando conferência há mais de 2 dias`} acao="Conferir" onAcao={() => irPara("conferencia")} />}
+            {caixas.comDiferenca > 0 && <Alerta tom="media" titulo={`${caixas.comDiferenca} caixa(s) com diferença nos últimos 14 dias`} acao="Ver" onAcao={() => irPara("conferencia")} />}
+            {alertas.length === 0 && !projNegativa && caixas.envelopesAtrasados === 0 && caixas.comDiferenca === 0 && <li><Vazio>Nenhum alerta agora.</Vazio></li>}
+          </ul>
+        </Secao>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Secao id="g-meta" titulo="Meta comercial do mês"><Superficie><MetaComercial unidade={unidade || undefined} /></Superficie></Secao>
         <Secao id="g-projecao" titulo="Projeção de caixa"><Superficie><Projecao unidade={unidade || undefined} /></Superficie></Secao>
       </div>
+
+      <Destaques itens={[
+        { rotulo: "Meta do mês", valor: pm ? `${brl(pm.vendidoCents)} de ${brl(pm.metaCents)} (${pctTxt(pm.pct)})` : "Ainda não definida" },
+        { rotulo: "Fechamento do mês no ritmo atual", valor: pm?.projecaoCents != null ? brl(pm.projecaoCents) : pm ? "Aparece após 5 dias úteis" : "Precisa de uma meta" },
+        { rotulo: "Unidade que mais vendeu no período", valor: maiorVenda ? `${maiorVenda.nome}, ${brl(maiorVenda.valores.vendas as number)}` : "Sem vendas no período" },
+        { rotulo: "Saldo previsto em 30 dias", valor: brl(proj30.saldoFinal), tom: proj30.saldoFinal < 0 ? "alerta" : "ok" },
+      ]} />
 
       {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>

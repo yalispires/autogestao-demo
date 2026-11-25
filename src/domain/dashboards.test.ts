@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calcularComissoes } from "./comissoes";
-import { agendaOperacional, comparativoUnidades, decisoesPendentes, definirMetaVendas, pendenciasPorArea, progressoMeta, resumoBancas, resumoCaixasUnidade, serieFinanceira, supervisaoEquipe } from "./dashboards";
+import { agendaOperacional, comparativoUnidades, decisoesPendentes, definirMetaVendas, pendenciasPorArea, progressoMeta, proporcoesFinanceiras, resumoBancas, resumoCaixasUnidade, serieFinanceira, supervisaoEquipe } from "./dashboards";
 import { periodo } from "./indicadores";
 import { calcularPainel } from "./painel";
 import { seed } from "./seed";
@@ -162,5 +162,15 @@ describe("central de decisões, bancas, caixas e pendências por área", () => {
     const g = pendenciasPorArea(s, { hoje: H });
     expect(g.find((x) => x.area === "Operacional")).toMatchObject({ total: 1, atrasadas: 1 });
     expect(g.reduce((a, x) => a + x.total, 0)).toBe(pendenciasPorArea(s, { hoje: H }).reduce((a, x) => a + x.itens.length, 0));
+  });
+});
+
+describe("proporções dos anéis", () => {
+  it("parcelas pagas e vencidas usam só o que existe", () => {
+    const s = base({ fin: { ...seed.fin, contasPagar: [], movimentos: [mov("M1", {})], recebiveis: [rec("R1", "V1", 10000, { vencimento: "2026-11-05", pagoCents: 10000 }), rec("R2", "V1", 10000, { vencimento: "2026-11-10" }), rec("R3", "V1", 30000, { vencimento: "2026-12-10" })] } });
+    expect(proporcoesFinanceiras(s, mes, H)).toEqual({ parcelasPagasPct: 50, vencidoPct: 25, despesasSobreEntradasPct: 0 });
+  });
+  it("sem base não inventa percentual", () => {
+    expect(proporcoesFinanceiras(base(), mes, H)).toEqual({ parcelasPagasPct: null, vencidoPct: null, despesasSobreEntradasPct: null });
   });
 });

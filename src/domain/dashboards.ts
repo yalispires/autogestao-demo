@@ -36,6 +36,28 @@ export function serieFinanceira(s: State, p: { de: string; ate: string }, unidad
   return { gran, pontos, recebimentos: soma(pontos, (x) => x.recebimentos), despesas: soma(pontos, (x) => x.despesas) };
 }
 
+// ---------------- Proporções dos anéis ----------------
+export interface Proporcoes {
+  /** Das parcelas que venceram no período (até hoje), quanto já foi pago. */
+  parcelasPagasPct: number | null;
+  /** Do que está em aberto a receber, quanto já venceu. */
+  vencidoPct: number | null;
+  /** Do que entrou no período, quanto saiu em despesas. */
+  despesasSobreEntradasPct: number | null;
+}
+/** Só proporções com numerador e denominador reais; sem base devolve null (a tela não desenha o anel). */
+export function proporcoesFinanceiras(s: State, p: { de: string; ate: string }, hoje: string, unidade?: string): Proporcoes {
+  const validos = s.fin.recebiveis.filter((x) => !x.cancelado && !x.substituidoPor && (!unidade || x.unidade === unidade));
+  const doPeriodo = validos.filter((x) => dentro(x.vencimento, p.de, p.ate < hoje ? p.ate : hoje));
+  const abertos = validos.filter((x) => abertoRecebivel(x) > 0);
+  const serie = serieFinanceira(s, p, unidade);
+  return {
+    parcelasPagasPct: percentual(soma(doPeriodo, (x) => Math.min(x.pagoCents, x.valorCents)), soma(doPeriodo, (x) => x.valorCents)),
+    vencidoPct: percentual(soma(abertos.filter((x) => x.vencimento < hoje), abertoRecebivel), soma(abertos, abertoRecebivel)),
+    despesasSobreEntradasPct: serie.recebimentos > 0 ? percentual(Math.max(0, serie.despesas), serie.recebimentos) : null,
+  };
+}
+
 // ---------------- Comparativo entre unidades ----------------
 export type MetricaUnidade = "vendas" | "recebimentos" | "matriculas" | "inadimplencia" | "despesas" | "aprovacao" | "ocupacao" | "conversao" | "ticket";
 export const METRICAS_UNIDADE: { id: MetricaUnidade; nome: string; medida: "brl" | "qtd" | "pct"; maiorMelhor: boolean | null }[] = [

@@ -607,3 +607,14 @@ De 8 abas para 4, aprovado pelo dono. As regras de dinheiro não mudaram.
 - Corrigido: o período "Este mês" começava sempre em 01/11/2026.
 
 Testes de navegador conhecidos por dependerem de data/horário e ainda falhando: presença da agenda só no horário; dia do instrutor.
+
+## Painéis no estilo escuro de leitura rápida (25/11/2026)
+
+Referência enviada pelo dono (painel de funil em fundo escuro). Vale só para os painéis iniciais do gestor, do gerente e do atendente; as outras telas continuam claras.
+
+- Tema: a classe `.painel-escuro` (em `globals.css`) redefine as variáveis de cor dentro da área de conteúdo; o `AppShell` liga na rota `/<perfil>/painel`. Aumentou a largura útil dessas três telas.
+- Cartões de número com anel colorido. Anel só quando há proporção real (ex.: % da meta, parcelas pagas, inadimplência); sem base, aparece o ícone. Nenhuma meta ou comparação foi inventada.
+- Gestor: funil de vendas, gráfico de área (recebimentos × despesas), unidades em barras coloridas, tabela de vendas por responsável com situação da meta, alertas com ícone e faixa de destaques no fim.
+- Gerente: mesmos cartões, pendências por área em barras e situação da equipe em selo.
+- Atendente: meta, caixa em barras por forma de pagamento e resultados logo abaixo dos números.
+- Novo cálculo testado: `proporcoesFinanceiras` em `domain/dashboards.ts`.

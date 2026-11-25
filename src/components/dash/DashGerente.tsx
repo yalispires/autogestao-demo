@@ -5,13 +5,13 @@ import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
 import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
 import { useUsuarioAtual } from "@/components/fase3/shared";
-import { agendaOperacional, decisoesPendentes, pendenciasPorArea, progressoMeta, resumoBancas, resumoCaixasUnidade, supervisaoEquipe, type EstadoHorario } from "@/domain/dashboards";
+import { agendaOperacional, decisoesPendentes, pendenciasPorArea, progressoMeta, proporcoesFinanceiras, resumoBancas, resumoCaixasUnidade, supervisaoEquipe, type EstadoHorario } from "@/domain/dashboards";
 import { periodoAnterior } from "@/domain/indicadores";
 import { calcularPainel } from "@/domain/painel";
 import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
-import { AcoesRapidas, Barra, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
+import { AcoesRapidas, Anel, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
 
 const ESTADO: Record<EstadoHorario, { sigla: string; nome: string; cls: string }> = {
   livre: { sigla: "livre", nome: "Livre", cls: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200" },
@@ -21,6 +21,8 @@ const ESTADO: Record<EstadoHorario, { sigla: string; nome: string; cls: string }
   bloqueado: { sigla: "bloq.", nome: "Bloqueado", cls: "bg-slate-200 text-slate-700" },
   deslocamento: { sigla: "viag.", nome: "Deslocamento", cls: "bg-violet-100 text-violet-900" },
 };
+const CORES_AREA: Cor[] = ["laranja", "azul", "ambar", "violeta", "ciano", "verde"];
+const CARTAO = "min-w-0 rounded-xl border border-slate-200 bg-white p-4";
 const FUNCAO: Record<string, string> = { gestor: "Gestor", gerente: "Gerente", atendente: "Atendente" };
 
 /** Gestão da unidade: o dia da operação, a equipe e o que precisa ser resolvido. */
@@ -54,7 +56,11 @@ export function DashGerente() {
   const cobrancas = state.fin.recebiveis.filter((x) => !x.cancelado && !x.substituidoPor && x.vencimento < HOJE && x.valorCents - x.pagoCents > 0 && (!unidade || x.unidade === unidade)).length;
   const nome = eu?.nome.split(" ")[0] ?? "";
   const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  const ind = (id: string) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={() => setAberto(id)} />;
+  const prop = proporcoesFinanceiras(state, p, HOJE, unidade);
+  const ind = (id: string, cor: Cor, icone: string, anel?: { pct: number | null; legenda: string }) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={() => setAberto(id)} cor={cor} icone={icone} anel={anel} />;
+  const parte = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null);
+  const horariosDoDia = agenda.mapa.reduce((a, v) => a + v.horarios.length, 0);
+  const maxArea = Math.max(1, ...areas.map((a) => a.total));
   const mediaAbertas = equipe.length ? equipe.reduce((a, x) => a + x.abertas, 0) / equipe.length : 0;
   const sobrecarregado = (x: (typeof equipe)[number]) => x.atrasadas >= 3 || (x.abertas >= 6 && x.abertas > mediaAbertas * 1.5);
 
@@ -65,30 +71,30 @@ export function DashGerente() {
         {barra}
       </CabecalhoPainel>
 
-      <Secao id="m-resumo" titulo={p.id === "hoje" ? "Hoje na unidade" : p.rotulo}>
-        <FaixaMetricas>
-          {ind("vendas")}{ind("recebimentos")}{ind("matriculas")}
-          <Metrica rotulo="Orçamentos em aberto" valor={String(orcAbertos)} nota="aguardando o cliente" onAbrir={() => irPara("orcamentos")} rotuloAbrir="Abrir orçamentos" />
-          <Metrica rotulo="Aulas de hoje" valor={String(agenda.aulas)} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
-          <Metrica rotulo="Pendências urgentes" valor={String(urgentes)} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias")} rotuloAbrir="Abrir as pendências" />
+      <Secao id="m-resumo" titulo={p.id === "hoje" ? "Hoje na unidade" : p.rotulo} sub={`Comparando com ${ant.rotulo}. Meta e aulas usam sempre o mês e o dia de hoje.`} solta>
+        <FaixaMetricas colunas="lg:grid-cols-3">
+          {ind("vendas", "laranja", "shopping-bag", { pct: meta?.pct ?? null, legenda: "da meta deste mês" })}
+          {ind("recebimentos", "azul", "wallet", { pct: prop.parcelasPagasPct, legenda: "das parcelas vencidas no período já pagas" })}
+          {ind("matriculas", "verde", "users")}
+          <Metrica rotulo="Orçamentos em aberto" cor="violeta" icone="receipt" valor={String(orcAbertos)} nota="aguardando o cliente" onAbrir={() => irPara("orcamentos")} rotuloAbrir="Abrir orçamentos" />
+          <Metrica rotulo="Aulas de hoje" cor="ciano" icone="calendar" valor={String(agenda.aulas)} anel={{ pct: parte(agenda.realizadas, agenda.aulas), legenda: "já feitas" }} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
+          <Metrica rotulo="Pendências urgentes" cor="vermelho" icone="bell" valor={String(urgentes)} anel={{ pct: parte(urgentes, pend.length), legenda: "das pendências abertas" }} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias")} rotuloAbrir="Abrir as pendências" />
         </FaixaMetricas>
-        <div className="mt-3"><FaixaMetricas colunas={podeEnvelopes ? "sm:grid-cols-4" : "sm:grid-cols-3"}>
-          <Metrica rotulo="Horários vagos hoje" valor={String(agenda.horariosLivres)} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
-          <Metrica rotulo="Exames a registrar" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames")} rotuloAbrir="Abrir exames" />
-          <Metrica rotulo="Cobranças em atraso" valor={String(cobrancas)} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro")} rotuloAbrir="Abrir o financeiro" />
-          {podeEnvelopes && <Metrica rotulo="Envelopes a conferir" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />}
+        <div className="mt-3"><FaixaMetricas colunas={podeEnvelopes ? "lg:grid-cols-4" : "lg:grid-cols-3"}>
+          <Metrica rotulo="Horários vagos hoje" cor="verde" icone="calendar" valor={String(agenda.horariosLivres)} anel={{ pct: parte(agenda.horariosLivres, horariosDoDia), legenda: "da grade de hoje" }} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
+          <Metrica rotulo="Exames a registrar" cor="ambar" icone="clipboard-check" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames")} rotuloAbrir="Abrir exames" />
+          <Metrica rotulo="Cobranças em atraso" cor="vermelho" icone="banknote" valor={String(cobrancas)} anel={{ pct: prop.vencidoPct, legenda: "do valor em aberto já venceu" }} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro")} rotuloAbrir="Abrir o financeiro" />
+          {podeEnvelopes && <Metrica rotulo="Envelopes a conferir" cor="laranja" icone="clipboard-check" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />}
         </FaixaMetricas></div>
-        <p className="mt-2 text-xs text-slate-500">Comparando com {ant.rotulo}. Meta e aulas usam sempre o mês e o dia de hoje.</p>
       </Secao>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Secao id="m-meta" titulo="Meta da unidade (mês)">
           <Superficie>
             {meta ? (
               <>
-                <p className="flex items-baseline gap-2"><span className="text-3xl font-semibold tabular-nums">{pctTxt(meta.pct)}</span><span className="text-sm text-slate-600">de {brl(meta.metaCents)}</span></p>
-                <div className="mt-2"><Barra pct={meta.pct} rotulo="Progresso da meta da unidade" tom={meta.pct >= 100 ? "ok" : "marca"} /></div>
-                <p className="mt-2 text-sm text-slate-600">Vendido {brl(meta.vendidoCents)}. Faltam {brl(meta.restanteCents)} em {meta.diasUteisRestantes} dia(s) útil(eis){meta.ritmoNecessarioCents ? `, cerca de ${brl(meta.ritmoNecessarioCents)} por dia` : ""}.</p>
+                <div className="flex items-center gap-4"><Anel pct={meta.pct} cor={meta.pct >= 100 ? "verde" : "laranja"} tamanho={104} /><p><span className="block text-2xl font-bold tabular-nums text-slate-900">{pctTxt(meta.pct)}</span><span className="text-sm text-slate-600">de {brl(meta.metaCents)}</span></p></div>
+                <p className="mt-3 text-sm text-slate-600">Vendido {brl(meta.vendidoCents)}. Faltam {brl(meta.restanteCents)} em {meta.diasUteisRestantes} dia(s) útil(eis){meta.ritmoNecessarioCents ? `, cerca de ${brl(meta.ritmoNecessarioCents)} por dia` : ""}.</p>
               </>
             ) : <Vazio>A meta desta unidade ainda não foi definida pelo gestor.</Vazio>}
           </Superficie>
@@ -115,7 +121,7 @@ export function DashGerente() {
       </div>
 
       <Secao id="m-equipe" titulo="Equipe" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Redistribuir tarefas</button>}>
-        <Superficie className="!p-0">
+        <Superficie className="-mx-4 sm:-mx-5">
           {equipe.length === 0 ? <div className="p-4"><Vazio>Nenhum funcionário ativo nesta unidade.</Vazio></div> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left text-sm">
@@ -126,7 +132,7 @@ export function DashGerente() {
                       <td className="px-4 py-2.5"><span className="font-medium text-slate-900">{x.nome}</span> <span className="text-xs text-slate-500">{FUNCAO[x.cargo] ?? x.cargo}</span></td>
                       <td className="px-2">{x.vendas}</td><td className="px-2 text-right">{brl(x.vendidoCents)}</td><td className="px-2 text-right">{x.abertas}</td>
                       <td className={`px-2 text-right ${x.atrasadas ? "font-semibold text-red-700" : ""}`}>{x.atrasadas}</td>
-                      <td className="px-4 text-right text-xs">{sobrecarregado(x) ? <span className="font-semibold text-amber-800">muitas tarefas</span> : <span className="text-slate-500">normal</span>}</td>
+                      <td className="px-4 text-right"><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${sobrecarregado(x) ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{sobrecarregado(x) ? "muitas tarefas" : "normal"}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -137,22 +143,25 @@ export function DashGerente() {
         <p className="mt-2 text-xs text-slate-500">As vendas são de quem conduziu a negociação. O sistema não mede presença nem produtividade por quantidade de tarefas; “muitas tarefas” só avisa quando há 3 ou mais atrasadas, ou bem mais abertas que a média da equipe.</p>
       </Secao>
 
-      <Secao id="m-supervisao" titulo="O que precisa ser resolvido">
-        {areas.length === 0 ? <Superficie><Vazio>Nenhuma pendência aberta. Bom trabalho!</Vazio></Superficie> : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <Secao id="m-supervisao" titulo="O que precisa ser resolvido" solta>
+        {areas.length === 0 ? <div className={CARTAO}><Vazio>Nenhuma pendência aberta. Bom trabalho!</Vazio></div> : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className={`${CARTAO} md:col-span-2 xl:col-span-3`}><h3 className="mb-3 text-sm font-semibold text-slate-900">Pendências por área</h3><div className="grid gap-x-8 gap-y-3 md:grid-cols-2 [&_ul]:contents">
+              <BarrasCor itens={areas.map((a, n) => ({ id: a.area, cor: CORES_AREA[n % CORES_AREA.length], rotulo: a.area, meio: a.atrasadas ? `${a.atrasadas} atrasada(s)` : undefined, valor: String(a.total), pct: (a.total / maxArea) * 100 }))} />
+            </div></div>
             {areas.map((a) => (
-              <Superficie key={a.area}>
+              <div key={a.area} className={CARTAO}>
                 <h3 className="mb-1 flex items-baseline justify-between text-sm font-semibold text-slate-900"><span>{a.area}</span><span className="tabular-nums text-slate-600">{a.total}{a.atrasadas ? <span className="ml-1 text-xs font-semibold text-red-700"> · {a.atrasadas} atrasada(s)</span> : null}</span></h3>
                 <ListaCurta itens={a.itens} inicial={2} passo={4} vazio="" render={(x) => (
                   <LinhaItem key={x.id} rotulo={`${x.titulo}. Abrir`} principal={x.titulo} secundario={`${state.funcionarios.find((f) => f.id === x.responsavelId)?.nome.split(" ")[0] ?? "—"} · prazo ${dm(x.prazo)}`} onClick={() => (x.alunoId ? abrirFicha(x.alunoId) : irPara("pendencias"))} direita={x.prazo < HOJE ? <span className="text-xs font-semibold text-red-700">atrasada</span> : undefined} />
                 )} />
-              </Superficie>
+              </div>
             ))}
           </div>
         )}
       </Secao>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Secao id="m-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<span className="flex items-center gap-2"><BotaoEncaixe unidade={unidade} /><button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button></span>}>
           <Superficie>
             <p className="mb-3 text-sm text-slate-600">{agenda.aulas} aula(s): {agenda.realizadas} feita(s), {agenda.restantes} por fazer, {agenda.canceladas} cancelada(s), {agenda.faltas} falta(s). {agenda.horariosLivres} horário(s) livre(s).</p>
