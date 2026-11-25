@@ -94,6 +94,20 @@ describe("orçamento sem CPF", () => {
   });
 });
 
+describe("campos obrigatórios e validade", () => {
+  it("unidade e origem são obrigatórias, e a validade padrão é de 3 dias sem nascer avisando", () => {
+    expect(falha(criarOrcamentoDireto(limpo(), { ...pessoa, unidade: "" }, dados()))).toContain("unidade");
+    expect(falha(criarOrcamentoDireto(limpo(), { ...pessoa, origem: "" }, dados()))).toContain("soube");
+    expect(regrasComerciais(limpo())).toMatchObject({ validadeDias: 3, alertaVencimentoDias: 1 });
+    const r = criarOrcamentoDireto(limpo(), pessoa, dados({ validade: "2026-11-21" }));
+    const s = apresentar(ok(r), (r as { id: string }).id);
+    expect(validadeDe(s, s.orcamentos[0].versoes[0], H)).toBe("vigente");
+    expect(validadeDe(s, s.orcamentos[0].versoes[0], "2026-11-20")).toBe("proxima");
+    expect(todasPendencias(s, H).some((p) => p.id === `auto:orc:${s.orcamentos[0].id}`)).toBe(false);
+    expect(todasPendencias(s, "2026-11-20").some((p) => p.id === `auto:orc:${s.orcamentos[0].id}`)).toBe(true);
+  });
+});
+
 describe("versões, validade e aceite", () => {
   it("três versões = uma oportunidade, uma vigente, potencial sem somar revisões", () => {
     const a = comOrcamento();
@@ -138,7 +152,7 @@ describe("versões, validade e aceite", () => {
     expect(falha(aprovarProposta(s, a.orcId, { usuarioId: ATD, hoje: "2027-01-10" }))).toContain("vencida");
     const aprovada = aprovar(s, a.orcId);
     expect(falha(converter(aprovada, a.orcId, { hoje: "2027-01-10" }))).toContain("vencido");
-    expect(validadeDe(s, s.orcamentos[0].versoes[0], "2026-12-15")).toBe("proxima");
+    expect(validadeDe(s, s.orcamentos[0].versoes[0], "2026-12-17")).toBe("proxima");
     const nova = ok(revisarProposta(s, a.orcId, { ...dados({ validade: "2027-02-10", hoje: "2027-01-10" }), leadId: a.leadId, motivo: "Revalidação", usuarioId: ATD }));
     expect(nova.orcamentos[0].versoes).toHaveLength(2);
   });

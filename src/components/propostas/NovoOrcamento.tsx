@@ -30,7 +30,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const [p, setP] = useState({
     nome: deLead?.nome ?? "", cpf: deLead?.cpf ? maskCpf(deLead.cpf) : "", email: deLead?.email ?? "", whatsapp: deLead?.whatsapp ?? "", telefone: deLead?.telefone ?? "",
-    unidade: deLead?.unidade ?? state.funcionarios.find((f) => f.id === u.id)?.unidade ?? unidadesLista(state)[0]?.id ?? "", origem: deLead?.origem ?? "Fachada", indicadoPor: deLead?.indicadoPor ?? "", obs: "",
+    unidade: deLead?.unidade ?? "", origem: deLead?.origem ?? "", indicadoPor: deLead?.indicadoPor ?? "", obs: "",
   });
   const [cond, setCond] = useState({
     validade: anterior && anterior.validade >= HOJE ? anterior.validade : validadePadrao, desconto: anterior ? toInput(anterior.descontoCents) : "",
@@ -73,7 +73,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
     onPronto(ligado, "Orçamento criado e já está no acompanhamento. Envie ao cliente.");
   };
 
-  const pode = itens.length > 0 && (revisao ? motivo.trim().length >= 3 : p.nome.trim().length >= 3 && (p.cpf === "" || p.cpf.length >= 14) && p.whatsapp.replace(/\D/g, "").length >= 10);
+  const pode = itens.length > 0 && (revisao ? motivo.trim().length >= 3 : p.nome.trim().length >= 3 && (p.cpf === "" || p.cpf.length >= 14) && !!p.unidade && !!p.origem && p.whatsapp.replace(/\D/g, "").length >= 10);
 
   return (
     <Card title={revisao ? `Nova versão do orçamento ${revisao.id}` : "Cadastro de orçamento"} action={<button type="button" className={btn2Cls} onClick={onCancelar}>Voltar</button>}>
@@ -93,7 +93,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
           <div className="grid gap-3 md:grid-cols-3">
             <label className="block"><span className={rotulo}>Celular / WhatsApp *</span><input className={inputCls} {...attrsTelefone} value={p.whatsapp} onChange={(e) => setP({ ...p, whatsapp: maskTelefone(e.target.value) })} /></label>
             <label className="block"><span className={rotulo}>Telefone (opcional)</span><input className={inputCls} {...attrsTelefone} value={p.telefone} onChange={(e) => setP({ ...p, telefone: maskTelefone(e.target.value) })} /></label>
-            <label className="block"><span className={rotulo}>Unidade</span><select className={inputCls} value={p.unidade} disabled={!!leadId} onChange={(e) => setP({ ...p, unidade: e.target.value })}>{unidadesLista(state).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+            <label className="block"><span className={rotulo}>Unidade *</span><select className={inputCls} required value={p.unidade} disabled={!!leadId} onChange={(e) => setP({ ...p, unidade: e.target.value })}><option value="" disabled>Selecione</option>{unidadesLista(state).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
           </div>
           {conhecida && (conhecida.aluno || conhecida.leads.length > 0) && (
             <div role="status" className="rounded-xl bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
@@ -112,7 +112,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
             <span className={rotulo}>Serviço pretendido *</span>
             <div className="flex gap-2">
               <select className={inputCls} value={escolhido} onChange={(e) => setEscolhido(e.target.value)} aria-label="Serviço pretendido">
-                <option value="">&lt;selecione&gt;</option>
+                <option value="">Selecione</option>
                 {(["pacote", "avulso", "taxa"] as const).map((g) => (
                   <optgroup key={g} label={g === "pacote" ? "Pacotes de serviço" : g === "avulso" ? "Itens de serviço" : "Taxas estaduais"}>
                     {itensAtivos(state).filter((c) => c.grupo === g).map((c) => <option key={c.id} value={c.id}>{c.nome.toUpperCase()}{c.categoria ? ` / Categoria: ${c.categoria}` : ""}</option>)}
@@ -122,7 +122,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
               <button type="button" className={btnCls} disabled={!escolhido} onClick={() => { setQtd(escolhido, (itens.find((i) => i.itemId === escolhido)?.qtd ?? 0) + 1); setEscolhido(""); }}>Adicionar</button>
             </div>
           </div>
-          {!revisao && <label className="block"><span className={rotulo}>Como soube do CFC</span><select className={inputCls} value={p.origem} disabled={!!leadId} onChange={(e) => setP({ ...p, origem: e.target.value })}>{[...new Set([p.origem, ...ORIGENS])].map((o) => <option key={o}>{o}</option>)}</select></label>}
+          {!revisao && <label className="block"><span className={rotulo}>Como soube do CFC *</span><select className={inputCls} required value={p.origem} disabled={!!leadId} onChange={(e) => setP({ ...p, origem: e.target.value })}><option value="" disabled>Selecione</option>{[...new Set([p.origem, ...ORIGENS])].filter(Boolean).map((o) => <option key={o}>{o}</option>)}</select></label>}
         </div>
         {!revisao && indicacao && <label className="block"><span className={rotulo}>Quem indicou</span><input className={inputCls} maxLength={60} value={p.indicadoPor} onChange={(e) => setP({ ...p, indicadoPor: e.target.value })} /></label>}
 
@@ -163,6 +163,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
           <div><p className="text-2xl font-bold tabular-nums">{brl(calc.total)}</p><p className="text-xs text-slate-500">{itens.length === 0 ? "Escolha o serviço pretendido" : `${itens.reduce((a, i) => a + i.qtd, 0)} item(ns)${calc.taxas ? ` · inclui ${brl(calc.taxas)} de taxas` : ""}`}</p></div>
+          {!revisao && !pode && itens.length > 0 && <p className="ml-auto text-xs text-slate-600">Preencha os campos com * para salvar.</p>}
           <button type="button" className={btnCls} disabled={!pode} onClick={salvar}>{revisao ? "Salvar nova versão" : "Novo orçamento"}</button>
         </div>
       </div>

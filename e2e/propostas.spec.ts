@@ -4,6 +4,8 @@ import { abrir, comDemo, estado } from "./util";
 test.beforeEach(async ({ page }) => { await comDemo(page); });
 
 const emDias = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+/** Data do computador (a mesma conta do sistema), sem virar o dia por causa do fuso. */
+const diaLocal = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 type Lead = { id: string; nome: string; etapa: string; proximoContato?: string; desfecho?: { tipo: string; motivo?: string } };
 type Orc = { id: string; leadId: string; status: string; versoes: unknown[]; vendaId?: string };
 
@@ -14,6 +16,12 @@ async function novoOrcamento(page: Page, nome: string, servico: RegExp | string,
   await page.getByLabel(/Nome do aluno/).fill(nome);
   await page.getByLabel(/CPF/).fill(cpf);
   await page.getByLabel(/Celular/).fill("33999990000");
+  // validade já vem preenchida com 3 dias; unidade e origem começam sem escolha
+  await expect(page.getByLabel(/Data de validade/)).toHaveValue(diaLocal(3));
+  await expect(page.getByLabel("Unidade *")).toHaveValue("");
+  await expect(page.getByLabel("Como soube do CFC *")).toHaveValue("");
+  await page.getByLabel("Unidade *").selectOption({ index: 1 });
+  await page.getByLabel("Como soube do CFC *").selectOption({ label: "Instagram" });
   await page.getByLabel(/Data de validade/).fill(emDias(20));
   const lista = page.getByLabel(/Serviço pretendido/);
   const valor = await lista.locator("option").filter({ hasText: servico }).first().getAttribute("value");

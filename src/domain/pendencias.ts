@@ -3,6 +3,7 @@
 import { addDays } from "../lib/money";
 import { abertoRecebivel, gavetaDoCaixa, pendenteDe, TOLERANCIA_ATRASO_DIAS } from "./finance";
 import { envelopesPendentes } from "./conferencia";
+import { regrasComerciais } from "./propostas";
 import type { HistoricoPend, PendenciaManual, PrioridadePend, Resultado, State, Tratativa } from "./types";
 
 /** Uma parcela vencida que gerou a pendência de cobrança (mostrada na própria pendência, para conferir). */
@@ -66,7 +67,7 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
   for (const o of s.orcamentos) {
     const v = o.versoes[o.versoes.length - 1];
     const aprovado = o.status === "aprovado";
-    if (!aprovado && ((o.status !== "enviado" && o.status !== "negociacao") || v.validade > addDays(hoje, 3))) continue;
+    if (!aprovado && ((o.status !== "enviado" && o.status !== "negociacao") || v.validade > addDays(hoje, regrasComerciais(s).alertaVencimentoDias))) continue;
     const l = s.leads.find((x) => x.id === o.leadId);
     if (l?.etapa === "convertido" || l?.etapa === "perdido") continue;
     add({ id: `auto:orc:${o.id}`, titulo: aprovado ? `Converter em venda o orçamento ${o.id}` : `Orçamento ${o.id} perto de vencer`, descricao: l?.nome, unidade: l?.unidade ?? "Empresa", responsavelId: resp(l?.acompanhaPorId ?? o.responsavelId), prazo: aprovado ? o.atualizadoEm ?? hoje : v.validade, prioridade: aprovado || v.validade < hoje ? "alta" : "media", modulo: "orcamentos", leadId: o.leadId });

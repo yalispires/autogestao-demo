@@ -104,3 +104,5 @@ Dos 25 cenários pedidos: 1–21, 23 e 25 têm teste automatizado (domínio e/ou
 - Conversão por categoria, unidade, responsável e origem aparece em tabela, não em gráfico.
 
 - CPF passou a ser opcional no orçamento (pedido do dono, 25/11/2026). Se informado, precisa ser válido. Continua obrigatório na venda e na matrícula.
+
+- Unidade e "Como soube do CFC" obrigatórias no orçamento, começando em "Selecione" (quando o orçamento sai de uma negociação, vêm dela). Validade padrão: 3 dias, editável. O aviso de vencimento passou de 5 para 1 dia antes, para propostas novas não nascerem avisando.

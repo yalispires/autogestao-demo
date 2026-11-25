@@ -21,6 +21,8 @@ export function criarOrcamentoDireto(s: State, p: PessoaOrcamento, d: Omit<Dados
   if (dig(p.cpf) && !cpfValido(p.cpf)) return erro("CPF inválido (confira os 11 dígitos) ou deixe em branco.");
   if (p.email && !/^\S+@\S+\.\S+$/.test(p.email)) return erro("E-mail inválido.");
   if (dig(p.whatsapp).length < 10) return erro("Celular/WhatsApp inválido (com DDD).");
+  if (!p.unidade) return erro("Selecione a unidade.");
+  if (!p.origem) return erro("Selecione como a pessoa soube do CFC.");
   if (!d.validade || d.validade < d.hoje) return erro("A data de validade não pode estar no passado.");
 
   const exist = s.leads.find((l) => dig(l.whatsapp) === dig(p.whatsapp) && l.etapa !== "perdido" && l.etapa !== "convertido" && (!p.outraNegociacao || l.categoria === p.categoria));

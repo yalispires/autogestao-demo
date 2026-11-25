@@ -32,6 +32,8 @@ test("orçamento: cadastra com CPF válido e aparece na lista", async ({ page })
   await page.getByLabel(/Nome do aluno/).fill("Teste Automatizado");
   await page.getByLabel(/CPF/).fill("52998224725");
   await page.getByLabel(/Celular/).fill("33999990000");
+  await page.getByLabel("Unidade *").selectOption({ index: 1 });
+  await page.getByLabel("Como soube do CFC *").selectOption({ label: "Instagram" });
   await page.getByLabel(/Data de validade/).fill("2026-12-31");
   await page.getByLabel(/Serviço pretendido/).selectOption({ index: 1 });
   await page.getByRole("button", { name: "Adicionar" }).click();
@@ -47,6 +49,8 @@ test("orçamento recusa CPF inválido", async ({ page }) => {
   await page.getByLabel(/Nome do aluno/).fill("CPF Errado");
   await page.getByLabel(/CPF/).fill("11111111111");
   await page.getByLabel(/Celular/).fill("33999990000");
+  await page.getByLabel("Unidade *").selectOption({ index: 1 });
+  await page.getByLabel("Como soube do CFC *").selectOption({ label: "Instagram" });
   await page.getByLabel(/Data de validade/).fill("2026-12-31");
   await page.getByLabel(/Serviço pretendido/).selectOption({ index: 1 });
   await page.getByRole("button", { name: "Adicionar" }).click();

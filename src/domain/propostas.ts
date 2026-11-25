@@ -35,7 +35,7 @@ export type ResultadoContato = (typeof RESULTADOS)[number]["id"];
 
 // ---------------- Regras configuráveis ----------------
 export const MOTIVOS_PADRAO = ["Preço acima do esperado", "Condições de pagamento", "Fechou com concorrente", "Desistiu da habilitação", "Horários incompatíveis", "Serviço indisponível", "Preferiu outra localização", "Adiou a contratação", "Outro motivo"];
-export const REGRAS_PADRAO: RegrasComercial = { validadeDias: 30, retornoDias: [1, 3, 7], alertaVencimentoDias: 5, paradoDias: 7, motivosPerda: MOTIVOS_PADRAO, atendenteVe: "unidade" };
+export const REGRAS_PADRAO: RegrasComercial = { validadeDias: 3, retornoDias: [1, 3, 7], alertaVencimentoDias: 1, paradoDias: 7, motivosPerda: MOTIVOS_PADRAO, atendenteVe: "unidade" };
 export const regrasComerciais = (s: State): RegrasComercial => ({ ...REGRAS_PADRAO, ...s.config.comercial });
 export function definirRegrasComerciais(s: State, d: RegrasComercial, usuarioId: string, hoje: string): Resultado {
   if (!ehGerencia(s, usuarioId)) return erro("Só gestor ou gerente altera as regras comerciais.");
