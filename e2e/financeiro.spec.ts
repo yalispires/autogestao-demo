@@ -126,7 +126,8 @@ async function receberEmDinheiro(page: import("@playwright/test").Page) {
 
 test("caixa: atendente recebe, faz sangria sem fechar o caixa e continua recebendo; o gestor vê o envelope para conferir", async ({ page }) => {
   await abrir(page, "/atendente/painel");
-  await page.getByRole("navigation", { name: "Ações rápidas" }).getByRole("button", { name: "Receber pagamento" }).click();
+  await page.getByRole("button", { name: "Ações rápidas", exact: true }).click();
+  await page.getByRole("list", { name: "Ações rápidas" }).getByRole("button", { name: "Receber pagamento" }).click();
   await receberEmDinheiro(page);
   await expect.poll(async () => (await estado(page)).fin.movimentos.at(-1).confirmado).toBe(true);
   const antes = (await estado(page)).fin.movimentos.length;

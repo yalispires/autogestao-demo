@@ -16,7 +16,7 @@ import { faltasECancelamentos } from "@/domain/pedagogico";
 import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { addDays, brl, parseBrl, toInput } from "@/lib/money";
-import { Alerta, Barra, BarrasCor, CabecalhoPainel, AcoesRapidas, Destaques, FaixaMetricas, ListaCurta, LinhaItem, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
+import { Alerta, Barra, BarrasCor, CabecalhoPainel, Destaques, FaixaMetricas, ListaCurta, LinhaItem, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
 import { GraficoFinanceiro } from "./GraficoFinanceiro";
 
 const CORES_SERIE: Cor[] = ["laranja", "azul", "verde", "violeta", "ambar", "ciano"];
@@ -145,7 +145,6 @@ export function DashGestor() {
   return (
     <div className="space-y-4">
       <CabecalhoPainel titulo="Visão geral" saudacao={`${saudacao}, ${nome}`} contexto={`${state.cadastro.empresa?.nome ? `${state.cadastro.empresa.nome} · ` : ""}${dia}`}>
-        <AcoesRapidas perfil="gestor" />
         {barra}
         <p className="text-xs text-slate-500">Comparando com {ant.rotulo}. Nada aqui é lucro: só vendas, caixa e competência.</p>
       </CabecalhoPainel>

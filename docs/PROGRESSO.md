@@ -618,3 +618,12 @@ Referência enviada pelo dono (painel de funil em fundo escuro). Vale só para o
 - Gerente: mesmos cartões, pendências por área em barras e situação da equipe em selo.
 - Atendente: meta, caixa em barras por forma de pagamento e resultados logo abaixo dos números.
 - Novo cálculo testado: `proporcoesFinanceiras` em `domain/dashboards.ts`.
+
+## Ajuste dos painéis: tema claro (25/11/2026)
+
+Substitui o fundo escuro do registro anterior, a pedido do dono. O desenho dos blocos continua o mesmo.
+
+- Fundo do sistema branco; cartões dos três painéis em off-white `#E1D8C4`. Textos e cores dos gráficos escurecidos para continuar legíveis. Classe `.painel-inicial` em `globals.css`.
+- Cabeçalho do painel virou uma faixa laranja com o título e a saudação, nos mesmos tamanhos de letra.
+- A fileira de atalhos saiu dos três painéis; as mesmas ações estão no botão flutuante (+), presente em todas as telas.
+- Dica: se uma mudança em `globals.css` não aparecer no servidor local, pare o servidor, apague `.next/dev/cache` e inicie de novo.

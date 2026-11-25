@@ -15,7 +15,7 @@ import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
 import { MinhaMeta } from "./QuadroMeta";
-import { AcoesRapidas, Anel, Barra, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
+import { Anel, Barra, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
 
 type Filtro = "todas" | "hoje" | "atrasadas" | "comercial" | "cobrancas" | "documentacao";
 const FILTROS: { id: Filtro; label: string }[] = [{ id: "todas", label: "Todas" }, { id: "hoje", label: "Para hoje" }, { id: "atrasadas", label: "Atrasadas" }, { id: "comercial", label: "Comercial" }, { id: "cobrancas", label: "Cobranças" }, { id: "documentacao", label: "Documentação" }];
@@ -68,9 +68,7 @@ export function DashAtendente() {
 
   return (
     <div className="space-y-6">
-      <CabecalhoPainel titulo="Meu dia" saudacao={`${saudacao}, ${nome}`} contexto={`${unidade ? unidade.replace("Unidade ", "") : "Empresa"} · ${dia}${caixa ? ` · caixa com ${brl(gavetaDoCaixa(state, caixa.id))}` : ""}`}>
-        <AcoesRapidas perfil="atendente" grande />
-      </CabecalhoPainel>
+      <CabecalhoPainel titulo="Meu dia" saudacao={`${saudacao}, ${nome}`} contexto={`${unidade ? unidade.replace("Unidade ", "") : "Empresa"} · ${dia}${caixa ? ` · caixa com ${brl(gavetaDoCaixa(state, caixa.id))}` : ""}`} />
 
       <Secao id="a-atividades" titulo="Minhas atividades" solta>
         <FaixaMetricas colunas="lg:grid-cols-3 xl:grid-cols-5">

@@ -2,7 +2,7 @@
 
 :root {
   color-scheme: light;
-  --fundo: #f6f5f3;
+  --fundo: #ffffff;
   --tinta: #1c1917;
   --marca: #ea580c;
 }
@@ -34,63 +34,37 @@ tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
 @media (prefers-reduced-motion: reduce) { .anim-barra, .anim-surgir { animation: none !important; } }
 
 
-/* Painéis iniciais (gestor, gerente, atendente): tema escuro. Redefinir as variáveis de cor aqui faz todos os
-   componentes de dentro (listas, filtros, gavetas) acompanharem, sem mudar o resto do sistema. */
-.painel-escuro {
-  color-scheme: dark;
-  --color-white: #131a2a;
-  --color-slate-50: #192235;
-  --color-slate-100: #222c42;
-  --color-slate-200: #253048;
-  --color-slate-300: #37445f;
-  --color-slate-400: #7886a3;
-  --color-slate-500: #8f9cb8;
-  --color-slate-600: #abb7cf;
-  --color-slate-700: #c9d2e4;
-  --color-slate-800: #e1e7f3;
-  --color-slate-900: #f5f7fc;
-  --color-orange-50: #2a1c14;
-  --color-orange-100: #3a2415;
-  --color-orange-200: #6b3a17;
-  --color-orange-300: #a4541a;
-  --color-orange-700: #ff8a3d;
-  --color-orange-800: #ffa566;
-  --color-orange-900: #ffc499;
-  --color-emerald-50: #0f2a22;
-  --color-emerald-100: #123528;
-  --color-emerald-200: #1d5a41;
-  --color-emerald-700: #2fd478;
-  --color-emerald-800: #6ee7a8;
-  --color-emerald-900: #a7f3cb;
-  --color-red-50: #2c161a;
-  --color-red-200: #6b252a;
-  --color-red-700: #ff6b57;
-  --color-red-800: #ff9284;
-  --color-red-900: #ffc1b8;
-  --color-amber-50: #2b2212;
-  --color-amber-100: #38290f;
-  --color-amber-200: #6a4d10;
-  --color-amber-700: #ffb81f;
-  --color-amber-800: #ffcc57;
-  --color-amber-900: #ffe09a;
-  --color-sky-50: #10243a;
-  --color-sky-100: #12304d;
-  --color-sky-200: #1d4a75;
-  --color-sky-900: #a9d8ff;
-  --color-violet-100: #291d45;
-  --color-violet-900: #d3c0ff;
-  --serie-laranja: #ff6b0a;
-  --serie-azul: #1e90ff;
-  --serie-verde: #16c964;
-  --serie-ambar: #ffab00;
-  --serie-violeta: #a95bf7;
-  --serie-ciano: #38c6f4;
-  --serie-vermelho: #ff4d33;
-  --serie-cinza: #8f9cb8;
-  background: #0a0f1c;
-  color: #f5f7fc;
+/* Painéis iniciais (gestor, gerente, atendente): página branca e cartões em off-white (pedido do dono), para combinar
+   com o laranja da marca. Redefinir as variáveis de cor aqui faz listas, filtros e gavetas acompanharem. Os cinzas
+   viram tons quentes e escuros para o texto continuar legível em cima do off-white. */
+.painel-inicial {
+  --color-white: #e1d8c4;
+  --color-slate-50: #ece6d7;
+  --color-slate-100: #cbbfa5;
+  --color-slate-200: #cfc4ab;
+  --color-slate-300: #b3a588;
+  --color-slate-400: #655d4f;
+  --color-slate-500: #4d463a;
+  --color-slate-600: #3f392f;
+  --color-slate-700: #302b23;
+  --color-slate-800: #221e18;
+  --color-slate-900: #15120d;
+  --color-orange-50: #ede3cf;
+  --color-orange-700: #8f3305;
+  --color-emerald-700: #05603f;
+  --color-red-700: #9f1717;
+  --color-amber-700: #7a4100;
+  /* tons escuros: os valores coloridos são texto sobre o off-white */
+  --serie-laranja: #a83c06;
+  --serie-azul: #174ea6;
+  --serie-verde: #0a653a;
+  --serie-ambar: #7d4e00;
+  --serie-violeta: #5b24b5;
+  --serie-ciano: #075c72;
+  --serie-vermelho: #a3201a;
+  --serie-cinza: #4d463a;
 }
-.painel-escuro .text-white { color: #fff; }
+.painel-inicial .text-white { color: #fff; }
 
 /* Imprimir o relatório do dia: só a área do relatório aparece. */
 @media print {

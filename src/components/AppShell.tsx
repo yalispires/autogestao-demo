@@ -118,7 +118,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
         </div>
       )}
 
-      <div className={`flex min-h-screen min-w-0 flex-1 flex-col ${painel ? "painel-escuro" : ""}`}>
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-slate-200 bg-slate-100 px-4 py-1 text-center text-[11px] text-slate-600">Versão de testes · dados salvos neste navegador · sem login real</div>
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-900/[0.06] bg-white/70 px-4 py-3 backdrop-blur-xl md:px-8">
           <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden" onClick={() => setGaveta(true)} aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
@@ -150,7 +150,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
             </Link>
           )}
         </header>
-        <main className={`mx-auto w-full flex-1 space-y-6 p-4 pb-32 md:pb-32 ${painel ? "max-w-[96rem] md:p-6" : "max-w-6xl md:p-8"}`}><Fragment key={`${pronto ? "dados" : "inicial"}:${path}`}>{children}</Fragment></main>
+        <main className={`mx-auto w-full flex-1 space-y-6 p-4 pb-32 md:pb-32 ${painel ? "painel-inicial max-w-[96rem] md:p-6" : "max-w-6xl md:p-8"}`}><Fragment key={`${pronto ? "dados" : "inicial"}:${path}`}>{children}</Fragment></main>
         {perfil.id === "instrutor" && (
           <nav aria-label="Menu do instrutor" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur md:hidden">
             {perfil.nav.map((n) => {

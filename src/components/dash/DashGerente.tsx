@@ -11,7 +11,7 @@ import { calcularPainel } from "@/domain/painel";
 import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
-import { AcoesRapidas, Anel, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
+import { Anel, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
 
 const ESTADO: Record<EstadoHorario, { sigla: string; nome: string; cls: string }> = {
   livre: { sigla: "livre", nome: "Livre", cls: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200" },
@@ -67,7 +67,6 @@ export function DashGerente() {
   return (
     <div className="space-y-6">
       <CabecalhoPainel titulo="Gestão da unidade" saudacao={`${saudacao}, ${nome}`} contexto={`${unidade ? unidade.replace("Unidade ", "") : "Todas as unidades"} · ${dia}`}>
-        <AcoesRapidas perfil="gerente" />
         {barra}
       </CabecalhoPainel>
 

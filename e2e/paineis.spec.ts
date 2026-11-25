@@ -32,7 +32,8 @@ test("ações rápidas continuam levando aos fluxos existentes nos três painéi
   for (const perfil of ["gestor", "gerente", "atendente"]) {
     for (const [nome, rota] of destinos) {
       await abrir(page, `/${perfil}/painel`);
-      await page.getByRole("navigation", { name: "Ações rápidas" }).getByRole("button", { name: nome }).click();
+      await page.getByRole("button", { name: "Ações rápidas", exact: true }).click();
+      await page.getByRole("list", { name: "Ações rápidas" }).getByRole("button", { name: nome }).click();
       await expect(page).toHaveURL(rota);
     }
   }
@@ -40,7 +41,8 @@ test("ações rápidas continuam levando aos fluxos existentes nos três painéi
 
 test("receber pagamento abre a busca de aluno no caixa; sem o atalho, a tela fica enxuta", async ({ page }) => {
   await abrir(page, "/atendente/painel");
-  await page.getByRole("navigation", { name: "Ações rápidas" }).getByRole("button", { name: "Receber pagamento" }).click();
+  await page.getByRole("button", { name: "Ações rápidas", exact: true }).click();
+  await page.getByRole("list", { name: "Ações rápidas" }).getByRole("button", { name: "Receber pagamento" }).click();
   await expect(page.getByRole("heading", { name: "Receber de um aluno" })).toBeVisible();
   await abrir(page, "/atendente/caixa");
   await expect(page.getByRole("heading", { name: "Receber de um aluno" })).toHaveCount(0);

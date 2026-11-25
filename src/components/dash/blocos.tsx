@@ -2,9 +2,6 @@
 import { useState, type ReactNode } from "react";
 import { Icone } from "@/components/Icone";
 import type { ResultadoIndicador } from "@/domain/painel";
-import { useIrPara } from "@/components/fase2/store";
-import { acoesDoPerfil } from "@/lib/menu";
-import type { PerfilId } from "@/lib/profiles";
 
 // Blocos compartilhados pelos três painéis iniciais (gestor, gerente, atendente). Mesmo desenho, conteúdos diferentes.
 
@@ -189,31 +186,13 @@ export function Barra({ pct, rotulo, tom = "marca" }: { pct: number; rotulo: str
   );
 }
 
-/** Ações rápidas existentes (as mesmas do botão flutuante e da busca global), em versão compacta. */
-export function AcoesRapidas({ perfil, grande = false }: { perfil: PerfilId; grande?: boolean }) {
-  const irPara = useIrPara();
-  const acoes = acoesDoPerfil(perfil);
-  return (
-    <nav aria-label="Ações rápidas" className={`flex flex-wrap ${grande ? "gap-2.5" : "gap-2"}`}>
-      {acoes.map((a) => (
-        <button key={a.id} type="button" onClick={() => irPara(a.slug, a.intencao)}
-          className={`inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${grande ? "px-3.5 py-2.5 text-sm" : "min-h-10 px-3 py-1.5 text-[13px] sm:min-h-0"}`}>
-          <Icone nome={a.icone} className={`shrink-0 text-orange-600 ${grande ? "h-[18px] w-[18px]" : "h-4 w-4"}`} />{a.label}
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-/** Cabeçalho do painel: título, saudação, contexto e (opcional) filtros. */
+/** Cabeçalho do painel: faixa de boas-vindas em laranja (título e saudação) e, abaixo, os filtros. */
 export function CabecalhoPainel({ titulo, saudacao, contexto, children }: { titulo: string; saudacao: string; contexto: string; children?: ReactNode }) {
   return (
     <header className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 text-balance">{titulo}</h1>
-          <p className="text-sm text-slate-500 first-letter:uppercase">{saudacao} · {contexto}</p>
-        </div>
+      <div className="rounded-xl bg-[#c2410c] px-5 py-4 text-[#fff]">
+        <h1 className="text-2xl font-extrabold tracking-tight text-balance">{titulo}</h1>
+        <p className="text-sm first-letter:uppercase"><strong className="font-bold">{saudacao}!</strong> {contexto}</p>
       </div>
       {children}
     </header>
