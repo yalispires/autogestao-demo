@@ -11,7 +11,7 @@ export const TITULO_GRUPO: Record<GrupoId, string> = {
 /** Cada tela pertence a um grupo e tem um ícone (nome do ícone na biblioteca). */
 export const META: Record<string, { grupo: GrupoId; icone: string }> = {
   painel: { grupo: "inicio", icone: "home" },
-  crm: { grupo: "atendimento", icone: "users" }, orcamentos: { grupo: "atendimento", icone: "file-text" },
+  orcamentos: { grupo: "atendimento", icone: "file-text" },
   matricula: { grupo: "atendimento", icone: "user-plus" }, "venda-rapida": { grupo: "atendimento", icone: "zap" }, vendas: { grupo: "gestao", icone: "file-signature" },
   alunos: { grupo: "alunos", icone: "graduation-cap" }, creditos: { grupo: "alunos", icone: "ticket" }, contratos: { grupo: "alunos", icone: "file-signature" },
   agenda: { grupo: "agenda", icone: "calendar" }, frota: { grupo: "agenda", icone: "car" }, exames: { grupo: "agenda", icone: "clipboard-check" },
@@ -79,7 +79,7 @@ export interface Acao { id: string; label: string; slug: string; intencao?: stri
 const EQUIPE: PerfilId[] = ["gestor", "gerente", "atendente"];
 /** Ações rápidas (botão flutuante e pesquisa global). */
 export const ACOES: Acao[] = [
-  { id: "orcamento", label: "Novo orçamento", slug: "orcamentos", icone: "file-text", perfis: EQUIPE },
+  { id: "orcamento", label: "Novo orçamento", slug: "orcamentos", intencao: "orcamentos:novo", icone: "file-text", perfis: EQUIPE },
   { id: "matricula", label: "Matrícula completa", slug: "matricula", icone: "graduation-cap", perfis: EQUIPE },
   { id: "venda-rapida", label: "Venda rápida", slug: "venda-rapida", icone: "zap", perfis: EQUIPE },
   { id: "agendar", label: "Agendar aula", slug: "agenda", intencao: "agenda:rapido", icone: "calendar-plus", perfis: EQUIPE },

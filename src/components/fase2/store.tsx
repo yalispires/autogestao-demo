@@ -27,7 +27,7 @@ interface Ctx {
   rascunho: Rascunho | null; setRascunho: (r: Rascunho | null) => void;
   /** Ficha de aluno aberta (pode ser aberta de qualquer tela, pela pesquisa global). */
   fichaAlunoId: string | null; setFichaAlunoId: (id: string | null) => void;
-  /** Intenção de uma ação rápida (ex.: "crm:novo"): a tela de destino abre o formulário certo. */
+  /** Intenção de uma ação rápida (ex.: "orcamentos:novo"): a tela de destino abre o formulário certo. */
   intencao: string | null; setIntencao: (i: string | null) => void;
 }
 const StoreCtx = createContext<Ctx | null>(null);

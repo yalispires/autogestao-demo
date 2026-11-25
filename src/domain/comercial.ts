@@ -29,7 +29,7 @@ export interface Funil { passos: PassoFunil[]; /** Orçamentos que viraram venda
 export function funilComercial(s: State, f: FiltroComercial): Funil {
   const leads = s.leads.filter((l) => dentro(entradaDoLead(l), f) && (!f.unidade || l.unidade === f.unidade));
   const orcs = s.orcamentos.filter((o) => { const l = leadDe(s, o); return dentro(primeiraVersao(o)?.criadoEm, f) && (!f.unidade || l?.unidade === f.unidade); });
-  const enviados = orcs.filter((o) => o.status !== "rascunho");
+  const enviados = orcs.filter((o) => o.status !== "rascunho" && o.status !== "indefinido" && o.status !== "cancelado");
   const aprovados = orcs.filter((o) => o.status === "aprovado" || o.status === "convertido");
   const convertidos = orcs.filter((o) => o.status === "convertido");
   const base = [

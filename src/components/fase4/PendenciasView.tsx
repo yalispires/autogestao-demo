@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Card, Chips, Mais, PageHeader, Secao } from "@/components/ui";
 import { CampoBusca } from "@/components/Busca";
-import { moverLead } from "@/domain/engine";
 import { aguardarRetorno, cancelarPendencia, concluirPendencia, criarPendencia, iniciarPendencia, pendenciasAguardando, registrarContatoLead, retomarPendencia, todasPendencias, transferirPendencia, type Pendencia } from "@/domain/pendencias";
 import { HOJE } from "@/domain/relogio";
 import type { PrioridadePend } from "@/domain/types";
@@ -45,7 +44,7 @@ export function PendenciasView() {
   const [novoLocal, setNovoLocal] = useState<boolean | null>(null);
   const novo = novoLocal ?? intencao === "pendencias:nova";
   const [nf, setNf] = useState({ titulo: "", resp: u.id, prazo: "1", prioridade: "media" as PrioridadePend, alunoId: "", descricao: "" });
-  const [acao, setAcao] = useState<{ id: string; tipo: "transferir" | "cancelar" | "aguardar" | "contato" | "perdido" } | null>(null);
+  const [acao, setAcao] = useState<{ id: string; tipo: "transferir" | "cancelar" | "aguardar" | "contato" } | null>(null);
   const [just, setJust] = useState("");
   const [dias, setDias] = useState("3");
   const [nota, setNota] = useState("");
@@ -76,7 +75,7 @@ export function PendenciasView() {
   const nAnd = escopoLista.filter((x) => x.status === "em_andamento").length;
   const out = (r: { ok: boolean; erro?: string }, t: string) => { setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false }); if (r.ok) { setAcao(null); setJust(""); setNota(""); setDias("3"); } };
   const aguardando = pendenciasAguardando(state, HOJE).filter((x) => (escopo === "minhas" || !u.gerencia) ? x.pendencia.responsavelId === u.id : true);
-  const alternar = (id: string, tipo: "aguardar" | "contato" | "perdido") => { setAcao(acao?.id === id && acao.tipo === tipo ? null : { id, tipo }); setNota(""); setDias("3"); };
+  const alternar = (id: string, tipo: "aguardar" | "contato") => { setAcao(acao?.id === id && acao.tipo === tipo ? null : { id, tipo }); setNota(""); setDias("3"); };
   const zap = (fone?: string) => { const d = (fone ?? "").replace(/\D/g, ""); return d ? `https://wa.me/55${d}` : undefined; };
   const respUnidade = (id: string) => state.funcionarios.find((f) => f.id === id)?.unidade ?? "Empresa";
   const equipe = state.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor");
@@ -115,13 +114,15 @@ export function PendenciasView() {
           {x.origem === "auto" && x.tipo === "lead" && lead && (<>
             {zap(lead.whatsapp) && <a className={btnCls} href={zap(lead.whatsapp)} target="_blank" rel="noreferrer"><Icone nome="message" className="h-4 w-4" /> Chamar no WhatsApp</a>}
             <button className={btn2Cls} onClick={() => alternar(x.id, "contato")}>Já falei — agendar próximo contato</button>
+            <button className={btn2Cls} onClick={() => irPara("orcamentos", `orcamentos:ver:${lead.id}`)}>Abrir a negociação</button>
             <button className={btn2Cls} onClick={() => irPara("orcamentos", `orcamentos:lead:${lead.id}`)}>Fazer orçamento</button>
-            <button className={btn2Cls} onClick={() => alternar(x.id, "perdido")}>Não quer mais</button>
+            <button className={btn2Cls} onClick={() => irPara("orcamentos", `orcamentos:encerrar:${lead.id}`)}>Não quer mais</button>
           </>)}
           {x.origem === "auto" && x.tipo !== "lead" && (<>
             {x.alunoId && (x.tipo === "cobranca" || x.tipo === "tox")
               ? <button className={btnCls} onClick={() => abrirFicha(x.alunoId!, x.tipo === "cobranca" ? "lancamentos" : undefined)}>{x.tipo === "cobranca" ? "Abrir parcelas do aluno" : "Abrir ficha do aluno"} <Icone nome="send" className="h-4 w-4" /></button>
               : x.tipo === "contrato" ? <button className={btnCls} onClick={() => irPara("contratos", `contrato:${x.id.slice("auto:contrato:".length)}`)}>Abrir contrato do aluno <Icone nome="send" className="h-4 w-4" /></button>
+              : x.tipo === "orc" && x.leadId ? <button className={btnCls} onClick={() => irPara("orcamentos", `orcamentos:ver:${x.leadId}`)}>Abrir a negociação <Icone nome="send" className="h-4 w-4" /></button>
               : x.modulo && <Link className={btnCls} href={`/${u.perfil}/${x.modulo}`}>Resolver <Icone nome="send" className="h-4 w-4" /></Link>}
             {x.tipo === "cobranca" && zap(a?.telefone) && <a className={btn2Cls} href={zap(a?.telefone)} target="_blank" rel="noreferrer"><Icone nome="message" className="h-4 w-4" /> WhatsApp</a>}
             {x.tipo && ESPERAVEIS.includes(x.tipo) && <button className={btn2Cls} onClick={() => alternar(x.id, "aguardar")}>{x.tipo === "cobranca" ? "Já cobrei — aguardar retorno" : "Já avisei — aguardar retorno"}</button>}
@@ -145,12 +146,6 @@ export function PendenciasView() {
             <label className="block"><span className={rotulo}>Próximo contato em</span><select className={inputCls} value={dias} onChange={(e) => setDias(e.target.value)}>{[["2", "2 dias"], ["3", "3 dias"], ["5", "5 dias"], ["7", "7 dias"], ["15", "15 dias"], ["30", "30 dias"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <label className="block min-w-48 flex-1"><span className={rotulo}>Como foi a conversa? (opcional)</span><input className={inputCls} maxLength={120} placeholder="Ex.: vai ver com a família" value={nota} onChange={(e) => setNota(e.target.value)} /></label>
             <button className={btnCls} onClick={() => out(run((s) => registrarContatoLead(s, lead.id, { hoje: HOJE, usuarioId: u.id, dias: Number(dias), texto: nota })), "Contato registrado no histórico do interessado.")}>Registrar contato</button>
-          </div>
-        )}
-        {acao?.id === x.id && acao.tipo === "perdido" && lead && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <span>Marcar {lead.nome} como perdido? Ele sai do funil e dessa lista.</span>
-            <button className={btnCls} onClick={() => out(run((s) => moverLead(s, lead.id, "perdido", HOJE)), "Interessado marcado como perdido.")}>Sim, marcar como perdido</button>
           </div>
         )}
         {acao?.id === x.id && acao.tipo === "transferir" && (

@@ -17,6 +17,7 @@ import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { addDays, brl, parseBrl, toInput } from "@/lib/money";
 import { Alerta, Barra, BarrasCor, CabecalhoPainel, Destaques, FaixaMetricas, ListaCurta, LinhaItem, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
+import { PainelPropostas } from "@/components/propostas/Painel";
 import { GraficoFinanceiro } from "./GraficoFinanceiro";
 
 const CORES_SERIE: Cor[] = ["laranja", "azul", "verde", "violeta", "ambar", "ciano"];
@@ -185,6 +186,8 @@ export function DashGestor() {
           <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => irPara("pedagogico")} rotuloAbrir="Abrir o pedagógico" />
         </FaixaMetricas>
       </Secao>
+
+      <PainelPropostas perfil="gestor" unidade={unidade || undefined} periodo={p} />
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
         <Secao id="g-equipe" titulo="Vendas por responsável" sub="O crédito vai para quem conduziu a negociação" className="lg:col-span-2 xl:col-span-5" acao={<button type="button" className={link} onClick={() => irPara("comercial")}>Ver comercial</button>}>

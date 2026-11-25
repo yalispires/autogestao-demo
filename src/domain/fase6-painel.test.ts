@@ -49,18 +49,20 @@ describe("painel: financeiro", () => {
 });
 
 describe("painel: comercial", () => {
-  it("matrículas não contam venda rápida; conversão é a turma de orçamentos enviados no período", () => {
+  it("matrículas não contam venda rápida; conversão é a turma de oportunidades criadas no período (várias propostas não contam de novo)", () => {
+    const lead = (id: string, etapa: "convertido" | "em_atendimento") => ({ ...seed.leads[0], id, etapa, desfecho: undefined, vendaId: undefined, historico: [{ em: "2026-11-03", texto: "Interessado cadastrado" }] });
     const s = limpo({
+      leads: [lead("LA", "convertido"), lead("LB", "em_atendimento")],
       vendas: [venda("V1", "2026-11-05", 1), venda("V2", "2026-11-06", 1, { tipo: "venda_rapida" })],
       orcamentos: [
-        { id: "O1", leadId: seed.leads[0].id, responsavelId: "F3", status: "convertido", vendaId: "V1", versoes: [{ ...(seed.orcamentos[0]?.versoes[0] ?? {} as never), criadoEm: "2026-11-03" }] },
-        { id: "O2", leadId: seed.leads[0].id, responsavelId: "F3", status: "enviado", versoes: [{ ...(seed.orcamentos[0]?.versoes[0] ?? {} as never), criadoEm: "2026-11-04" }] },
-        { id: "O3", leadId: seed.leads[0].id, responsavelId: "F3", status: "rascunho", versoes: [{ ...(seed.orcamentos[0]?.versoes[0] ?? {} as never), criadoEm: "2026-11-04" }] },
+        { id: "O1", leadId: "LA", responsavelId: "F3", status: "convertido", vendaId: "V1", versoes: [{ ...(seed.orcamentos[0]?.versoes[0] ?? {} as never), criadoEm: "2026-11-03" }] },
+        { id: "O2", leadId: "LB", responsavelId: "F3", status: "enviado", versoes: [{ ...(seed.orcamentos[0]?.versoes[0] ?? {} as never), criadoEm: "2026-11-04" }] },
+        { id: "O3", leadId: "LB", responsavelId: "F3", status: "rascunho", versoes: [{ ...(seed.orcamentos[0]?.versoes[0] ?? {} as never), criadoEm: "2026-11-04" }] },
       ],
     });
     expect(ind(s, "matriculas").valor).toEqual({ tipo: "ok", valor: 1 });
     expect(ind(s, "conversao").valor).toEqual({ tipo: "ok", valor: 50 });
-    expect(ind(s, "conversao").anterior.tipo).toBe("sem_dados"); // nenhum orçamento em outubro: nunca "0%"
+    expect(ind(s, "conversao").anterior.tipo).toBe("sem_dados"); // nenhuma oportunidade em outubro: nunca "0%"
   });
 });
 

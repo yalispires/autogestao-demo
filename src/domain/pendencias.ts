@@ -33,8 +33,9 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
   const add = (p: Omit<Pendencia, "origem" | "status" | "historico">) => r.push({ ...p, origem: "auto", status: "aberta", historico: [] });
 
   for (const l of s.leads) {
-    if (l.etapa === "convertido" || l.etapa === "perdido" || !l.proximoContato || l.proximoContato > addDays(hoje, 1)) continue;
-    add({ id: `auto:lead:${l.id}`, titulo: `Retornar contato: ${l.nome}`, descricao: `${l.origem} · categoria ${l.categoria}`, unidade: l.unidade, responsavelId: resp(l.responsavelId), prazo: l.proximoContato, prioridade: l.proximoContato <= hoje ? "alta" : "media", tipo: "lead", leadId: l.id });
+    if (l.etapa === "convertido" || l.etapa === "perdido" || l.semAcompanhamento || !l.proximoContato || l.proximoContato > addDays(hoje, 1)) continue;
+    if (s.orcamentos.some((o) => o.leadId === l.id && o.status === "aprovado")) continue; // aí a tarefa é converter em venda (abaixo)
+    add({ id: `auto:lead:${l.id}`, titulo: `Retornar contato: ${l.nome}`, descricao: `${l.proximaAcao ? `${l.proximaAcao} · ` : ""}${l.origem} · categoria ${l.categoria}`, unidade: l.unidade, responsavelId: resp(l.acompanhaPorId ?? l.responsavelId), prazo: l.proximoContato, prioridade: l.proximoContato <= hoje ? "alta" : "media", tipo: "lead", leadId: l.id });
   }
   const porAluno = new Map<string, typeof s.fin.recebiveis>();
   for (const x of s.fin.recebiveis) if (!x.substituidoPor && abertoRecebivel(x) - pendenteDe(s, x.id) > 0 && x.vencimento < hoje) porAluno.set(x.alunoId, [...(porAluno.get(x.alunoId) ?? []), x]);
@@ -64,9 +65,11 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
   }
   for (const o of s.orcamentos) {
     const v = o.versoes[o.versoes.length - 1];
-    if ((o.status !== "enviado" && o.status !== "aprovado") || v.validade > addDays(hoje, 3)) continue;
+    const aprovado = o.status === "aprovado";
+    if (!aprovado && ((o.status !== "enviado" && o.status !== "negociacao") || v.validade > addDays(hoje, 3))) continue;
     const l = s.leads.find((x) => x.id === o.leadId);
-    add({ id: `auto:orc:${o.id}`, titulo: o.status === "aprovado" ? `Concluir matrícula do orçamento ${o.id}` : `Orçamento ${o.id} perto de vencer`, descricao: l?.nome, unidade: l?.unidade ?? "Empresa", responsavelId: resp(o.responsavelId), prazo: v.validade, prioridade: v.validade < hoje ? "alta" : "media", modulo: "orcamentos" });
+    if (l?.etapa === "convertido" || l?.etapa === "perdido") continue;
+    add({ id: `auto:orc:${o.id}`, titulo: aprovado ? `Converter em venda o orçamento ${o.id}` : `Orçamento ${o.id} perto de vencer`, descricao: l?.nome, unidade: l?.unidade ?? "Empresa", responsavelId: resp(l?.acompanhaPorId ?? o.responsavelId), prazo: aprovado ? o.atualizadoEm ?? hoje : v.validade, prioridade: aprovado || v.validade < hoje ? "alta" : "media", modulo: "orcamentos", leadId: o.leadId });
   }
   for (const c of s.fin.contas) {
     if (c.tipo !== "caixa" || gavetaDoCaixa(s, c.id) <= 0) continue;
@@ -120,7 +123,7 @@ export function registrarContatoLead(s: State, leadId: string, o: { hoje: string
   if (!Number.isInteger(o.dias) || o.dias < 2 || o.dias > 60) return erro("O próximo contato deve ser daqui a 2 a 60 dias.");
   const proximo = addDays(o.hoje, o.dias);
   const nota = o.texto?.trim();
-  return ok({ ...s, leads: s.leads.map((x) => x.id === leadId ? { ...x, proximoContato: proximo, historico: [...x.historico, { em: o.hoje, texto: `Contato feito${nota ? `: ${nota}` : ""}. Próximo contato em ${proximo.split("-").reverse().join("/")}` }] } : x) });
+  return ok({ ...s, leads: s.leads.map((x) => x.id === leadId ? { ...x, proximoContato: proximo, historico: [...x.historico, { em: o.hoje, porId: o.usuarioId, tipo: "contato" as const, texto: `Contato feito${nota ? `: ${nota}` : ""}. Próximo contato em ${proximo.split("-").reverse().join("/")}` }] } : x) });
 }
 
 const deManual = (p: PendenciaManual): Pendencia | null =>

@@ -50,9 +50,17 @@ export function rascunhoDeOrcamento(s: State, orcId: string): Rascunho {
   const o = s.orcamentos.find((x) => x.id === orcId);
   if (!o) return novoRascunho();
   const v = o.versoes[o.versoes.length - 1];
+  const base = rascunhoDeLead(s, o.leadId);
+  // pessoa que já é aluna: o que o cadastro dela já tem não é pedido de novo
+  const a = s.alunos.find((x) => base.cpf && x.cpf.replace(/\D/g, "") === base.cpf.replace(/\D/g, ""));
+  const doAluno: Partial<Rascunho> = a ? {
+    nome: a.nome, nascimento: a.nascimento ?? "", email: a.email ?? base.email, nomeMae: a.nomeMae ?? "", nomePai: a.nomePai ?? "", nacionalidade: a.nacionalidade ?? base.nacionalidade,
+    naturalEstado: a.naturalidade?.estado ?? "", naturalCidade: a.naturalidade?.cidade ?? "",
+    ...(a.endereco ? { cep: a.endereco.cep, rua: a.endereco.rua, numero: a.endereco.numero, complemento: a.endereco.complemento ?? "", bairro: a.endereco.bairro, cidade: a.endereco.cidade, uf: a.endereco.uf } : {}),
+  } : {};
   const cents = (c: number) => (c ? (c / 100).toFixed(2).replace(".", ",") : "");
   return {
-    ...rascunhoDeLead(s, o.leadId), orcamentoId: orcId, itens: v.itens, desconto: cents(v.descontoCents),
+    ...base, ...doAluno, orcamentoId: orcId, itens: v.itens, desconto: cents(v.descontoCents),
     // Do orçamento vêm só o valor da entrada e as parcelas previstas; a FORMA de pagamento é escolhida na matrícula.
     temEntrada: v.entradaCents > 0 ? "sim" : "nao", entrada: cents(v.entradaCents), entradaModo: v.entradaCents > 0 ? "outro" : "", parcelasOrcamento: v.parcelas, negociadorId: o.responsavelId,
   };
@@ -73,7 +81,8 @@ export function cpfValido(cpf: string): boolean {
 
 export function totais(s: State, r: Rascunho) {
   const cargo = s.funcionarios.find((f) => f.id === r.negociadorId)?.cargo ?? "atendente";
-  return calcularOrcamento(s, r.itens, parseBrl(r.desconto), 0, 1, cargo);
+  const o = r.orcamentoId ? s.orcamentos.find((x) => x.id === r.orcamentoId) : undefined;
+  return calcularOrcamento(s, r.itens, parseBrl(r.desconto), 0, 1, cargo, o?.versoes[o.versoes.length - 1]?.precos);
 }
 
 /** Quanto falta distribuir no pagamento (negativo = passou do total). */
@@ -160,7 +169,7 @@ export function finalizarMatricula(s: State, r: Rascunho, hoje: string): Resulta
     hoje, unidade: r.unidade, aprovadorId: r.aprovadorId || undefined, pagamento,
   });
   if (res.ok && r.leadId) {
-    return { ...res, state: { ...res.state, leads: res.state.leads.map((l) => l.id === r.leadId ? { ...l, etapa: "convertido" } : l) } };
+    return { ...res, state: { ...res.state, leads: res.state.leads.map((l) => l.id === r.leadId ? { ...l, etapa: "convertido", vendaId: res.id, proximoContato: undefined, proximaAcao: undefined, desfecho: undefined, historico: [...l.historico, { em: hoje, porId: r.operadorId, tipo: "venda" as const, texto: `Venda ${res.id} registrada` }] } : l) } };
   }
   return res;
 }

@@ -1,6 +1,7 @@
 // Fase 6, bloco 4 — Painel do gestor: calcula os 12 indicadores do catálogo (indicadores.ts) para um período e unidade,
 // compara com o período anterior equivalente e devolve os registros de origem (clique no cartão → lista → ação).
 import { addDays } from "../lib/money";
+import { NOME_ETAPA as NOME_ETAPA_COMERCIAL, criadaEm, etapaDaOportunidade } from "./propostas";
 import { diaSemana } from "../lib/tempo";
 import { horariosDaGrade } from "./agenda";
 import { nomeUnidade } from "./cadastro";
@@ -122,13 +123,13 @@ function matriculas(s: State, f: Filtro): Calc {
   };
 }
 function conversao(s: State, f: Filtro): Calc {
-  const unLead = (leadId: string) => s.leads.find((l) => l.id === leadId)?.unidade ?? "";
-  const turma = s.orcamentos.filter((o) => o.versoes[0] && dentro(o.versoes[0].criadoEm, f) && o.status !== "rascunho" && (!f.unidade || unLead(o.leadId) === f.unidade));
-  const conv = turma.filter((o) => o.status === "convertido" || !!o.vendaId);
+  // mesma conta da Central de Propostas: oportunidades criadas no período (versões e opções não contam de novo)
+  const turma = s.leads.filter((l) => dentro(criadaEm(s, l), f) && (!f.unidade || l.unidade === f.unidade)).map((l) => ({ l, etapa: etapaDaOportunidade(s, l) }));
+  const conv = turma.filter((x) => x.etapa === "ganha");
   const p = percentual(conv.length, turma.length);
   return {
-    valor: p === null ? semDados("Nenhum orçamento enviado no período") : comValor(p), nota: `${conv.length} de ${turma.length} orçamento(s) viraram venda`,
-    registros: turma.map((o) => { const lead = s.leads.find((l) => l.id === o.leadId); const virou = o.status === "convertido" || !!o.vendaId; return { id: o.id, titulo: lead?.nome ?? o.id, detalhe: `Orçamento ${o.id} · ${o.versoes.length} versão(ões)`, data: o.versoes[0].criadoEm, selo: virou ? { texto: "virou venda", tom: "ok" as const } : { texto: o.status, tom: "baixa" as const } }; }),
+    valor: p === null ? semDados("Nenhuma oportunidade criada no período") : comValor(p), nota: `${conv.length} de ${turma.length} oportunidade(s) viraram venda`,
+    registros: turma.map(({ l, etapa }) => ({ id: l.id, titulo: l.nome, detalhe: `Categoria ${l.categoria} · ${l.origem}`, data: criadaEm(s, l), selo: etapa === "ganha" ? { texto: "virou venda", tom: "ok" as const } : { texto: NOME_ETAPA_COMERCIAL[etapa].toLowerCase(), tom: "baixa" as const } })),
   };
 }
 

@@ -16,6 +16,7 @@ import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
 import { MinhaMeta } from "./QuadroMeta";
 import { Anel, Barra, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
+import { PainelPropostas } from "@/components/propostas/Painel";
 
 type Filtro = "todas" | "hoje" | "atrasadas" | "comercial" | "cobrancas" | "documentacao";
 const FILTROS: { id: Filtro; label: string }[] = [{ id: "todas", label: "Todas" }, { id: "hoje", label: "Para hoje" }, { id: "atrasadas", label: "Atrasadas" }, { id: "comercial", label: "Comercial" }, { id: "cobrancas", label: "Cobranças" }, { id: "documentacao", label: "Documentação" }];
@@ -50,7 +51,7 @@ export function DashAtendente() {
     ...aulasHoje.map((a) => ({ k: `a${a.id}`, hora: a.hora, tipo: a.status === "realizada" ? "Aula feita" : a.status === "falta" ? "Falta" : "Aula", aluno: a.alunoId, det: `${nomeFunc(a.instrutorId)} · ${a.cidade}` })),
     ...examesHoje.map((e) => ({ k: `e${e.id}`, hora: e.hora, tipo: "Exame", aluno: e.alunoId, det: `${e.tipo} · ${e.cidade}` })),
   ].sort((a, b) => a.hora.localeCompare(b.hora));
-  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade));
+  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "negociacao" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade));
   const valorOrc = (o: (typeof orcAbertos)[number]) => { const v = o.versoes[o.versoes.length - 1]; return calcularOrcamento(state, v.itens, v.descontoCents, v.entradaCents, v.parcelas, state.funcionarios.find((x) => x.id === o.responsavelId)?.cargo ?? "atendente").total; };
   const semPagamento = state.vendas.filter((v) => v.pagamentoPendente && (!unidade || v.unidade === unidade));
   const bancas = resumoBancas(state, { hoje: HOJE, dias: 14, unidade });
@@ -119,6 +120,8 @@ export function DashAtendente() {
           <p className="mt-2 text-xs text-slate-500">A comissão é calculada sobre o dinheiro já confirmado.</p>
         </Secao>
       </div>
+
+      <PainelPropostas perfil="atendente" />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Secao id="a-trabalho" titulo={`Minha lista de trabalho (${lista.length})`} className="scroll-mt-20 lg:col-span-3" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Abrir pendências</button>}>

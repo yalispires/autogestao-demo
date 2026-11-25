@@ -15,7 +15,7 @@ export const perfis: Record<PerfilId, Perfil> = {
     descricao: "Visão consolidada, políticas, financeiro, permissões e auditoria.",
     nav: [
       { slug: "painel", label: "Visão geral", fase: 1 },
-      { slug: "orcamentos", label: "Orçamentos", fase: 2 },
+      { slug: "orcamentos", label: "Central de Propostas", fase: 2 },
       { slug: "matricula", label: "Matrícula completa", fase: 2 },
       { slug: "venda-rapida", label: "Venda rápida", fase: 2 },
       { slug: "alunos", label: "Alunos e matrículas", fase: 2 },
@@ -48,7 +48,7 @@ export const perfis: Record<PerfilId, Perfil> = {
     descricao: "Operação, equipe, relatórios e aprovações das unidades autorizadas.",
     nav: [
       { slug: "painel", label: "Gestão da unidade", fase: 1 },
-      { slug: "orcamentos", label: "Orçamentos", fase: 2 },
+      { slug: "orcamentos", label: "Central de Propostas", fase: 2 },
       { slug: "matricula", label: "Matrícula completa", fase: 2 },
       { slug: "venda-rapida", label: "Venda rápida", fase: 2 },
       { slug: "alunos", label: "Alunos e matrículas", fase: 2 },
@@ -80,7 +80,7 @@ export const perfis: Record<PerfilId, Perfil> = {
     descricao: "Orçamentos, matrículas, vendas rápidas, caixa e agendamentos.",
     nav: [
       { slug: "painel", label: "Meu dia", fase: 1 },
-      { slug: "orcamentos", label: "Orçamentos", fase: 2 },
+      { slug: "orcamentos", label: "Central de Propostas", fase: 2 },
       { slug: "matricula", label: "Matrícula completa", fase: 2 },
       { slug: "venda-rapida", label: "Venda rápida", fase: 2 },
       { slug: "alunos", label: "Alunos e matrículas", fase: 2 },

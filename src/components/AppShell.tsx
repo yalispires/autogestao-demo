@@ -25,7 +25,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
   const [busca, setBusca] = useState(false);
   const equipe = perfil.id === "gestor" || perfil.id === "gerente" || perfil.id === "atendente";
   const grupos = gruposDoPerfil(perfil);
-  const painel = equipe && path === `/${perfil.id}/painel`; // os painéis usam mais largura
+  const painel = equipe && (path === `/${perfil.id}/painel` || path === `/${perfil.id}/orcamentos`); // painéis e Central usam mais largura
   const atual = perfil.nav.find((n) => path === `/${perfil.id}/${n.slug}`);
 
   // atalho global: Ctrl/⌘ + K abre a pesquisa

@@ -9,7 +9,7 @@ export type TipoCelula = "texto" | "brl" | "data" | "num";
 export type Celula = string | number | null;
 export interface Coluna { id: string; rotulo: string; tipo: TipoCelula }
 export interface Relatorio {
-  id: RelatorioId; titulo: string; descricao: string;
+  id: RelatorioId | "propostas"; titulo: string; descricao: string;
   /** "Período: 01/11 a 21/11" ou "Posição em 21/11". */
   periodoTexto: string; filtrosTexto: string;
   colunas: Coluna[]; linhas: Celula[][]; totais?: Celula[];

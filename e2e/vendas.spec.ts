@@ -28,6 +28,7 @@ test("venda rápida: vende um item avulso para um aluno cadastrado", async ({ pa
 test("orçamento: cadastra com CPF válido e aparece na lista", async ({ page }) => {
   await abrir(page, "/gestor/orcamentos");
   const n0 = (await estado(page)).orcamentos.length;
+  await page.getByRole("button", { name: "+ Novo orçamento" }).click();
   await page.getByLabel(/Nome do aluno/).fill("Teste Automatizado");
   await page.getByLabel(/CPF/).fill("52998224725");
   await page.getByLabel(/Celular/).fill("33999990000");
@@ -42,6 +43,7 @@ test("orçamento: cadastra com CPF válido e aparece na lista", async ({ page })
 test("orçamento recusa CPF inválido", async ({ page }) => {
   await abrir(page, "/gestor/orcamentos");
   const n0 = (await estado(page)).orcamentos.length;
+  await page.getByRole("button", { name: "+ Novo orçamento" }).click();
   await page.getByLabel(/Nome do aluno/).fill("CPF Errado");
   await page.getByLabel(/CPF/).fill("11111111111");
   await page.getByLabel(/Celular/).fill("33999990000");

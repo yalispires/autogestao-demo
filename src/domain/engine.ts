@@ -17,12 +17,14 @@ const onlyDigits = (v: string) => v.replace(/\D/g, "");
 // ---- Cálculo de orçamento (centavos inteiros) ----
 export function calcularOrcamento(
   s: State, itens: LinhaItem[], descontoCents: number, entradaCents: number, parcelas: number, cargoAutor: Cargo,
+  /** Preços gravados na proposta; item sem gravação usa o preço atual. */
+  precos?: Record<string, number>,
 ) {
   let comercial = 0, taxas = 0;
   for (const l of itens) {
     const it = s.catalogo.find((c) => c.id === l.itemId);
     if (!it) continue;
-    const v = it.precoCents * l.qtd;
+    const v = (precos?.[l.itemId] ?? it.precoCents) * l.qtd;
     if (it.grupo === "taxa") taxas += v; else comercial += v;
   }
   const desconto = Math.min(Math.max(0, Math.round(descontoCents)), comercial); // desconto só incide no comercial
@@ -43,14 +45,15 @@ export function calcularOrcamento(
 }
 
 // ---- CRM ----
-export function addLead(s: State, d: Omit<Lead, "id" | "historico" | "etapa"> & { hoje: string }): Resultado {
+export function addLead(s: State, d: Omit<Lead, "id" | "historico" | "etapa"> & { hoje: string; /** a pessoa já tem negociação aberta de OUTRA categoria/serviço */ outraNegociacao?: boolean }): Resultado {
   if (!d.nome.trim()) return erro("Informe o nome.");
   if (onlyDigits(d.whatsapp).length < 10) return erro("WhatsApp inválido.");
   if (s.config.indicadoPorObrigatorio && (d.origem === "Indicação" || d.origem === "Instrutor") && !d.indicadoPor?.trim()) return erro("Informe quem indicou (regra da empresa).");
-  const dup = s.leads.find((l) => onlyDigits(l.whatsapp) === onlyDigits(d.whatsapp) && l.etapa !== "perdido" && l.etapa !== "convertido");
+  const dup = s.leads.find((l) => onlyDigits(l.whatsapp) === onlyDigits(d.whatsapp) && l.etapa !== "perdido" && l.etapa !== "convertido" && (!d.outraNegociacao || l.categoria === d.categoria));
   if (dup) return erro(`Já existe interessado ativo com este WhatsApp (${dup.nome}).`);
   const [s2, id] = nextId(s, "L");
-  const { hoje, ...resto } = d;
+  const { hoje, outraNegociacao: _, ...resto } = d;
+  void _;
   return ok({ ...s2, leads: [...s2.leads, { ...resto, id, etapa: "novo", historico: [{ em: hoje, texto: "Interessado cadastrado" }] }] }, id);
 }
 
@@ -71,6 +74,7 @@ function montarVersao(s: State, d: DadosOrc, n: number): { v?: OrcVersao; e?: st
   if (!resp) return { e: "Responsável comercial inválido." };
   if (d.itens.length === 0 || d.itens.some((i) => i.qtd < 1)) return { e: "Selecione ao menos um item." };
   const c = calcularOrcamento(s, d.itens, d.descontoCents, d.entradaCents, d.parcelas, resp.cargo);
+  const precos = Object.fromEntries(d.itens.map((i) => [i.itemId, s.catalogo.find((x) => x.id === i.itemId)?.precoCents ?? 0]));
   let aprov;
   if (c.precisaAprovacao) {
     const ap = s.funcionarios.find((f) => f.id === d.aprovadorId);
@@ -80,7 +84,7 @@ function montarVersao(s: State, d: DadosOrc, n: number): { v?: OrcVersao; e?: st
     if (!d.justificativa?.trim()) return { e: "Informe a justificativa da aprovação." };
     aprov = { porId: ap.id, em: d.hoje, justificativa: d.justificativa };
   }
-  return { v: { n, itens: d.itens, descontoCents: c.desconto, entradaCents: c.entrada, parcelas: Math.max(1, Math.floor(d.parcelas)), validade: d.validade, criadoEm: d.hoje, criadoPorId: d.responsavelId, aprovacaoDesconto: aprov } };
+  return { v: { n, itens: d.itens, descontoCents: c.desconto, entradaCents: c.entrada, parcelas: Math.max(1, Math.floor(d.parcelas)), validade: d.validade, criadoEm: d.hoje, criadoPorId: d.responsavelId, aprovacaoDesconto: aprov, precos } };
 }
 
 export function criarOrcamento(s: State, d: DadosOrc): Resultado {
@@ -115,7 +119,7 @@ export function marcarEnviado(s: State, orcId: string, confirmado: boolean): Res
 export function aprovarOrcamento(s: State, orcId: string): Resultado {
   const o = s.orcamentos.find((x) => x.id === orcId);
   if (!o) return erro("Orçamento não encontrado.");
-  if (o.status !== "enviado") return erro("Só orçamentos enviados podem ser aprovados pelo cliente.");
+  if (o.status !== "enviado" && o.status !== "negociacao") return erro("Só orçamentos enviados podem ser aprovados pelo cliente.");
   return ok({ ...s, orcamentos: s.orcamentos.map((x) => x.id === orcId ? { ...x, status: "aprovado" } : x) });
 }
 
@@ -163,7 +167,7 @@ export interface DadosVenda {
   tipo: TipoVenda; aluno: NovoAluno; itens: LinhaItem[]; descontoCents: number;
   negociadorId: string; participantesIds: string[]; operadorId: string; caixaId: string;
   categoria?: string; tipoProcesso?: string; hoje: string; unidade: string;
-  orcamentoId?: string; aprovadorId?: string; justificativa?: string; pagamento?: Pagamento;
+  orcamentoId?: string; aprovadorId?: string; justificativa?: string; pagamento?: Pagamento; precos?: Record<string, number>;
   /** Registra a compra sem definir o pagamento; ele é definido depois, no Caixa do aluno. */
   aguardarPagamento?: boolean;
 }
@@ -180,7 +184,7 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
   }
   if (d.itens.length === 0) return erro("Selecione ao menos um item.");
   const neg = s.funcionarios.find((f) => f.id === d.negociadorId)!;
-  const c = calcularOrcamento(s, d.itens, d.descontoCents, 0, 1, neg.cargo);
+  const c = calcularOrcamento(s, d.itens, d.descontoCents, 0, 1, neg.cargo, d.precos);
   if (c.precisaAprovacao) {
     const ap = s.funcionarios.find((f) => f.id === d.aprovadorId);
     if (!ap || (ap.cargo !== "gerente" && ap.cargo !== "gestor") || c.desconto > Math.floor((c.comercial * ALCADA_DESCONTO_PCT[ap.cargo]) / 100)) return erro("Desconto fora da alçada: exige aprovação.");
@@ -215,30 +219,34 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
 /** Converte orçamento aprovado e válido em venda. Idempotente: nunca duplica. */
 export function converterOrcamento(
   s: State, orcId: string,
-  d: { aluno: NovoAluno; operadorId: string; caixaId: string; categoria?: string; tipoProcesso?: string; hoje: string; unidade: string; pagamento?: Pagamento },
+  d: { aluno: NovoAluno; operadorId: string; caixaId: string; categoria?: string; tipoProcesso?: string; hoje: string; unidade: string; pagamento?: Pagamento; /** a forma de pagamento é definida em seguida, no mesmo fluxo da venda rápida */ aguardarPagamento?: boolean },
 ): Resultado {
   const o = s.orcamentos.find((x) => x.id === orcId);
   if (!o) return erro("Orçamento não encontrado.");
   if (o.status === "convertido" || o.vendaId) return erro("Orçamento já convertido em venda.");
   if (o.status !== "aprovado") return erro("Só orçamentos aprovados podem ser convertidos.");
+  // uma oportunidade vira uma venda só (propostas alternativas incluídas)
+  const origem = s.leads.find((l) => l.id === o.leadId);
+  if (origem?.etapa === "convertido" || origem?.vendaId || s.orcamentos.some((x) => x.leadId === o.leadId && x.vendaId)) return erro("Esta oportunidade já virou venda.");
+  if (origem?.desfecho || origem?.etapa === "perdido") return erro("A oportunidade está encerrada: reabra antes de converter.");
   const v = o.versoes[o.versoes.length - 1];
   if (v.validade < d.hoje) return erro("Orçamento vencido: revise com nova versão.");
   const resp = s.funcionarios.find((f) => f.id === o.responsavelId)!;
-  const calc = calcularOrcamento(s, v.itens, v.descontoCents, 0, 1, resp.cargo);
+  const calc = calcularOrcamento(s, v.itens, v.descontoCents, 0, 1, resp.cargo, v.precos);
   if (calc.precisaAprovacao && !v.aprovacaoDesconto) return erro("Desconto sem aprovação registrada.");
   const tipo: TipoVenda = v.itens.some((l) => s.catalogo.find((c) => c.id === l.itemId)?.tipoVenda === "matricula_completa") ? "matricula_completa" : "venda_rapida";
   const r = registrarVenda(s, {
     tipo, aluno: d.aluno, itens: v.itens, descontoCents: v.descontoCents, negociadorId: o.responsavelId,
-    participantesIds: [], operadorId: d.operadorId, caixaId: d.caixaId, categoria: d.categoria, tipoProcesso: d.tipoProcesso,
-    hoje: d.hoje, unidade: d.unidade, orcamentoId: o.id, aprovadorId: v.aprovacaoDesconto?.porId, pagamento: d.pagamento,
+    participantesIds: origem?.participantesIds ?? [], operadorId: d.operadorId, caixaId: d.caixaId, categoria: d.categoria, tipoProcesso: d.tipoProcesso,
+    hoje: d.hoje, unidade: d.unidade, orcamentoId: o.id, aprovadorId: v.aprovacaoDesconto?.porId, pagamento: d.pagamento, precos: v.precos, aguardarPagamento: d.aguardarPagamento,
   });
   if (!r.ok) return r;
   const vendaId = r.id!;
   const leadId = o.leadId;
   return ok({
     ...r.state,
-    orcamentos: r.state.orcamentos.map((x) => x.id === orcId ? { ...x, status: "convertido", vendaId } : x),
-    leads: r.state.leads.map((l) => l.id === leadId ? { ...l, etapa: "convertido" } : l),
+    orcamentos: r.state.orcamentos.map((x) => x.id === orcId ? { ...x, status: "convertido", vendaId, atualizadoEm: d.hoje } : x),
+    leads: r.state.leads.map((l) => l.id === leadId ? { ...l, etapa: "convertido", proximoContato: undefined, proximaAcao: undefined, historico: [...l.historico, { em: d.hoje, porId: d.operadorId, tipo: "venda" as const, orcId, texto: `Proposta ${orcId} convertida na venda ${vendaId}` }] } : l),
   }, vendaId);
 }
 

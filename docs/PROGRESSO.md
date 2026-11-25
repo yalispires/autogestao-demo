@@ -634,3 +634,7 @@ Substitui o fundo escuro do registro anterior, a pedido do dono. O desenho dos b
 - Campos de digitar e listas continuam brancos, para se destacarem dentro dos cartões; a aba selecionada também.
 - Cartão do aluno e outros blocos escuros continuam no azul-marinho do menu. Na impressão, os fundos voltam a ser claros neutros.
 - Menu lateral, barra do topo, botão flutuante, busca global e a tela inicial de escolha de perfil não mudaram.
+
+## Central de Propostas e CRM integrado (25/11/2026)
+
+Orçamentos, acompanhamento e CRM viraram uma jornada só. Detalhes, metodologias, testes e pendências em `docs/central-propostas-crm.md`.

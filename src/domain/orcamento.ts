@@ -9,6 +9,7 @@ const dig = (v: string) => v.replace(/\D/g, "");
 export interface PessoaOrcamento {
   nome: string; cpf: string; email?: string; whatsapp: string; telefone?: string;
   categoria: string; unidade: string; origem: string; indicadoPor?: string; obs?: string;
+  /** A pessoa já tem negociação aberta de outra categoria e esta é outra contratação. */ outraNegociacao?: boolean;
 }
 
 /**
@@ -22,13 +23,13 @@ export function criarOrcamentoDireto(s: State, p: PessoaOrcamento, d: Omit<Dados
   if (dig(p.whatsapp).length < 10) return erro("Celular/WhatsApp inválido (com DDD).");
   if (!d.validade || d.validade < d.hoje) return erro("A data de validade não pode estar no passado.");
 
-  const exist = s.leads.find((l) => dig(l.whatsapp) === dig(p.whatsapp) && l.etapa !== "perdido" && l.etapa !== "convertido");
+  const exist = s.leads.find((l) => dig(l.whatsapp) === dig(p.whatsapp) && l.etapa !== "perdido" && l.etapa !== "convertido" && (!p.outraNegociacao || l.categoria === p.categoria));
   let st = s; let leadId: string;
   if (exist) {
     leadId = exist.id;
     st = { ...st, leads: st.leads.map((l) => (l.id === exist.id ? { ...l, cpf: dig(p.cpf), email: p.email || l.email, telefone: p.telefone || l.telefone } : l)) };
   } else {
-    const r = addLead(st, { nome: p.nome.trim(), whatsapp: p.whatsapp, categoria: p.categoria, unidade: p.unidade, origem: p.origem, indicadoPor: p.indicadoPor?.trim() || undefined, responsavelId: d.responsavelId, obs: "", hoje: d.hoje });
+    const r = addLead(st, { nome: p.nome.trim(), whatsapp: p.whatsapp, categoria: p.categoria, unidade: p.unidade, origem: p.origem, indicadoPor: p.indicadoPor?.trim() || undefined, responsavelId: d.responsavelId, obs: "", outraNegociacao: p.outraNegociacao, hoje: d.hoje });
     if (!r.ok) return r;
     st = r.state; leadId = r.id!;
     st = { ...st, leads: st.leads.map((l) => (l.id === leadId ? { ...l, cpf: dig(p.cpf), email: p.email || undefined, telefone: p.telefone || undefined } : l)) };

@@ -12,6 +12,7 @@ import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
 import { Anel, BarrasCor, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, MetricaDeIndicador, Secao, Superficie, Vazio, dm, pctTxt, type Cor } from "./blocos";
+import { PainelPropostas } from "@/components/propostas/Painel";
 
 const ESTADO: Record<EstadoHorario, { sigla: string; nome: string; cls: string }> = {
   livre: { sigla: "livre", nome: "Livre", cls: "bg-white text-slate-500 ring-1 ring-inset ring-slate-200" },
@@ -50,7 +51,7 @@ export function DashGerente() {
   const unidades = (unidade ? [unidade] : undefined);
   const solicitacoes = decisoesPendentes(state, { hoje: HOJE, unidades }).filter((d) => d.destino.slug !== "conferencia" || u.pode("conferir_envelopes"));
   const meta = progressoMeta(state, { hoje: HOJE, unidade });
-  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade)).length;
+  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "negociacao" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade)).length;
   const pend = areas.flatMap((a) => a.itens);
   const urgentes = pend.filter((x) => x.prioridade === "alta").length;
   const cobrancas = state.fin.recebiveis.filter((x) => !x.cancelado && !x.substituidoPor && x.vencimento < HOJE && x.valorCents - x.pagoCents > 0 && (!unidade || x.unidade === unidade)).length;
@@ -118,6 +119,8 @@ export function DashGerente() {
           </Superficie>
         </Secao>
       </div>
+
+      <PainelPropostas perfil="gerente" unidade={unidade || undefined} periodo={p} />
 
       <Secao id="m-equipe" titulo="Equipe" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Redistribuir tarefas</button>}>
         <Superficie className="-mx-4 sm:-mx-5">

@@ -22,12 +22,26 @@ export interface ItemCatalogo {
 export type EtapaFunil =
   | "novo" | "em_atendimento" | "orcamento" | "negociacao" | "aguardando" | "convertido" | "perdido";
 
-export interface Interacao { em: string; texto: string }
+/** Linha do histórico da negociação (a única: tela, pendências e relatórios leem daqui). Campos extras ausentes em dados antigos. */
+export interface Interacao {
+  em: string; texto: string; porId?: string; hora?: string;
+  tipo?: "cadastro" | "contato" | "retorno" | "status" | "versao" | "responsavel" | "apoio" | "encerramento" | "reabertura" | "venda";
+  canal?: string; resultado?: string; orcId?: string; de?: string; para?: string;
+}
+export interface Desfecho { tipo: "perdida" | "sem_resposta" | "arquivada"; motivo?: string; obs?: string; em: string; porId: string }
+export interface RegrasComercial {
+  validadeDias: number; /** Prazos sugeridos de retorno, em dias úteis (1º, 2º, 3º...). */ retornoDias: number[];
+  alertaVencimentoDias: number; paradoDias: number; motivosPerda: string[];
+  /** O que a atendente enxerga: as negociações da unidade dela (além das próprias) ou só as próprias. */ atendenteVe: "unidade" | "proprias";
+}
 export interface Lead {
   id: string; nome: string; whatsapp: string; categoria: string; unidade: string; origem: string;
   indicadoPor?: string; // preenchido quando a origem é "Indicação"
   cpf?: string; email?: string; telefone?: string; // vindos do orçamento
   responsavelId: string; etapa: EtapaFunil; proximoContato?: string; obs: string; historico: Interacao[];
+  /** Quem faz o retorno, quando não é o responsável comercial (férias, redistribuição). Não muda o crédito da venda. */
+  acompanhaPorId?: string; proximaAcao?: string; /** O cliente pediu para não receber retornos. */ semAcompanhamento?: boolean;
+  desfecho?: Desfecho; /** Quem apoiou a negociação. */ participantesIds?: string[]; /** Venda feita direto do interessado, sem proposta. */ vendaId?: string;
 }
 
 export interface LinhaItem { itemId: string; qtd: number }
@@ -35,11 +49,14 @@ export interface Aprovacao { porId: string; em: string; justificativa: string }
 export interface OrcVersao {
   n: number; itens: LinhaItem[]; descontoCents: number; entradaCents: number; parcelas: number;
   validade: string; criadoEm: string; criadoPorId: string; aprovacaoDesconto?: Aprovacao;
+  /** Preço de cada item quando a versão foi feita (mudar o catálogo não muda proposta já apresentada). Ausente em dados antigos. */
+  precos?: Record<string, number>; /** Por que esta versão substituiu a anterior. */ motivo?: string;
 }
-export type StatusOrc = "rascunho" | "enviado" | "aprovado" | "convertido";
+export type StatusOrc = "rascunho" | "enviado" | "negociacao" | "aprovado" | "convertido" | "recusado" | "cancelado" | "indefinido";
 export interface Orcamento {
   id: string; leadId: string; responsavelId: string; status: StatusOrc;
   versoes: OrcVersao[]; vendaId?: string;
+  apresentadoEm?: string; atualizadoEm?: string; encerramento?: { motivo: string; obs?: string; em: string; porId: string };
 }
 
 export interface Endereco { cep: string; rua: string; numero: string; complemento?: string; bairro: string; cidade: string; uf: string }
@@ -293,6 +310,8 @@ export interface PreItem { id: string; alunoId: string; tipo: "teorico" | "prati
 
 /** Regras configuráveis por empresa. Valores iniciais ILUSTRATIVOS (decisões pendentes: política de cancelamento etc.). */
 export interface Regras {
+  /** Regras da Central de Propostas. Ausente = padrões. */
+  comercial?: RegrasComercial;
   prazoDesmarcarHoras: number;       // desmarcar com menos que isso exige autorização
   /** Dias da semana em que a empresa funciona (0 = domingo ... 6 = sábado). Ausente = todos os dias. O prazo de desmarcar não cai em dia sem expediente. */
   diasFuncionamento?: number[];
