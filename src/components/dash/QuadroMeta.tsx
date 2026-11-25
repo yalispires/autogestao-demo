@@ -1,6 +1,6 @@
 "use client";
 import { useStore } from "@/components/fase2/store";
-import { nomeMetrica, progressoPessoal, METRICAS_META, type ProgressoPessoal } from "@/domain/metas";
+import { nomeMetrica, progressoPessoal, textoDoPremio, METRICAS_META, type ProgressoPessoal } from "@/domain/metas";
 import { HOJE } from "@/domain/relogio";
 import { brl } from "@/lib/money";
 
@@ -33,7 +33,7 @@ export function Niveis({ p }: { p: ProgressoPessoal }) {
           <li key={n.numero} className={`rounded-xl px-2.5 py-2 ring-1 ring-inset ${n.atingido ? "bg-emerald-50 text-emerald-900 ring-emerald-200" : p.proximo?.numero === n.numero ? "bg-orange-50 text-orange-900 ring-orange-200" : "bg-white text-slate-600 ring-slate-200"}`}>
             <span className="block font-semibold">Nível {n.numero}{n.atingido ? " · batido" : ""}</span>
             <span className="block tabular-nums">{valorMeta(p, n.alvo)}</span>
-            {n.premioCents ? <span className="block tabular-nums">prêmio {brl(n.premioCents)}</span> : null}
+            {textoDoPremio(n) ? <span className="block tabular-nums">prêmio {textoDoPremio(n)}</span> : null}
           </li>
         ))}
       </ol>
@@ -49,7 +49,7 @@ export function MinhaMeta({ funcionarioId }: { funcionarioId: string }) {
   return (
     <div>
       <Niveis p={p} />
-      {p.premioCents > 0 && <p className="mt-2 text-xs text-slate-500">Prêmio garantido até agora: {brl(p.premioCents)}. Vale o do nível mais alto atingido.</p>}
+      {p.premioCents > 0 && <p className="mt-2 text-xs text-slate-500">Prêmio garantido até agora: {brl(p.premioCents)}. Vale o do nível mais alto atingido{p.niveis[p.nivelAtual - 1]?.premioPct ? "; sendo porcentagem, cresce junto com a base até o fim do mês" : ""}.</p>}
     </div>
   );
 }

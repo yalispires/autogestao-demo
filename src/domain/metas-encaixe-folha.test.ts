@@ -147,3 +147,37 @@ describe("salários e pagamento do mês", () => {
     expect(falha(definirSalario(s, { funcionarioId: "F3", baseCents: 1, usuarioId: "F2", hoje: H }))).toMatch(/permissão/);
   });
 });
+
+import { textoDoPremio, valorDoPremio } from "./metas";
+describe("tipo de pagamento do prêmio: valor fixo ou porcentagem", () => {
+  const d = { funcionarioId: "F3", mes: "2026-11", metrica: "vendido" as const, usuarioId: "F1", hoje: H };
+  const com = (niveis: Parameters<typeof definirMeta>[1]["niveis"], vendas: Venda[] = [venda("V1", "F3", 2500000)], extra: Partial<State> = {}) => must(definirMeta(vazio({ vendas, ...extra }), { ...d, niveis }));
+  it("porcentagem sobre o valor vendido incide sobre o valor todo e cresce com as vendas", () => {
+    const niveis = [{ alvo: 1000000, premioCents: 10000 }, { alvo: 2000000, premioPct: 2, premioBase: "vendido" as const }];
+    expect(progressoPessoal(com(niveis), "F3", "2026-11")!.premioCents).toBe(50000); // 2% de 25.000
+    expect(progressoPessoal(com(niveis, [venda("V1", "F3", 3000000)]), "F3", "2026-11")!.premioCents).toBe(60000);
+    expect(progressoPessoal(com(niveis, [venda("V1", "F3", 1500000)]), "F3", "2026-11")!.premioCents).toBe(10000); // só o nível 1 (fixo)
+    expect(progressoPessoal(com(niveis, []), "F3", "2026-11")!.premioCents).toBe(0);
+  });
+  it("porcentagem sobre o salário base (sem salário cadastrado, o prêmio é zero) e sobre o recebido", () => {
+    const s = com([{ alvo: 100, premioPct: 10, premioBase: "salario" }]);
+    expect(progressoPessoal(s, "F3", "2026-11")!.premioCents).toBe(0);
+    const comSalario = { ...s, salarios: [{ funcionarioId: "F3", baseCents: 200000, atualizadoEm: H, porId: "F1" }] };
+    expect(progressoPessoal(comSalario, "F3", "2026-11")!.premioCents).toBe(20000);
+    expect(valorDoPremio(comSalario, "F3", "2026-11", { alvo: 1, premioPct: 5, premioBase: "recebido" })).toBe(0); // nada confirmado ainda
+  });
+  it("o pagamento do mês usa o valor calculado da porcentagem", () => {
+    const s = com([{ alvo: 100, premioPct: 1.5, premioBase: "vendido" }]);
+    expect(folhaDoMes(s, { mes: "2026-11" }).find((x) => x.funcionarioId === "F3")!.premioCents).toBe(37500);
+  });
+  it("valida porcentagem, base e não deixa misturar fixo com porcentagem; o texto não mostra salário", () => {
+    const e = (n: object) => falha(definirMeta(seed, { ...d, niveis: [{ alvo: 100, ...n }] }));
+    expect(e({ premioPct: 0, premioBase: "vendido" })).toMatch(/porcentagem/);
+    expect(e({ premioPct: 101, premioBase: "vendido" })).toMatch(/porcentagem/);
+    expect(e({ premioPct: 2 })).toMatch(/sobre o que/);
+    expect(e({ premioPct: 2, premioBase: "vendido", premioCents: 100 })).toMatch(/não os dois/);
+    expect(textoDoPremio({ alvo: 1, premioPct: 2.5, premioBase: "salario" })).toBe("2,5% do salário base");
+    expect(textoDoPremio({ alvo: 1, premioCents: 30000 })).toContain("300,00");
+    expect(textoDoPremio({ alvo: 1 })).toBeNull();
+  });
+});

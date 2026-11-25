@@ -352,8 +352,13 @@ export interface ConferenciaEnvelope {
 /** Recado da funcionária para quem vai conferir o envelope do dia. */
 export interface NotaDia { contaId: string; data: string; texto: string; porId: string; em: string }
 export type MetricaMeta = "vendido" | "recebido" | "matriculas" | "aulas_vendidas" | "aulas_dadas";
-/** Nível de uma meta individual. "alvo" em centavos (valores) ou em quantidade. O prêmio (opcional) é o do nível mais alto atingido. */
-export interface NivelMeta { alvo: number; premioCents?: number }
+/** Sobre o que a porcentagem do prêmio é calculada: o valor vendido ou recebido pela pessoa no mês, ou o salário base dela. */
+export type BasePremio = "vendido" | "recebido" | "salario";
+/**
+ * Nível de uma meta individual. "alvo" em centavos (valores) ou em quantidade. O prêmio (opcional) é o do nível mais alto atingido e
+ * pode ser um valor fixo (premioCents) ou uma porcentagem (premioPct sobre premioBase). Sem os dois, o nível não tem prêmio.
+ */
+export interface NivelMeta { alvo: number; premioCents?: number; premioPct?: number; premioBase?: BasePremio }
 /** Meta de uma pessoa (vendedora ou instrutor) em um mês, com até 3 níveis. */
 export interface MetaPessoal { funcionarioId: string; mes: string; metrica: MetricaMeta; niveis: NivelMeta[]; definidaPorId: string; em: string }
 

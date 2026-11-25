@@ -59,3 +59,20 @@ test("gerente não vê salários no financeiro", async ({ page }) => {
   await abrir(page, "/gerente/financeiro");
   await expect(page.getByText("Salários e pagamentos")).toHaveCount(0);
 });
+
+test("metas: tipo de pagamento por nível, valor fixo ou porcentagem", async ({ page }) => {
+  await abrir(page, "/gestor/metas");
+  await page.getByRole("button", { name: "Definir meta" }).first().click();
+  await page.getByLabel("Alvo do nível 1").fill("1000000");
+  await page.getByLabel("Tipo de pagamento do nível 1").selectOption({ label: "Valor fixo (R$)" });
+  await page.getByLabel("Prêmio do nível 1").fill("10000");
+  await page.getByRole("button", { name: /Adicionar nível 2/ }).click();
+  await page.getByLabel("Alvo do nível 2").fill("2000000");
+  await page.getByLabel("Tipo de pagamento do nível 2").selectOption({ label: "Porcentagem (%)" });
+  await page.getByLabel("Porcentagem do nível 2", { exact: true }).fill("2,5");
+  await expect(page.getByLabel("Base da porcentagem do nível 2")).toHaveValue("vendido");
+  await page.getByRole("button", { name: "Salvar meta" }).click();
+  await expect(page.getByText(/Meta de .* salva\./)).toBeVisible();
+  await expect(page.getByText("prêmio R$ 100,00").first()).toBeVisible();
+  await expect(page.getByText("prêmio 2,5% do valor vendido").first()).toBeVisible();
+});

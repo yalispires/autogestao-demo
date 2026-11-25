@@ -1,7 +1,7 @@
 // Metas individuais por mês, com até 3 níveis, para vendedoras e instrutores. O progresso é sempre calculado dos registros reais
 // (vendas por quem negociou, dinheiro confirmado, aulas dadas) — nada é digitado à mão.
 import { temPermissao, unidadesPermitidas } from "./permissoes";
-import type { MetaPessoal, MetricaMeta, NivelMeta, Resultado, State } from "./types";
+import type { BasePremio, MetaPessoal, MetricaMeta, NivelMeta, Resultado, State } from "./types";
 
 export const MAX_NIVEIS = 3;
 export const METRICAS_META: { id: MetricaMeta; nome: string; dinheiro: boolean; ajuda: string }[] = [
@@ -28,6 +28,26 @@ export function valorDaMetrica(s: State, funcionarioId: string, mes: string, met
   return Math.max(0, soma(s.fin.movimentos.filter((m) => m.recebivelId && meus.has(m.recebivelId) && m.confirmado && !m.rejeitado && noMes(m.data, mes) && (m.categoria === "recebimento" || m.tipo === "estorno")), (m) => (m.tipo === "estorno" ? -1 : 1) * m.valorCents));
 }
 
+export const BASES_PREMIO: { id: BasePremio; nome: string; frase: string }[] = [
+  { id: "vendido", nome: "Valor vendido no mês", frase: "do valor vendido" },
+  { id: "recebido", nome: "Dinheiro recebido no mês", frase: "do dinheiro recebido" },
+  { id: "salario", nome: "Salário base", frase: "do salário base" },
+];
+/** Base sugerida para a porcentagem: a própria medida quando é dinheiro; nas medidas de quantidade, o salário base. */
+export const basePadrao = (m: MetricaMeta): BasePremio => (m === "vendido" || m === "recebido" ? m : "salario");
+
+/** Quanto vale, hoje, o prêmio de um nível. Porcentagem incide sobre o valor TODO da base (não só sobre o que passou da meta). */
+export function valorDoPremio(s: State, funcionarioId: string, mes: string, n: NivelMeta): number {
+  if (!n.premioPct) return n.premioCents ?? 0;
+  const base = n.premioBase ?? "salario";
+  const valor = base === "salario" ? (s.salarios ?? []).find((x) => x.funcionarioId === funcionarioId)?.baseCents ?? 0 : valorDaMetrica(s, funcionarioId, mes, base);
+  return Math.round((valor * n.premioPct) / 100);
+}
+/** Frase curta do prêmio de um nível, sem calcular valores (não expõe salário). */
+export const textoDoPremio = (n: NivelMeta): string | null =>
+  n.premioPct ? `${String(n.premioPct).replace(".", ",")}% ${BASES_PREMIO.find((b) => b.id === (n.premioBase ?? "salario"))!.frase}`
+    : n.premioCents ? (n.premioCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : null;
+
 export const metaDe = (s: State, funcionarioId: string, mes: string): MetaPessoal | undefined => (s.metasPessoais ?? []).find((m) => m.funcionarioId === funcionarioId && m.mes === mes);
 
 export interface ProgressoPessoal {
@@ -47,7 +67,7 @@ export function progressoPessoal(s: State, funcionarioId: string, mes: string): 
   const niveis = meta.niveis.map((n, i) => ({ ...n, numero: i + 1, atingido: atual >= n.alvo, pct: Math.min(100, Math.round((atual / n.alvo) * 1000) / 10) }));
   const batidos = niveis.filter((n) => n.atingido);
   const prox = niveis.find((n) => !n.atingido);
-  return { meta, atual, niveis, nivelAtual: batidos.length, proximo: prox ? { alvo: prox.alvo, premioCents: prox.premioCents, numero: prox.numero, falta: prox.alvo - atual, pct: prox.pct } : undefined, premioCents: batidos.at(-1)?.premioCents ?? 0 };
+  return { meta, atual, niveis, nivelAtual: batidos.length, proximo: prox ? { alvo: prox.alvo, premioCents: prox.premioCents, premioPct: prox.premioPct, premioBase: prox.premioBase, numero: prox.numero, falta: prox.alvo - atual, pct: prox.pct } : undefined, premioCents: batidos.length ? valorDoPremio(s, funcionarioId, mes, batidos.at(-1)!) : 0 };
 }
 
 /** Quem pode ter meta: quem vende (atendente, gerente) e instrutores. */
@@ -71,10 +91,13 @@ export function definirMeta(s: State, d: { funcionarioId: string; mes: string; m
   for (const [i, n] of d.niveis.entries()) {
     if (!Number.isInteger(n.alvo) || n.alvo <= 0) return { ok: false, erro: `Informe o alvo do nível ${i + 1}.` };
     if (n.premioCents !== undefined && (!Number.isInteger(n.premioCents) || n.premioCents < 0)) return { ok: false, erro: "O prêmio não pode ser negativo." };
+    if (n.premioPct !== undefined && (!Number.isFinite(n.premioPct) || n.premioPct <= 0 || n.premioPct > 100)) return { ok: false, erro: `No nível ${i + 1}, a porcentagem deve ser maior que 0 e no máximo 100.` };
+    if (n.premioPct !== undefined && n.premioCents) return { ok: false, erro: `No nível ${i + 1}, escolha valor fixo ou porcentagem, não os dois.` };
+    if (n.premioPct !== undefined && !BASES_PREMIO.some((b) => b.id === n.premioBase)) return { ok: false, erro: `No nível ${i + 1}, escolha sobre o que a porcentagem é calculada.` };
     if (i > 0 && n.alvo <= d.niveis[i - 1].alvo) return { ok: false, erro: `O nível ${i + 1} precisa ser maior que o nível ${i}.` };
   }
   const resto = (s.metasPessoais ?? []).filter((m) => !(m.funcionarioId === d.funcionarioId && m.mes === d.mes));
-  const nova: MetaPessoal = { funcionarioId: d.funcionarioId, mes: d.mes, metrica: d.metrica, niveis: d.niveis.map((n) => ({ alvo: n.alvo, ...(n.premioCents ? { premioCents: n.premioCents } : {}) })), definidaPorId: d.usuarioId, em: d.hoje };
+  const nova: MetaPessoal = { funcionarioId: d.funcionarioId, mes: d.mes, metrica: d.metrica, niveis: d.niveis.map((n) => ({ alvo: n.alvo, ...(n.premioPct ? { premioPct: n.premioPct, premioBase: n.premioBase } : n.premioCents ? { premioCents: n.premioCents } : {}) })), definidaPorId: d.usuarioId, em: d.hoje };
   const nome = s.funcionarios.find((f) => f.id === d.funcionarioId)!.nome;
   return { ok: true, state: { ...s, metasPessoais: d.niveis.length ? [...resto, nova] : resto, config: { ...s.config, alteracoes: [...s.config.alteracoes, { em: d.hoje, porId: d.usuarioId, texto: d.niveis.length ? `Meta de ${nome} em ${d.mes}: ${d.niveis.length} nível(is) de ${nomeMetrica(d.metrica).toLowerCase()}` : `Meta de ${nome} em ${d.mes} removida` }] } } };
 }
