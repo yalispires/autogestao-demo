@@ -34,10 +34,10 @@ tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
 @media (prefers-reduced-motion: reduce) { .anim-barra, .anim-surgir { animation: none !important; } }
 
 
-/* Painéis iniciais (gestor, gerente, atendente): página branca e cartões em off-white (pedido do dono), para combinar
+/* Conteúdo de todas as telas, em todos os perfis: página branca e cartões em off-white (pedido do dono), para combinar
    com o laranja da marca. Redefinir as variáveis de cor aqui faz listas, filtros e gavetas acompanharem. Os cinzas
    viram tons quentes e escuros para o texto continuar legível em cima do off-white. */
-.painel-inicial {
+.tema-cartoes {
   --color-white: #e1d8c4;
   --color-slate-50: #ece6d7;
   --color-slate-100: #cbbfa5;
@@ -64,7 +64,14 @@ tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
   --serie-vermelho: #a3201a;
   --serie-cinza: #4d463a;
 }
-.painel-inicial .text-white { color: #fff; }
+.tema-cartoes .text-white { color: #fff; }
+/* blocos escuros (cartão do aluno, cabeçalhos) continuam no azul-marinho do menu */
+.tema-cartoes .bg-slate-900 { background-color: #0f172a; }
+.tema-cartoes .bg-slate-800 { background-color: #1e293b; }
+/* onde a pessoa digita ou escolhe continua branco, para se destacar dentro do cartão */
+.tema-cartoes input:not([type="checkbox"], [type="radio"], [type="range"], :disabled), .tema-cartoes select:not(:disabled), .tema-cartoes textarea:not(:disabled) { background-color: #fff; }
+/* no papel, tudo volta a ser branco */
+@media print { .tema-cartoes { --color-white: #fff; --color-slate-50: #f8fafc; --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0; } }
 
 /* Imprimir o relatório do dia: só a área do relatório aparece. */
 @media print {

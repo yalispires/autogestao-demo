@@ -183,7 +183,7 @@ export function Abas<T extends string>({ options, value, onChange, label }: {
         <button
           type="button" role="tab" key={o.id} aria-selected={o.id === value} onClick={() => onChange(o.id)}
           className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            o.id === value ? "bg-white text-orange-700 shadow-sm ring-1 ring-slate-900/[0.06]" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+            o.id === value ? "bg-[#fff] text-orange-700 shadow-sm ring-1 ring-slate-900/[0.06]" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
           }`}
         >
           {o.icone && <Icone nome={o.icone} className="h-4 w-4" />}

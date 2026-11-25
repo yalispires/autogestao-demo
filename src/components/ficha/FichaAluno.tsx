@@ -40,7 +40,7 @@ function PainelPorCima({ titulo, onFechar, children }: { titulo: string; onFecha
   }, [onFechar]);
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-sm sm:p-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} className="w-full max-w-4xl overflow-hidden rounded-2xl bg-[#f7f6fb] shadow-2xl ring-1 ring-white/40">
+      <div role="dialog" aria-modal="true" aria-label={titulo} className="w-full max-w-4xl overflow-hidden rounded-2xl bg-[#fff] shadow-2xl ring-1 ring-white/40">
         <div className="flex items-center justify-between gap-3 bg-slate-900 px-5 py-3.5 text-white">
           <p className="flex items-center gap-2 text-sm font-semibold"><Icone nome="file-text" className="h-4 w-4 text-orange-300" /> {titulo}</p>
           <button type="button" className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/20" onClick={onFechar}><Icone nome="x" className="h-3.5 w-3.5" /> Fechar</button>

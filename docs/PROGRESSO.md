@@ -627,3 +627,10 @@ Substitui o fundo escuro do registro anterior, a pedido do dono. O desenho dos b
 - Cabeçalho do painel virou uma faixa laranja com o título e a saudação, nos mesmos tamanhos de letra.
 - A fileira de atalhos saiu dos três painéis; as mesmas ações estão no botão flutuante (+), presente em todas as telas.
 - Dica: se uma mudança em `globals.css` não aparecer no servidor local, pare o servidor, apague `.next/dev/cache` e inicie de novo.
+
+## Mesmo visual em todas as telas e perfis (25/11/2026)
+
+- O fundo branco com cartões em off-white passou a valer para todas as telas dos cinco perfis (classe `.tema-cartoes` no `main` do `AppShell`; substitui `.painel-inicial`).
+- Campos de digitar e listas continuam brancos, para se destacarem dentro dos cartões; a aba selecionada também.
+- Cartão do aluno e outros blocos escuros continuam no azul-marinho do menu. Na impressão, os fundos voltam a ser claros neutros.
+- Menu lateral, barra do topo, botão flutuante, busca global e a tela inicial de escolha de perfil não mudaram.

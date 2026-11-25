@@ -25,7 +25,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
   const [busca, setBusca] = useState(false);
   const equipe = perfil.id === "gestor" || perfil.id === "gerente" || perfil.id === "atendente";
   const grupos = gruposDoPerfil(perfil);
-  const painel = equipe && path === `/${perfil.id}/painel`;
+  const painel = equipe && path === `/${perfil.id}/painel`; // os painéis usam mais largura
   const atual = perfil.nav.find((n) => path === `/${perfil.id}/${n.slug}`);
 
   // atalho global: Ctrl/⌘ + K abre a pesquisa
@@ -150,7 +150,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
             </Link>
           )}
         </header>
-        <main className={`mx-auto w-full flex-1 space-y-6 p-4 pb-32 md:pb-32 ${painel ? "painel-inicial max-w-[96rem] md:p-6" : "max-w-6xl md:p-8"}`}><Fragment key={`${pronto ? "dados" : "inicial"}:${path}`}>{children}</Fragment></main>
+        <main className={`tema-cartoes mx-auto w-full flex-1 space-y-6 p-4 pb-32 md:pb-32 ${painel ? "max-w-[96rem] md:p-6" : "max-w-6xl md:p-8"}`}><Fragment key={`${pronto ? "dados" : "inicial"}:${path}`}>{children}</Fragment></main>
         {perfil.id === "instrutor" && (
           <nav aria-label="Menu do instrutor" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur md:hidden">
             {perfil.nav.map((n) => {
