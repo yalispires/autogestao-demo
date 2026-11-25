@@ -593,3 +593,17 @@ Visão geral (gestor), Gestão da unidade (gerente) e Meu dia (atendente), com m
 
 ## Metas: tipo de pagamento do prêmio (valor fixo ou porcentagem)
 Em cada nível da meta o gestor/gerente escolhe: **sem prêmio**, **valor fixo (R$)** ou **porcentagem (%)** sobre o **valor vendido no mês**, o **dinheiro recebido no mês** ou o **salário base** (nas metas em dinheiro a sugestão é a própria medida; nas de quantidade, o salário base). A porcentagem vale sobre o valor todo da base (não só sobre o que passou da meta); só o nível mais alto atingido paga. O quadro da pessoa mostra a regra do nível e o valor já garantido; o pagamento do mês usa o valor calculado. O texto do nível não mostra valores de salário (quem define metas sem permissão de salários não os vê). Metas antigas (só valor fixo) continuam valendo. Testes: 472 unitários.
+
+## Financeiro em 4 abas (25/11/2026)
+
+De 8 abas para 4, aprovado pelo dono. As regras de dinheiro não mudaram.
+
+- **Resumo:** bloco "Precisa de atenção" (cada linha leva à lista certa), números do período, onde está o dinheiro conta por conta e o fluxo de caixa recolhido (abre no botão ou pelos atalhos que já levavam a ele).
+- **A receber:** totais clicáveis (vencido, vence hoje, a vencer) acima das parcelas.
+- **A pagar:** lista única em ordem de vencimento com contas, salários em aberto (mês passado e atual) e taxas do Detran, com filtro por tipo. Nova conta, despesas recorrentes, salários mês a mês, salários base e itens já pagos ficam recolhidos.
+- **Contas:** saldos, transferência e extrato; cadastro de conta e taxas da maquininha recolhidos.
+- Salários só aparecem para quem tem a permissão de folha.
+- Salários não têm dia de pagamento cadastrado: entram no fim do mês a que se referem (não foi inventado vencimento).
+- Corrigido: o período "Este mês" começava sempre em 01/11/2026.
+
+Testes de navegador conhecidos por dependerem de data/horário e ainda falhando: presença da agenda só no horário; dia do instrutor.

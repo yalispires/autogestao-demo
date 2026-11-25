@@ -16,7 +16,7 @@ const desloca = (mes: string, n: number) => new Date(Date.UTC(+mes.slice(0, 4), 
 const rotulo = "mb-1 block text-xs font-semibold text-slate-600";
 
 /** Baixa de um pagamento: o valor já vem montado; só escolher a conta (e ajustar, se precisar). */
-function Baixa({ l, mes, contaPadrao, onContaPadrao, onFeito }: { l: LinhaFolha; mes: string; contaPadrao: string; onContaPadrao: (id: string) => void; onFeito: (t: string, ok: boolean) => void }) {
+export function Baixa({ l, mes, contaPadrao, onContaPadrao, onFeito }: { l: LinhaFolha; mes: string; contaPadrao: string; onContaPadrao: (id: string) => void; onFeito: (t: string, ok: boolean) => void }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
   const contas = state.fin.contas.filter((c) => c.ativa !== false);

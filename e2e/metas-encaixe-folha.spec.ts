@@ -44,7 +44,8 @@ test("encaixe: o botão abre a gaveta e fecha com Esc, sem marcar nada", async (
 
 test("salários: o gestor define o salário e o pagamento do mês já aparece montado", async ({ page }) => {
   await abrir(page, "/gestor/financeiro");
-  await page.getByText("Salários e pagamentos").first().click();
+  await page.getByRole("tab", { name: "A pagar" }).click();
+  await page.getByText("Salários: pagamento mês a mês e salários base").click();
   await page.getByText(/Salários base \(/).click();
   const campo = page.getByLabel(/^Salário base de /).first();
   await campo.fill("180000");
@@ -57,7 +58,11 @@ test("salários: o gestor define o salário e o pagamento do mês já aparece mo
 
 test("gerente não vê salários no financeiro", async ({ page }) => {
   await abrir(page, "/gerente/financeiro");
-  await expect(page.getByText("Salários e pagamentos")).toHaveCount(0);
+  await expect(page.getByText("Precisa de atenção")).toBeVisible();
+  await expect(page.getByText(/salário/i)).toHaveCount(0);
+  await page.getByRole("tab", { name: "A pagar" }).click();
+  await expect(page.getByText(/^Para pagar \(/)).toBeVisible();
+  await expect(page.getByText(/salário/i)).toHaveCount(0);
 });
 
 test("metas: tipo de pagamento por nível, valor fixo ou porcentagem", async ({ page }) => {
