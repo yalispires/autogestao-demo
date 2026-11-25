@@ -73,7 +73,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
     onPronto(ligado, "Orçamento criado e já está no acompanhamento. Envie ao cliente.");
   };
 
-  const pode = itens.length > 0 && (revisao ? motivo.trim().length >= 3 : p.nome.trim().length >= 3 && p.cpf.length >= 14 && p.whatsapp.replace(/\D/g, "").length >= 10);
+  const pode = itens.length > 0 && (revisao ? motivo.trim().length >= 3 : p.nome.trim().length >= 3 && (p.cpf === "" || p.cpf.length >= 14) && p.whatsapp.replace(/\D/g, "").length >= 10);
 
   return (
     <Card title={revisao ? `Nova versão do orçamento ${revisao.id}` : "Cadastro de orçamento"} action={<button type="button" className={btn2Cls} onClick={onCancelar}>Voltar</button>}>
@@ -87,7 +87,7 @@ export function NovoOrcamento({ leadId, revisarId, onPronto, onCancelar }: { lea
         ) : (<>
           <div className="grid gap-3 md:grid-cols-[2fr_1fr_2fr]">
             <label className="block"><span className={rotulo}>Nome do aluno(a) *</span><input className={inputCls} maxLength={80} autoComplete="off" value={p.nome} onChange={(e) => setP({ ...p, nome: e.target.value })} /></label>
-            <label className="block"><span className={rotulo}>CPF *</span><input className={inputCls} {...attrsCpf} value={p.cpf} onChange={(e) => setP({ ...p, cpf: maskCpf(e.target.value) })} /></label>
+            <label className="block"><span className={rotulo}>CPF (opcional)</span><input className={inputCls} {...attrsCpf} value={p.cpf} onChange={(e) => setP({ ...p, cpf: maskCpf(e.target.value) })} /></label>
             <label className="block"><span className={rotulo}>E-mail</span><input className={inputCls} type="email" maxLength={80} value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} /></label>
           </div>
           <div className="grid gap-3 md:grid-cols-3">

@@ -7,7 +7,7 @@ const erro = (m: string): Resultado => ({ ok: false, erro: m });
 const dig = (v: string) => v.replace(/\D/g, "");
 
 export interface PessoaOrcamento {
-  nome: string; cpf: string; email?: string; whatsapp: string; telefone?: string;
+  nome: string; /** Opcional no orçamento; passa a ser exigido na venda e na matrícula. */ cpf: string; email?: string; whatsapp: string; telefone?: string;
   categoria: string; unidade: string; origem: string; indicadoPor?: string; obs?: string;
   /** A pessoa já tem negociação aberta de outra categoria e esta é outra contratação. */ outraNegociacao?: boolean;
 }
@@ -18,7 +18,7 @@ export interface PessoaOrcamento {
  */
 export function criarOrcamentoDireto(s: State, p: PessoaOrcamento, d: Omit<DadosOrc, "leadId">): Resultado {
   if (p.nome.trim().length < 3) return erro("Informe o nome do aluno.");
-  if (!cpfValido(p.cpf)) return erro("CPF inválido (confira os 11 dígitos).");
+  if (dig(p.cpf) && !cpfValido(p.cpf)) return erro("CPF inválido (confira os 11 dígitos) ou deixe em branco.");
   if (p.email && !/^\S+@\S+\.\S+$/.test(p.email)) return erro("E-mail inválido.");
   if (dig(p.whatsapp).length < 10) return erro("Celular/WhatsApp inválido (com DDD).");
   if (!d.validade || d.validade < d.hoje) return erro("A data de validade não pode estar no passado.");
@@ -27,12 +27,12 @@ export function criarOrcamentoDireto(s: State, p: PessoaOrcamento, d: Omit<Dados
   let st = s; let leadId: string;
   if (exist) {
     leadId = exist.id;
-    st = { ...st, leads: st.leads.map((l) => (l.id === exist.id ? { ...l, cpf: dig(p.cpf), email: p.email || l.email, telefone: p.telefone || l.telefone } : l)) };
+    st = { ...st, leads: st.leads.map((l) => (l.id === exist.id ? { ...l, cpf: dig(p.cpf) || l.cpf, email: p.email || l.email, telefone: p.telefone || l.telefone } : l)) };
   } else {
     const r = addLead(st, { nome: p.nome.trim(), whatsapp: p.whatsapp, categoria: p.categoria, unidade: p.unidade, origem: p.origem, indicadoPor: p.indicadoPor?.trim() || undefined, responsavelId: d.responsavelId, obs: "", outraNegociacao: p.outraNegociacao, hoje: d.hoje });
     if (!r.ok) return r;
     st = r.state; leadId = r.id!;
-    st = { ...st, leads: st.leads.map((l) => (l.id === leadId ? { ...l, cpf: dig(p.cpf), email: p.email || undefined, telefone: p.telefone || undefined } : l)) };
+    st = { ...st, leads: st.leads.map((l) => (l.id === leadId ? { ...l, cpf: dig(p.cpf) || undefined, email: p.email || undefined, telefone: p.telefone || undefined } : l)) };
   }
   const nota = p.obs?.trim();
   if (nota) st = { ...st, leads: st.leads.map((l) => (l.id === leadId ? { ...l, obs: l.obs ? `${l.obs}\n${nota}` : nota, historico: [...l.historico, { em: d.hoje, texto: `Obs. do orçamento: ${nota}` }] } : l)) };

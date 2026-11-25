@@ -104,6 +104,12 @@ test("contato, retorno e recusa: pendência única, motivo obrigatório e reaber
   expect(d.lead.desfecho).toBeUndefined();
 });
 
+test("orçamento sem CPF é aceito", async ({ page }) => {
+  await novoOrcamento(page, "Sem Cpf Agora", /SIMULADO/, "");
+  const d = await daPessoa(page, "Sem Cpf Agora");
+  expect(d.orcs).toHaveLength(1);
+});
+
 test("revisões: a mesma oportunidade guarda as versões", async ({ page }) => {
   const nome = "Tres Versoes";
   const ficha = await novoOrcamento(page, nome, /SIMULADO/);

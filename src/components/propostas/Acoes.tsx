@@ -183,7 +183,7 @@ export function ConverterForm({ lead, propostas, inicial, feito, onRevalidar }: 
           </>) : (<>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block"><span className={rotulo}>Nome</span><input className={inputCls} value={aluno?.nome ?? pessoa.nome} disabled={!!aluno} onChange={(e) => setPessoa({ ...pessoa, nome: e.target.value })} /></label>
-              <label className="block"><span className={rotulo}>CPF</span><input className={inputCls} {...attrsCpf} value={pessoa.cpf} onChange={(e) => setPessoa({ ...pessoa, cpf: maskCpf(e.target.value) })} /></label>
+              <label className="block"><span className={rotulo}>CPF * (obrigatório para a venda)</span><input className={inputCls} {...attrsCpf} value={pessoa.cpf} onChange={(e) => setPessoa({ ...pessoa, cpf: maskCpf(e.target.value) })} /></label>
             </div>
             <button type="button" className={btnCls} onClick={() => {
               let nova = "";

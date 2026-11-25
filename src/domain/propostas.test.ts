@@ -82,6 +82,18 @@ describe("jornada: interessado, proposta e acompanhamento", () => {
   });
 });
 
+describe("orçamento sem CPF", () => {
+  it("CPF é opcional no orçamento, mas, se informado, precisa ser válido; a venda continua exigindo", () => {
+    const a = comOrcamento(limpo(), { ...pessoa, cpf: "" });
+    expect(lead(a.st, a.leadId).cpf).toBeUndefined();
+    expect(falha(criarOrcamentoDireto(limpo(), { ...pessoa, cpf: "111.111.111-11" }, dados()))).toContain("CPF inválido");
+    const comCpf = comOrcamento(a.st);
+    expect(comOrcamento(comCpf.st, { ...pessoa, cpf: "" }).st.leads[0].cpf).toBe("52998224725"); // não apaga o que já havia
+    const s = aprovar(apresentar(a.st, a.orcId), a.orcId);
+    expect(converter(s, a.orcId, { aluno: { ...aluno, cpf: "" } }).ok).toBe(false);
+  });
+});
+
 describe("versões, validade e aceite", () => {
   it("três versões = uma oportunidade, uma vigente, potencial sem somar revisões", () => {
     const a = comOrcamento();

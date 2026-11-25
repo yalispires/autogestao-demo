@@ -102,3 +102,5 @@ Dos 25 cenários pedidos: 1–21, 23 e 25 têm teste automatizado (domínio e/ou
 - Horário preferido de contato do cliente não é guardado.
 - Conversão simultânea em duas abas ou computadores: o bloqueio de venda dupla vale no mesmo navegador; garantir entre usuários exige servidor (Fase 7).
 - Conversão por categoria, unidade, responsável e origem aparece em tabela, não em gráfico.
+
+- CPF passou a ser opcional no orçamento (pedido do dono, 25/11/2026). Se informado, precisa ser válido. Continua obrigatório na venda e na matrícula.
