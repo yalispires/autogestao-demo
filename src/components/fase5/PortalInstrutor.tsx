@@ -15,6 +15,7 @@ import { addDays, brl, parseBrl } from "@/lib/money";
 import { Aviso, btn2Cls, btnCls, inputCls, useIrPara, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { diaLabel, nomeCurto } from "@/components/fase4/shared";
+import { MinhaMeta } from "@/components/dash/QuadroMeta";
 
 const rot = "mb-1 block text-xs font-semibold text-slate-600";
 /** Botões grandes para o toque no celular. */
@@ -102,6 +103,8 @@ export function InstrutorInicio() {
           </button>
         ))}
       </div>
+
+      <section aria-labelledby="i-meta" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h2 id="i-meta" className="mb-2 text-base font-semibold text-slate-900">Minha meta do mês</h2><MinhaMeta funcionarioId={u.id} /></section>
 
       <div className="flex items-center justify-between gap-2">
         <button type="button" aria-label="Dia anterior" className={`${btn2Cls} !min-h-11 !px-3`} onClick={() => setDia(addDays(dia, -1))}><ChevronLeft className="h-5 w-5" /></button>

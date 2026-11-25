@@ -53,7 +53,7 @@ export function ConferenciaEnvelope({ caixaId, dataInicial, diaFixo, onMsg }: { 
     if (r.ok) reiniciar(data);
   };
 
-  if (!u.gerencia) return null;
+  if (!u.pode("conferir_envelopes")) return null;
   return (
     <Card title="Conferir o envelope" action={diaFixo ? undefined : <Chips small label="Dia" value={data} onChange={reiniciar} options={dias.map((d) => ({ id: d, label: d === HOJE ? `Hoje (${dm(d)})` : dm(d) }))} />}>
       <div className="space-y-4">

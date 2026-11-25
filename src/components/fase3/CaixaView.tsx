@@ -48,7 +48,7 @@ export function CaixaView() {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" aria-pressed={painel === "mov"} className={painel === "mov" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "mov" ? null : "mov")}><Icone nome="clipboard-list" className="h-4 w-4 shrink-0" /> Ver movimentações</button>
-          {u.gerencia && <button type="button" aria-pressed={painel === "conf"} className={painel === "conf" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "conf" ? null : "conf")}><Icone nome="clipboard-check" className="h-4 w-4 shrink-0" /> Conferir envelope</button>}
+          {u.pode("conferir_envelopes") && <button type="button" aria-pressed={painel === "conf"} className={painel === "conf" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "conf" ? null : "conf")}><Icone nome="clipboard-check" className="h-4 w-4 shrink-0" /> Conferir envelope</button>}
           <button type="button" aria-pressed={painel === "sangria"} className={painel === "sangria" ? btnCls : btn2Cls} onClick={() => setPainel(painel === "sangria" ? null : "sangria")}><Icone nome="lock" className="h-4 w-4 shrink-0" /> Fazer sangria</button>
         </div>
       </Card>

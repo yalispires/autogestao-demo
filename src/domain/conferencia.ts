@@ -3,6 +3,7 @@
 // quando a despesa saiu da gaveta. Quem confere não pode ser a dona do caixa.
 import { despesasDoDia, resumoDoCaixa } from "./despesas";
 import { addDays } from "../lib/money";
+import { temPermissao } from "./permissoes";
 import type { ConferenciaEnvelope, Conta, Movimento, NotaDia, Resultado, State } from "./types";
 
 const erro = (e: string): Resultado => ({ ok: false, erro: e });
@@ -33,7 +34,7 @@ export function registrarConferencia(s: State, d: { contaId: string; data: strin
   const conta = s.fin.contas.find((c) => c.id === d.contaId);
   if (!conta || conta.tipo !== "caixa") return erro("Selecione um caixa.");
   const u = s.funcionarios.find((f) => f.id === d.usuarioId && f.ativo);
-  if (!u || (u.cargo !== "gestor" && u.cargo !== "gerente")) return erro("Só gerente ou gestor confere o envelope.");
+  if (!u || !temPermissao(s, u.id, "conferir_envelopes")) return erro("Sem permissão para conferir envelopes (peça ao gestor).");
   if (conta.donoId === u.id) return erro("A conferência deve ser feita por outra pessoa, não pela dona do caixa.");
   if (d.data > d.hoje) return erro("Não dá para conferir um dia que ainda não aconteceu.");
   for (const v of [d.dinheiroCents, d.cartaoCents, d.pixCents]) if (!Number.isInteger(v) || v < 0) return erro("Informe os valores contados (pode ser zero).");

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useUsuarioAtual } from "@/components/fase3/shared";
+import { QuestionarioInteresse } from "@/components/dash/QuestionarioInteresse";
 import { Camera, Copy } from "lucide-react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Mais } from "@/components/ui";
@@ -57,6 +59,7 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
   const [aba, setAba] = useState<Aba>(() => { const i = intencao?.startsWith("ficha:") ? intencao.slice(6) : ""; return ABAS.some((x) => x.id === i) ? (i as Aba) : "cadastro"; });
   useEffect(() => { if (intencao?.startsWith("ficha:")) setIntencao(null); }, [intencao, setIntencao]); // vale só para a abertura
   const [docs, setDocs] = useState(false);
+  const quem = useUsuarioAtual();
   const foneWhats = aluno.telefone.replace(/\D/g, "");
   const [acao, setAcao] = useState(0); // muda a cada atalho para reabrir o formulário da aba
   const [copiado, setCopiado] = useState("");
@@ -177,7 +180,7 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
 
       <div key={`${aba}-${acao}`}>
         {aba === "cadastro" && <TabCadastro aluno={aluno} />}
-        {aba === "pratica" && <TabPratica aluno={aluno} abrirAgenda={acao > 0} />}
+        {aba === "pratica" && <div className="space-y-4"><QuestionarioInteresse alunoId={aluno.id} usuarioId={quem.id} /><TabPratica aluno={aluno} abrirAgenda={acao > 0} /></div>}
         {aba === "exames" && <TabExames aluno={aluno} abrirForm={acao > 0} />}
         {aba === "contratado" && <TabContratado aluno={aluno} />}
         {aba === "comprar" && <TabComprar aluno={aluno} onComprado={() => { setAba("financeiro"); setAcao(0); }} />}

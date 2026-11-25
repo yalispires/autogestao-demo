@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { BotaoEncaixe } from "./Encaixe";
 import { Chips } from "@/components/ui";
 import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -13,6 +14,7 @@ import { todasPendencias, type Pendencia } from "@/domain/pendencias";
 import { HOJE } from "@/domain/relogio";
 import { useSaudacao } from "@/lib/saudacao";
 import { brl } from "@/lib/money";
+import { MinhaMeta } from "./QuadroMeta";
 import { AcoesRapidas, Barra, CabecalhoPainel, FaixaMetricas, LinhaItem, ListaCurta, Metrica, Secao, Superficie, Vazio, dm, pctTxt } from "./blocos";
 
 type Filtro = "todas" | "hoje" | "atrasadas" | "comercial" | "cobrancas" | "documentacao";
@@ -90,7 +92,7 @@ export function DashAtendente() {
             <p className="mt-2 text-xs text-slate-500">Fazer o contato não quita a parcela nem fecha a venda: a tarefa só some quando o motivo é resolvido ou você marca “aguardando retorno”.</p>
           </Superficie>
         </Secao>
-        <Secao id="a-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button>}>
+        <Secao id="a-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<span className="flex items-center gap-2"><BotaoEncaixe unidade={unidade} /><button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button></span>}>
           <Superficie>
             <ListaCurta itens={agenda} inicial={5} vazio={<>Nenhuma aula ou exame para hoje. <button type="button" className="rounded font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda", "agenda:rapido")}>Agendar uma aula</button></>} render={(x) => (
               <LinhaItem key={x.k} rotulo={`${x.tipo} às ${x.hora}, ${nomeAluno(x.aluno)}. Abrir a ficha`} onClick={() => abrirFicha(x.aluno)} aux={x.hora} principal={nomeAluno(x.aluno)} secundario={`${x.tipo} · ${x.det}`} />
@@ -142,6 +144,8 @@ export function DashAtendente() {
         </Secao>
       </div>
 
+      <Secao id="a-meta" titulo="Minha meta do mês"><Superficie><MinhaMeta funcionarioId={u.id} /></Superficie></Secao>
+
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Secao id="a-resultados" titulo="Meus resultados no mês">
           <Superficie>
@@ -151,9 +155,9 @@ export function DashAtendente() {
               <div><dt className="text-xs text-slate-500">Conversão</dt><dd className="text-lg font-semibold tabular-nums">{pctTxt(meu?.conversaoPct ?? null)}</dd></div>
               <div><dt className="text-xs text-slate-500">Minha comissão</dt><dd className="text-lg font-semibold tabular-nums">{comissao ? brl(comissao.comissaoCents) : "—"}</dd></div>
             </dl>
-            {meta ? (
+            {meta && (
               <div className="mt-3 border-t border-slate-100 pt-3"><p className="mb-1 flex justify-between text-xs text-slate-600"><span>Meta da unidade no mês</span><span className="tabular-nums">{pctTxt(meta.pct)} de {brl(meta.metaCents)}</span></p><Barra pct={meta.pct} rotulo="Meta da unidade no mês" tom={meta.pct >= 100 ? "ok" : "marca"} /></div>
-            ) : <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Sem meta cadastrada para a unidade. Meta individual ainda não existe no sistema.</p>}
+            )}
             <p className="mt-2 text-xs text-slate-500">A comissão é calculada sobre o dinheiro já confirmado; o pagamento da comissão ainda não é registrado no sistema. Só você vê este quadro.</p>
           </Superficie>
         </Secao>

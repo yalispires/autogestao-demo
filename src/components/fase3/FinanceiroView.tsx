@@ -15,12 +15,13 @@ import { addDays, brl, parseBrl, toInput } from "@/lib/money";
 import { unidadesLista } from "@/domain/cadastro";
 import { Aviso, btn2Cls, btnCls, inputCls, useIrPara, useStore } from "@/components/fase2/store";
 import { FluxoCaixaView } from "@/components/fase6/FluxoCaixaView";
+import { FolhaView } from "@/components/fase6/FolhaView";
 import { ReceberPanel, data, nomeAluno, nomeConta, useEscopoUnidade, useUsuarioAtual } from "./shared";
 
-type Aba = "geral" | "fluxo" | "receber" | "pagar" | "repasses" | "contas" | "extrato";
+type Aba = "geral" | "fluxo" | "receber" | "pagar" | "folha" | "repasses" | "contas" | "extrato";
 const ABAS: { id: Aba; label: string; icone: string }[] = [
   { id: "geral", label: "Visão geral", icone: "bar-chart" }, { id: "fluxo", label: "Fluxo de caixa", icone: "trending-up" }, { id: "receber", label: "A receber", icone: "wallet" }, { id: "pagar", label: "A pagar", icone: "receipt" },
-  { id: "repasses", label: "Taxas a repassar", icone: "landmark" }, { id: "contas", label: "Contas e transferências", icone: "banknote" }, { id: "extrato", label: "Extrato", icone: "file-text" },
+  { id: "folha", label: "Salários e pagamentos", icone: "wallet" }, { id: "repasses", label: "Taxas a repassar", icone: "landmark" }, { id: "contas", label: "Contas e transferências", icone: "banknote" }, { id: "extrato", label: "Extrato", icone: "file-text" },
 ];
 const PERIODOS = [{ id: "7", label: "7 dias" }, { id: "30", label: "30 dias" }, { id: "mes", label: "Este mês" }];
 const SITUACOES: { id: "abertas" | SituacaoParcela | "parcial" | "todas"; label: string }[] = [{ id: "abertas", label: "Em aberto" }, { id: "a_vencer", label: "A vencer" }, { id: "vence_hoje", label: "Vence hoje" }, { id: "vencida", label: "Vencidas" }, { id: "parcial", label: "Parcialmente pagas" }, { id: "paga", label: "Pagas" }, { id: "renegociada", label: "Renegociadas" }, { id: "cancelada", label: "Canceladas" }, { id: "todas", label: "Todas" }];
@@ -45,7 +46,7 @@ export function FinanceiroView() {
   const UNIDADES = [{ id: "", label: "Empresa toda" }, ...unidadesLista(state)];
   const u = useUsuarioAtual();
   const irPara = useIrPara();
-  const [aba, setAba] = useState<Aba>(intencao === "financeiro:fluxo" ? "fluxo" : "geral");
+  const [aba, setAba] = useState<Aba>(intencao === "financeiro:fluxo" ? "fluxo" : intencao === "financeiro:folha" ? "folha" : "geral");
   const [periodo, setPeriodo] = useState("mes");
   const [unidadeSel, setUnidade] = useState("");
   const esc = useEscopoUnidade(unidadeSel);
@@ -114,7 +115,7 @@ export function FinanceiroView() {
     <div className="space-y-4">
       <PageHeader titulo="Financeiro e caixa" />
       <Simulado>Indicadores financeiros — não são lucro contábil. A classificação de despesas, tributos e repasses depende do contador (decisão pendente).</Simulado>
-      <Abas label="Seção" value={aba} onChange={setAba} options={ABAS.filter((a) => a.id !== "fluxo" || u.pode("fluxo_caixa"))} />
+      <Abas label="Seção" value={aba} onChange={setAba} options={ABAS.filter((a) => (a.id !== "fluxo" || u.pode("fluxo_caixa")) && (a.id !== "folha" || u.pode("folha")))} />
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
 
       {aba === "geral" && (<>
@@ -279,6 +280,8 @@ export function FinanceiroView() {
           </ul>
         </Card>
       </>)}
+
+      {aba === "folha" && <FolhaView />}
 
       {aba === "repasses" && (
         <Card title="Taxas estaduais a repassar (valores de terceiros)">

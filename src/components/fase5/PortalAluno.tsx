@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { QuestionarioInteresse } from "@/components/dash/QuestionarioInteresse";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, PageHeader } from "@/components/ui";
@@ -54,6 +55,7 @@ export function AlunoProcesso() {
 
   return (
     <div className="space-y-5">
+      <QuestionarioInteresse alunoId={aluno.id} usuarioId={aluno.id} doAluno />
       <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-5 text-white sm:p-6">
         <div className="relative flex items-center gap-4">
           <div className="h-20 w-16 shrink-0 overflow-hidden rounded-2xl bg-orange-600 ring-2 ring-white/30">

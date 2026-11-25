@@ -16,7 +16,7 @@ export const META: Record<string, { grupo: GrupoId; icone: string }> = {
   alunos: { grupo: "alunos", icone: "graduation-cap" }, creditos: { grupo: "alunos", icone: "ticket" }, contratos: { grupo: "alunos", icone: "file-signature" },
   agenda: { grupo: "agenda", icone: "calendar" }, frota: { grupo: "agenda", icone: "car" }, exames: { grupo: "agenda", icone: "clipboard-check" },
   pacotes: { grupo: "servicos", icone: "ticket" }, itens: { grupo: "servicos", icone: "shopping-bag" }, taxas: { grupo: "servicos", icone: "landmark" },
-  caixa: { grupo: "dinheiro", icone: "wallet" }, conferencia: { grupo: "dinheiro", icone: "clipboard-check" }, financeiro: { grupo: "dinheiro", icone: "banknote" }, comissoes: { grupo: "dinheiro", icone: "percent" }, comercial: { grupo: "atendimento", icone: "trending-up" }, pedagogico: { grupo: "alunos", icone: "graduation-cap" },
+  caixa: { grupo: "dinheiro", icone: "wallet" }, conferencia: { grupo: "dinheiro", icone: "clipboard-check" }, financeiro: { grupo: "dinheiro", icone: "banknote" }, comissoes: { grupo: "dinheiro", icone: "percent" }, comercial: { grupo: "atendimento", icone: "trending-up" }, pedagogico: { grupo: "alunos", icone: "graduation-cap" }, metas: { grupo: "gestao", icone: "trending-up" },
   pendencias: { grupo: "gestao", icone: "bell" }, cadastros: { grupo: "gestao", icone: "settings" }, regras: { grupo: "gestao", icone: "sliders" }, auditoria: { grupo: "gestao", icone: "file-signature" }, indicadores: { grupo: "gestao", icone: "trending-up" }, relatorios: { grupo: "gestao", icone: "bar-chart" }, configuracoes: { grupo: "gestao", icone: "settings" },
   aulas: { grupo: "menu", icone: "calendar" }, presenca: { grupo: "menu", icone: "clipboard-check" }, viagens: { grupo: "menu", icone: "car" },
   veiculo: { grupo: "menu", icone: "car" }, combustivel: { grupo: "menu", icone: "fuel" }, manutencao: { grupo: "menu", icone: "wrench" }, propostas: { grupo: "menu", icone: "user-plus" },
@@ -38,7 +38,7 @@ export interface GrupoMenu { id: GrupoId; titulo: string; itens: NavItem[] }
 const AGRUPAMENTO: Record<"gestor" | "gerente" | "atendente", { id: string; titulo: string; slugs: string[] }[]> = {
   gestor: [
     { id: "inicio", titulo: "", slugs: ["painel"] },
-    { id: "gestao", titulo: "Gestão", slugs: ["indicadores", "pendencias", "conferencia"] },
+    { id: "gestao", titulo: "Gestão", slugs: ["indicadores", "metas", "pendencias", "conferencia"] },
     { id: "comercial", titulo: "Comercial", slugs: ["comercial", "orcamentos", "vendas", "matricula", "venda-rapida"] },
     { id: "financeiro", titulo: "Financeiro", slugs: ["financeiro", "caixa", "comissoes", "contratos", "taxas", "pacotes", "itens"] },
     { id: "operacao", titulo: "Operação", slugs: ["alunos", "agenda", "exames", "pedagogico", "frota", "regras", "cadastros"] },
@@ -46,7 +46,7 @@ const AGRUPAMENTO: Record<"gestor" | "gerente" | "atendente", { id: string; titu
   ],
   gerente: [
     { id: "inicio", titulo: "", slugs: ["painel"] },
-    { id: "supervisao", titulo: "Supervisão", slugs: ["pendencias", "comercial", "pedagogico", "indicadores"] },
+    { id: "supervisao", titulo: "Supervisão", slugs: ["metas", "pendencias", "comercial", "pedagogico", "indicadores"] },
     { id: "comercial", titulo: "Comercial", slugs: ["orcamentos", "matricula", "venda-rapida", "vendas"] },
     { id: "operacao", titulo: "Operação", slugs: ["alunos", "agenda", "exames", "contratos", "frota", "regras"] },
     { id: "financeiro", titulo: "Financeiro", slugs: ["caixa", "conferencia", "financeiro", "comissoes", "taxas"] },

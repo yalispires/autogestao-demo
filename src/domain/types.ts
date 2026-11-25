@@ -112,6 +112,10 @@ export interface State {
   tratativas?: Tratativa[];
   /** Conferências do envelope do dia feitas pelo gerente/gestor. Ausente em dados antigos. */
   conferencias?: ConferenciaEnvelope[];
+  metasPessoais?: MetaPessoal[];
+  interesses?: InteresseAula[];
+  salarios?: Salario[];
+  pagamentosFolha?: PagamentoFolha[];
   notasDia?: NotaDia[];
   prelista: PreItem[];
   /** Permissões ajustadas pelo gestor (por cargo e por pessoa). Ausente = padrões do sistema. */
@@ -347,6 +351,29 @@ export interface ConferenciaEnvelope {
 }
 /** Recado da funcionária para quem vai conferir o envelope do dia. */
 export interface NotaDia { contaId: string; data: string; texto: string; porId: string; em: string }
+export type MetricaMeta = "vendido" | "recebido" | "matriculas" | "aulas_vendidas" | "aulas_dadas";
+/** Nível de uma meta individual. "alvo" em centavos (valores) ou em quantidade. O prêmio (opcional) é o do nível mais alto atingido. */
+export interface NivelMeta { alvo: number; premioCents?: number }
+/** Meta de uma pessoa (vendedora ou instrutor) em um mês, com até 3 níveis. */
+export interface MetaPessoal { funcionarioId: string; mes: string; metrica: MetricaMeta; niveis: NivelMeta[]; definidaPorId: string; em: string }
+
+export type PeriodoDia = "manha" | "tarde" | "noite";
+/** Questionário do aluno aprovado na prova teórica: quando ele quer fazer aula (base para encaixar em horário que ficar livre). */
+export interface InteresseAula {
+  alunoId: string; dias: number[]; periodos: PeriodoDia[];
+  /** Topa ser chamado em cima da hora (hoje ou amanhã). */
+  avisoCurto: boolean;
+  /** Topa fazer aula em outra cidade/unidade. */
+  outraCidade: boolean;
+  observacao?: string; em: string; porId: string;
+}
+
+export interface Salario { funcionarioId: string; baseCents: number; atualizadoEm: string; porId: string }
+export interface PagamentoFolha {
+  id: string; funcionarioId: string; mes: string; baseCents: number; comissaoCents: number; premioCents: number; ajusteCents: number; totalCents: number;
+  observacao?: string; contaId: string; data: string; porId: string;
+}
+
 export interface CategoriaDespesa { id: string; nome: string }
 /** Grupo de despesas (ex.: "Gastos com pessoal"). A categoria é onde cada lançamento cai (ex.: "Salários"). */
 export interface GrupoDespesa { id: string; nome: string; categorias: CategoriaDespesa[] }

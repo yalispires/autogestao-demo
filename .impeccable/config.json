@@ -8,6 +8,15 @@
         "value": "arial",
         "createdAt": "2026-11-18T22:19:58.961Z",
         "reason": "Arial só no CSS das páginas de impressão (declarações e promissórias): fonte universal e segura para papel; decisão do assistente, sem exigência de identidade visual"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/fase4/AgendaView.tsx"
+        ],
+        "createdAt": "2026-11-25T12:23:05.777Z",
+        "reason": "assistant: false positive at L180, classes are mutually exclusive ternary branches (selected = white on orange-500, unselected = slate-600 on white); line predates this session (commit 9d687bf)"
       }
     ]
   }

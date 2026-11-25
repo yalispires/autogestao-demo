@@ -123,7 +123,7 @@ export function ConferenciaView() {
           ) : (
             <>
               <ul className="space-y-2">
-                {visiveis.map((p) => <ItemDaFila key={p.contaId + p.data} p={p} ativo={alvo?.contaId === p.contaId && alvo.data === p.data} podeConferir={u.gerencia} onAbrir={() => abrir(p.contaId, p.data)} />)}
+                {visiveis.map((p) => <ItemDaFila key={p.contaId + p.data} p={p} ativo={alvo?.contaId === p.contaId && alvo.data === p.data} podeConferir={u.pode("conferir_envelopes")} onAbrir={() => abrir(p.contaId, p.data)} />)}
               </ul>
               {(restam > 0 || mostrar > PRIMEIROS) && (
                 <div className="mt-3 flex items-center justify-center gap-4 text-sm">
@@ -170,7 +170,7 @@ export function ConferenciaView() {
                         <th scope="row" className={`sticky left-0 z-10 border-t border-slate-100 py-1.5 pr-3 text-left font-normal tabular-nums ${hoje ? "bg-orange-50 text-orange-800" : fim ? "bg-white text-slate-400" : "bg-white text-slate-600"}`}>{dm(d.data).slice(0, 5)} <span className="text-xs text-slate-400">{SEMANA[diaSemana(d.data)]}</span></th>
                         {quadro.caixas.map((c) => {
                           const s = d.celulas[c.id], x = CELULA[s];
-                          const clicavel = s === "pendente" && u.gerencia;
+                          const clicavel = s === "pendente" && u.pode("conferir_envelopes");
                           return (
                             <td key={c.id} className="border-t border-slate-100 px-1.5 py-1 text-center">
                               {s === "futuro" ? null : clicavel

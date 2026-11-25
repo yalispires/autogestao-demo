@@ -257,8 +257,8 @@ describe("conferência do envelope pelo gerente/gestor", () => {
   });
   it("só gerente/gestor, nunca a dona do caixa, nunca dia futuro", () => {
     const s = dia(); const v = { dinheiroCents: 95000, cartaoCents: 40000, pixCents: 25000, recibosConferidos: [] as string[], observacao: "x" };
-    expect(falha(registrarConferencia(s, { ...base, ...v, usuarioId: "F5" }))).toMatch(/gerente ou gestor/);
-    expect(falha(registrarConferencia(s, { ...base, ...v, usuarioId: "F3" }))).toMatch(/gerente ou gestor/);
+    expect(falha(registrarConferencia(s, { ...base, ...v, usuarioId: "F5" }))).toMatch(/permissão/);
+    expect(falha(registrarConferencia(s, { ...base, ...v, usuarioId: "F3" }))).toMatch(/permissão/);
     expect(falha(registrarConferencia(s, { ...base, ...v, data: "2026-12-30" }))).toMatch(/ainda não aconteceu/);
     expect(falha(registrarConferencia(s, { ...base, ...v, dinheiroCents: -1 }))).toMatch(/valores contados/);
   });

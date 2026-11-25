@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { BotaoEncaixe, GavetaEncaixe } from "./Encaixe";
 import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
 import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
@@ -33,6 +34,8 @@ export function DashGerente() {
   const { p, unidade, barra } = useFiltroPeriodo("hoje", eu?.unidade ?? "", true);
   const ant = periodoAnterior(p);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [vaga, setVaga] = useState<{ veiculoId: string; data: string; hora: string } | null>(null);
+  const podeEnvelopes = u.pode("conferir_envelopes");
   const res = calcularPainel(state, p, { hoje: HOJE, unidade });
   const r = (id: string) => res.find((x) => x.def.id === id)!;
   const sel = res.find((x) => x.def.id === aberto);
@@ -43,7 +46,7 @@ export function DashGerente() {
   const bancas = resumoBancas(state, { hoje: HOJE, unidade });
   const caixas = resumoCaixasUnidade(state, { hoje: HOJE, unidade });
   const unidades = (unidade ? [unidade] : undefined);
-  const solicitacoes = decisoesPendentes(state, { hoje: HOJE, unidades });
+  const solicitacoes = decisoesPendentes(state, { hoje: HOJE, unidades }).filter((d) => d.destino.slug !== "conferencia" || u.pode("conferir_envelopes"));
   const meta = progressoMeta(state, { hoje: HOJE, unidade });
   const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade)).length;
   const pend = areas.flatMap((a) => a.itens);
@@ -69,11 +72,11 @@ export function DashGerente() {
           <Metrica rotulo="Aulas de hoje" valor={String(agenda.aulas)} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
           <Metrica rotulo="Pendências urgentes" valor={String(urgentes)} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias")} rotuloAbrir="Abrir as pendências" />
         </FaixaMetricas>
-        <div className="mt-3"><FaixaMetricas colunas="sm:grid-cols-4">
+        <div className="mt-3"><FaixaMetricas colunas={podeEnvelopes ? "sm:grid-cols-4" : "sm:grid-cols-3"}>
           <Metrica rotulo="Horários vagos hoje" valor={String(agenda.horariosLivres)} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
           <Metrica rotulo="Exames a registrar" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames")} rotuloAbrir="Abrir exames" />
           <Metrica rotulo="Cobranças em atraso" valor={String(cobrancas)} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro")} rotuloAbrir="Abrir o financeiro" />
-          <Metrica rotulo="Envelopes a conferir" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />
+          {podeEnvelopes && <Metrica rotulo="Envelopes a conferir" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />}
         </FaixaMetricas></div>
         <p className="mt-2 text-xs text-slate-500">Comparando com {ant.rotulo}. Meta e aulas usam sempre o mês e o dia de hoje.</p>
       </Secao>
@@ -103,10 +106,10 @@ export function DashGerente() {
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div><dt className="text-xs text-slate-500">Caixas</dt><dd className="font-semibold tabular-nums">{caixas.caixas}</dd></div>
               <div><dt className="text-xs text-slate-500">Vendendo hoje</dt><dd className="font-semibold tabular-nums">{caixas.comMovimentoHoje}</dd></div>
-              <div><dt className="text-xs text-slate-500">Envelopes a conferir</dt><dd className="font-semibold tabular-nums">{caixas.envelopesPendentes}</dd></div>
-              <div><dt className="text-xs text-slate-500">Com diferença (14 dias)</dt><dd className={`font-semibold tabular-nums ${caixas.comDiferenca ? "text-red-700" : ""}`}>{caixas.comDiferenca}</dd></div>
+              {podeEnvelopes && <><div><dt className="text-xs text-slate-500">Envelopes a conferir</dt><dd className="font-semibold tabular-nums">{caixas.envelopesPendentes}</dd></div>
+              <div><dt className="text-xs text-slate-500">Com diferença (14 dias)</dt><dd className={`font-semibold tabular-nums ${caixas.comDiferenca ? "text-red-700" : ""}`}>{caixas.comDiferenca}</dd></div></>}
             </dl>
-            <button type="button" className="mt-3 rounded text-sm font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("conferencia")}>Conferir envelopes</button>
+            {podeEnvelopes ? <button type="button" className="mt-3 rounded text-sm font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("conferencia")}>Conferir envelopes</button> : <p className="mt-3 text-xs text-slate-500">A conferência dos envelopes é feita pelo gestor.</p>}
           </Superficie>
         </Secao>
       </div>
@@ -150,7 +153,7 @@ export function DashGerente() {
       </Secao>
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Secao id="m-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button>}>
+        <Secao id="m-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<span className="flex items-center gap-2"><BotaoEncaixe unidade={unidade} /><button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button></span>}>
           <Superficie>
             <p className="mb-3 text-sm text-slate-600">{agenda.aulas} aula(s): {agenda.realizadas} feita(s), {agenda.restantes} por fazer, {agenda.canceladas} cancelada(s), {agenda.faltas} falta(s). {agenda.horariosLivres} horário(s) livre(s).</p>
             {agenda.mapa.length === 0 ? <Vazio>{agenda.veiculosAtivos === 0 ? "Nenhum veículo ativo cadastrado nesta unidade." : "Nenhum horário de grade hoje (dia sem expediente ou grade bloqueada)."}</Vazio> : (
@@ -162,7 +165,7 @@ export function DashGerente() {
                         <th scope="row" className="w-32 whitespace-nowrap pr-3 text-left font-medium text-slate-700">{v.nome}</th>
                         <td><div className="flex gap-1">
                           {v.horarios.map((h) => (
-                            <button key={h.hora} type="button" onClick={() => irPara("agenda")} aria-label={`${v.nome} às ${h.hora}: ${ESTADO[h.estado].nome}. Abrir a agenda`} className={`min-w-[3.1rem] flex-1 rounded-md px-1 py-1 text-center leading-tight transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-orange-600 ${ESTADO[h.estado].cls}`}><span className="block font-semibold tabular-nums">{h.hora}</span><span className="block">{ESTADO[h.estado].sigla}</span></button>
+                            <button key={h.hora} type="button" onClick={() => (h.estado === "livre" ? setVaga({ veiculoId: v.veiculoId, data: HOJE, hora: h.hora }) : irPara("agenda"))} aria-label={`${v.nome} às ${h.hora}: ${ESTADO[h.estado].nome}. ${h.estado === "livre" ? "Ver quem quer encaixe" : "Abrir a agenda"}`} className={`min-w-[3.1rem] flex-1 rounded-md px-1 py-1 text-center leading-tight transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-orange-600 ${ESTADO[h.estado].cls}`}><span className="block font-semibold tabular-nums">{h.hora}</span><span className="block">{ESTADO[h.estado].sigla}</span></button>
                           ))}
                         </div></td>
                       </tr>
@@ -171,7 +174,7 @@ export function DashGerente() {
                 </table>
               </div>
             )}
-            {agenda.liberados.length > 0 && <div className="mt-3 border-t border-slate-100 pt-2"><p className="text-xs font-medium text-slate-600">Horários liberados por cancelamento</p><ul className="mt-1 text-sm text-slate-700">{agenda.liberados.map((l) => <li key={l.aulaId}>{l.hora} · veículo {l.veiculo} · era de {state.alunos.find((a) => a.id === l.alunoId)?.nome.split(" ")[0] ?? "—"}</li>)}</ul><p className="mt-1 text-xs text-slate-500">O sistema ainda não sugere quem encaixar: escolha na agenda.</p></div>}
+            {agenda.liberados.length > 0 && <div className="mt-3 border-t border-slate-100 pt-2"><p className="text-xs font-medium text-slate-600">Horários liberados por cancelamento</p><ul className="mt-1 text-sm text-slate-700">{agenda.liberados.map((l) => <li key={l.aulaId}>{l.hora} · veículo {l.veiculo} · era de {state.alunos.find((a) => a.id === l.alunoId)?.nome.split(" ")[0] ?? "—"}</li>)}</ul><p className="mt-1 text-xs text-slate-500">Clique num horário livre do mapa, ou em “Quem quer encaixe”, para ver quem se interessou.</p></div>}
           </Superficie>
         </Secao>
         <Secao id="m-bancas" titulo="Exames e bancas">
@@ -187,6 +190,7 @@ export function DashGerente() {
         </Secao>
       </div>
 
+      {vaga && <GavetaEncaixe inicial={vaga} onFechar={() => setVaga(null)} />}
       {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>
   );

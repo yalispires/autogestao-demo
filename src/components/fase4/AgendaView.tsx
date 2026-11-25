@@ -1,5 +1,6 @@
 "use client";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { BotaoEncaixe } from "@/components/dash/Encaixe";
 import { Icone } from "@/components/Icone";
 import { useMemo, useState } from "react";
 import { Badge, Card, Mais, PageHeader, Abas } from "@/components/ui";
@@ -51,7 +52,7 @@ export function AgendaView() {
 
   return (
     <div className="space-y-4">
-      <PageHeader titulo="Agenda de aulas práticas" subtitulo="Escolha o aluno, abra a grade do veículo e clique no horário." />
+      <PageHeader titulo="Agenda de aulas práticas" subtitulo="Escolha o aluno, abra a grade do veículo e clique no horário." acoes={<BotaoEncaixe />} />
 
       <Card title="1. Aluno">
         <div className="space-y-3">
