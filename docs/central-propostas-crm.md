@@ -106,3 +106,5 @@ Dos 25 cenários pedidos: 1–21, 23 e 25 têm teste automatizado (domínio e/ou
 - CPF passou a ser opcional no orçamento (pedido do dono, 25/11/2026). Se informado, precisa ser válido. Continua obrigatório na venda e na matrícula.
 
 - Unidade e "Como soube do CFC" obrigatórias no orçamento, começando em "Selecione" (quando o orçamento sai de uma negociação, vêm dela). Validade padrão: 3 dias, editável. O aviso de vencimento passou de 5 para 1 dia antes, para propostas novas não nascerem avisando.
+
+- Ficha da negociação simplificada (pedido do dono): um bloco "O que fazer agora" com um botão principal e até duas alternativas; as demais ações em "Mais opções"; com um formulário aberto, só ele aparece; outras opções, dados e histórico recolhidos. Corrigido: proposta ainda em rascunho aparecia como atual no lugar da já enviada quando as duas eram do mesmo dia.

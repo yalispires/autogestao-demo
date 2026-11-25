@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { abrir, comDemo, estado } from "./util";
 
 test.beforeEach(async ({ page }) => { await comDemo(page); });
@@ -30,6 +30,13 @@ async function novoOrcamento(page: Page, nome: string, servico: RegExp | string,
   await page.getByRole("button", { name: "Novo orçamento", exact: true }).last().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   return page.getByRole("dialog");
+}
+/** Saindo do formulário aberto, usa uma ação guardada em "Mais opções". */
+async function maisOpcoes(ficha: Locator, nome: string) {
+  const voltar = ficha.getByRole("button", { name: /Voltar para a negociação/ });
+  if (await voltar.count()) await voltar.click();
+  await ficha.getByText("Mais opções", { exact: true }).click();
+  await ficha.getByRole("button", { name: nome, exact: true }).click();
 }
 const daPessoa = async (page: Page, nome: string) => {
   const s = await estado(page);
@@ -78,7 +85,7 @@ test("jornada: novo orçamento entra no acompanhamento, aprovar não vende, e o 
 
 test("pacote: a conversão abre a matrícula já preenchida com a proposta", async ({ page }) => {
   const ficha = await novoOrcamento(page, "Pacote Preenchido", /PACOTE CATEGORIA B/, "15350946056");
-  await ficha.getByRole("button", { name: "Converter em venda" }).click();
+  await maisOpcoes(ficha, "Converter em venda");
   await ficha.getByLabel("O cliente viu esta proposta e aceitou.").check();
   await ficha.getByRole("button", { name: "Registrar aceite" }).click();
   await ficha.getByRole("button", { name: "Abrir a matrícula preenchida" }).click();
@@ -90,17 +97,17 @@ test("pacote: a conversão abre a matrícula já preenchida com a proposta", asy
 test("contato, retorno e recusa: pendência única, motivo obrigatório e reabertura", async ({ page }) => {
   const nome = "Retorno E Recusa";
   const ficha = await novoOrcamento(page, nome, /SIMULADO/);
-  await ficha.getByRole("button", { name: "Agendar retorno" }).click();
+  await maisOpcoes(ficha, "Agendar retorno");
   await ficha.getByLabel("Data do retorno").fill(emDias(0));
   await ficha.getByRole("button", { name: "Agendar", exact: true }).click();
-  await ficha.getByRole("button", { name: "Registrar contato" }).click();
+  await maisOpcoes(ficha, "Registrar contato");
   await ficha.getByLabel("Resultado *").selectOption({ label: "Não respondeu" });
   await ficha.getByRole("button", { name: "Salvar contato" }).click();
   await expect(ficha.getByText("Contato registrado.")).toBeVisible();
   let d = await daPessoa(page, nome);
   expect(d.orcs[0].status).toBe("rascunho"); // não respondeu nunca vira recusa
 
-  await ficha.getByRole("button", { name: "Encerrar sem venda" }).click();
+  await maisOpcoes(ficha, "Encerrar sem venda");
   await expect(ficha.getByRole("button", { name: "Encerrar", exact: true })).toBeDisabled();
   await ficha.getByLabel("Motivo da perda *").selectOption({ label: "Fechou com concorrente" });
   await ficha.getByRole("button", { name: "Encerrar", exact: true }).click();
@@ -121,7 +128,10 @@ test("orçamento sem CPF é aceito", async ({ page }) => {
 test("revisões: a mesma oportunidade guarda as versões", async ({ page }) => {
   const nome = "Tres Versoes";
   const ficha = await novoOrcamento(page, nome, /SIMULADO/);
-  await ficha.getByRole("button", { name: "Nova versão" }).click();
+  // logo depois de salvar, a tela mostra só o envio; "Voltar" devolve a negociação
+  await expect(ficha.getByRole("button", { name: /Nova versão/ })).toHaveCount(0);
+  await ficha.getByRole("button", { name: /Voltar para a negociação/ }).click();
+  await ficha.getByRole("button", { name: /nova versão/ }).click();
   await page.getByLabel("Motivo da revisão *").fill("Cliente pediu ajuste");
   await page.getByRole("button", { name: "Salvar nova versão" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

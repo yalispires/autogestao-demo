@@ -16,7 +16,7 @@ import { rascunhoDeOrcamento } from "@/domain/wizard";
 import { attrsCpf, maskCpf } from "@/lib/mask";
 import { addDays, brl } from "@/lib/money";
 import { esc, janelaImpressao, NOTA_MODELO } from "@/lib/impressao";
-import { dm, rotulo } from "./comum";
+import { dm, linkCls, rotulo } from "./comum";
 
 export type Feito = (r: Resultado, texto: string) => boolean;
 const caixa = "space-y-3 rounded-xl border border-orange-300 bg-slate-50 p-4";
@@ -113,14 +113,26 @@ export function EnviarForm({ lead, orc, feito }: { lead: Lead; orc: Orcamento; f
   const imprimir = () => janelaImpressao(`Orçamento ${orc.id}`, `<h1>Orçamento ${esc(orc.id)} (versão ${v.n})</h1><p><strong>${esc(lead.nome)}</strong><br>Válido até ${esc(dm(v.validade))}</p><table><thead><tr><th>Serviço</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${textoProposta(v.itens.map((i) => { const x = state.catalogo.find((y) => y.id === i.itemId); return { nome: x?.nome ?? i.itemId, qtd: i.qtd, unit: v.precos?.[i.itemId] ?? x?.precoCents ?? 0 }; }))}</tbody></table><p>${c.desconto ? `Desconto: ${esc(brl(c.desconto))}<br>` : ""}${c.taxas ? `Taxas estaduais (repassadas ao órgão): ${esc(brl(c.taxas))}<br>` : ""}<strong>Total: ${esc(brl(c.total))}</strong>${c.entrada ? `<br>Entrada: ${esc(brl(c.entrada))}` : ""}${c.valoresParcelas.length ? `<br>Restante em ${c.valoresParcelas.length}x` : ""}</p>${NOTA_MODELO}`);
   return (
     <div className={caixa} role="group" aria-label="Ver e enviar proposta">
-      <h3 className="font-semibold text-slate-900">Proposta {orc.id}, versão {v.n}</h3>
-      <label className="block"><span className={rotulo}>Mensagem (pode editar antes de enviar)</span><textarea className={`${inputCls} h-40`} value={mensagem} onChange={(e) => setMensagem(e.target.value)} /></label>
-      <div className="flex flex-wrap gap-2">
-        <a className={btnCls} href={wa(lead.whatsapp, mensagem)} target="_blank" rel="noreferrer">Abrir WhatsApp</a>
-        <button type="button" className={btn2Cls} onClick={imprimir}>Imprimir ou salvar PDF</button>
-        {orc.status === "rascunho" && <button type="button" className={btn2Cls} onClick={() => feito(run((s) => apresentarProposta(s, orc.id, { usuarioId: u.id, hoje: HOJE, confirmado: true })), "Proposta apresentada. O primeiro retorno já está agendado.")}>Já enviei ao cliente</button>}
-      </div>
-      {orc.status === "rascunho" && <p className="text-xs text-slate-500">Use “Já enviei ao cliente” só depois de enviar ou mostrar a proposta: o sistema não confirma a entrega.</p>}
+      <h3 className="text-base font-bold text-slate-900">{orc.status === "rascunho" ? "Envie o orçamento ao cliente" : "Compartilhar o orçamento"}</h3>
+      <p className="text-sm text-slate-700">{orc.id}: <strong>{brl(c.total)}</strong>, válido até {dm(v.validade)}.</p>
+      <ol className="space-y-3">
+        <li className="flex flex-wrap items-center gap-2">
+          {orc.status === "rascunho" && <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-orange-600 text-xs font-bold text-white">1</span>}
+          <a className={btnCls} href={wa(lead.whatsapp, mensagem)} target="_blank" rel="noreferrer">Abrir WhatsApp</a>
+          <button type="button" className={linkCls + " text-sm"} onClick={imprimir}>ou imprimir / salvar PDF</button>
+        </li>
+        {orc.status === "rascunho" && (
+          <li className="flex flex-wrap items-center gap-2">
+            <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-orange-600 text-xs font-bold text-white">2</span>
+            <button type="button" className={btn2Cls} onClick={() => feito(run((s) => apresentarProposta(s, orc.id, { usuarioId: u.id, hoje: HOJE, confirmado: true })), "Proposta apresentada. O primeiro retorno já está agendado.")}>Já enviei ao cliente</button>
+            <span className="text-xs text-slate-500">Marque depois de enviar: o sistema não confirma a entrega.</span>
+          </li>
+        )}
+      </ol>
+      <details>
+        <summary className="cursor-pointer text-xs font-semibold text-orange-700">Ver ou editar a mensagem</summary>
+        <textarea aria-label="Mensagem do WhatsApp" className={`${inputCls} mt-2 h-40`} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
+      </details>
     </div>
   );
 }

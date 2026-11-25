@@ -74,14 +74,16 @@ const ultimaData = (o: Orcamento) => o.atualizadoEm ?? versaoVigente(o).criadoEm
 
 /**
  * A proposta que representa a oportunidade (uma só, para não somar versões nem alternativas):
- * convertida, senão aprovada, senão a viva mexida por último.
+ * convertida, senão aprovada, senão a viva mais avançada (negociação, enviada, rascunho) e, empatando, a mexida por último.
  */
 export function propostaVigente(s: State, leadId: string): Orcamento | undefined {
   const l = propostasDe(s, leadId);
   const vivas = l.filter(viva);
   return l.find((o) => o.status === "convertido") ?? vivas.find((o) => o.status === "aprovado")
-    ?? [...vivas].sort((a, b) => ultimaData(b).localeCompare(ultimaData(a)))[0] ?? [...l].sort((a, b) => ultimaData(b).localeCompare(ultimaData(a)))[0];
+    ?? [...vivas].sort((a, b) => AVANCO[b.status] - AVANCO[a.status] || maisNova(a, b))[0] ?? [...l].sort(maisNova)[0];
 }
+const AVANCO: Record<StatusOrc, number> = { convertido: 5, aprovado: 4, negociacao: 3, enviado: 2, rascunho: 1, indefinido: 0, recusado: 0, cancelado: 0 };
+const maisNova = (a: Orcamento, b: Orcamento) => ultimaData(b).localeCompare(ultimaData(a)) || b.id.localeCompare(a.id, "pt-BR", { numeric: true });
 
 /** Venda que fechou a oportunidade (por proposta convertida ou matrícula direta do interessado). */
 export function vendaDaOportunidade(s: State, l: Lead) {

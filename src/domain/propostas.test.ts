@@ -137,6 +137,12 @@ describe("versões, validade e aceite", () => {
     const p = todasPendencias(s, H).filter((x) => x.leadId === a.leadId);
     expect(p).toHaveLength(1); expect(p[0].titulo).toContain("Converter em venda");
   });
+  it("a proposta enviada é a atual, mesmo que outra opção ainda seja rascunho (feita no mesmo dia)", () => {
+    const a = comOrcamento(), b = comOrcamento(a.st);
+    expect(propostaVigente(b.st, a.leadId)!.id).toBe(b.orcId); // dois rascunhos: a mais nova
+    expect(propostaVigente(apresentar(b.st, a.orcId), a.leadId)!.id).toBe(a.orcId);
+    expect(propostaVigente(apresentar(b.st, b.orcId), a.leadId)!.id).toBe(b.orcId);
+  });
   it("alternativas: só uma pode ser aprovada e vira uma venda só", () => {
     const a = comOrcamento(), b = comOrcamento(a.st);
     let s = apresentar(apresentar(b.st, a.orcId), b.orcId);
