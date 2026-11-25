@@ -16,6 +16,9 @@ test("venda rápida: vende um item avulso para um aluno cadastrado", async ({ pa
   await page.getByLabel("Tipo de item", { exact: true }).selectOption({ label: "Item de serviço" });
   await page.getByLabel("Item de serviço").selectOption({ label: "SIMULADO IMPRESSO — R$ 80,00" });
   await page.getByRole("button", { name: "Adicionar" }).click();
+  // quem vendeu começa sem escolha e é obrigatório
+  await expect(page.getByRole("button", { name: "Registrar venda" })).toBeDisabled();
+  await expect(page.getByText("Selecione quem vendeu para registrar.")).toBeVisible();
   await page.getByLabel("Contratado por", { exact: true }).selectOption({ label: "Marcos" });
   await page.getByRole("button", { name: "Registrar venda" }).click();
   await expect.poll(async () => (await estado(page)).vendas.length).toBe(antes + 1);

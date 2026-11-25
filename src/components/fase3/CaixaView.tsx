@@ -13,14 +13,21 @@ import { ReceberDeAluno } from "./ReceberDeAluno";
 import { NotaDoDia, RelatorioDoDia, Sangria } from "./CaixaDia";
 import { ConferenciaEnvelope } from "./ConferenciaEnvelope";
 
+/** Depois da sangria a tela do caixa é montada de novo, como num F5; só o aviso de que deu certo permanece. */
 export function CaixaView() {
+  const { setIntencao } = useStore();
+  const [recarga, setRecarga] = useState({ vez: 0, aviso: "" });
+  return <TelaDoCaixa key={recarga.vez} avisoInicial={recarga.aviso} onRecarregar={(aviso) => { setIntencao(null); setRecarga({ vez: recarga.vez + 1, aviso }); window.scrollTo({ top: 0 }); }} />;
+}
+
+function TelaDoCaixa({ avisoInicial, onRecarregar }: { avisoInicial: string; onRecarregar: (aviso: string) => void }) {
   const { state, run, intencao } = useStore();
   const u = useUsuarioAtual();
   const caixas = state.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (u.gerencia || c.donoId === u.id));
   // O caixa escolhido vale só se ainda existir nesta lista (os dados salvos carregam depois da primeira tela).
   const [caixaSel, setCaixaId] = useState("");
   const caixaId = caixas.find((c) => c.id === caixaSel)?.id ?? caixas.find((c) => c.donoId === u.id)?.id ?? caixas[0]?.id ?? "";
-  const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
+  const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: avisoInicial, ok: !!avisoInicial });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 
   const pendentes = state.fin.movimentos.filter((m) => !m.confirmado && !m.rejeitado && m.tipo === "entrada");
@@ -54,7 +61,7 @@ export function CaixaView() {
       </Card>
       {intencao === "caixa:receber" && <ReceberDeAluno />}
       {painel === "conf" && <ConferenciaEnvelope caixaId={caixaId} onMsg={(t, ok) => setMsg({ t, ok })} />}
-      {painel === "sangria" && <Sangria caixaId={caixaId} onFeita={(t, ok) => { setMsg({ t, ok }); if (ok) setPainel("mov"); }} />}
+      {painel === "sangria" && <Sangria caixaId={caixaId} onFeita={(t, ok) => { if (ok) onRecarregar(t); else setMsg({ t, ok }); }} />}
       {painel === "mov" && (<>
         <RelatorioDoDia caixaId={caixaId} />
         <DespesasDoDia caixaId={caixaId} aberto semLista />

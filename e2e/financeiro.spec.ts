@@ -135,10 +135,16 @@ test("caixa: atendente recebe, faz sangria sem fechar o caixa e continua receben
   await page.getByRole("button", { name: /^Tudo/ }).click();
   await page.getByRole("button", { name: /Confirmar sangria/ }).click();
   await expect(page.getByText(/Sangria feita/)).toBeVisible();
+  // a tela volta como num F5: nada aberto
+  await expect(page.getByRole("button", { name: /Confirmar sangria/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ver movimentações" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Registrar recebimento" })).toHaveCount(0);
   const fc = (await estado(page)).fin.fechamentos.at(-1);
   expect(fc.sangria).toBe(true);
   expect(fc.status).toBe("no_cofre");
-  // a sangria não bloqueia: dá para receber de novo
+  // a sangria não bloqueia: dá para receber de novo (a tela voltou limpa; o atalho abre o recebimento outra vez)
+  await page.getByRole("button", { name: "Ações rápidas", exact: true }).click();
+  await page.getByRole("list", { name: "Ações rápidas" }).getByRole("button", { name: "Receber pagamento" }).click();
   await receberEmDinheiro(page);
   await expect.poll(async () => (await estado(page)).fin.movimentos.length).toBeGreaterThan(antes + 1);
   await abrir(page, "/gestor/conferencia");

@@ -28,6 +28,7 @@ test("atendente não vê dinheiro da empresa nem comissão de outros", async ({ 
 });
 
 test("ações rápidas continuam levando aos fluxos existentes nos três painéis", async ({ page }) => {
+  test.setTimeout(90_000); // são 21 idas e voltas; no limite padrão de 30 s falhava com o computador ocupado
   const destinos: [string, RegExp][] = [["Novo orçamento", /\/orcamentos/], ["Matrícula completa", /\/matricula/], ["Venda rápida", /\/venda-rapida/], ["Agendar aula", /\/agenda/], ["Receber pagamento", /\/caixa/], ["Marcar exame", /\/exames/], ["Nova pendência", /\/pendencias/]];
   for (const perfil of ["gestor", "gerente", "atendente"]) {
     for (const [nome, rota] of destinos) {

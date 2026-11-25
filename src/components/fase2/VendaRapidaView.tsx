@@ -28,7 +28,7 @@ export function VendaRapidaView() {
   const [sub, setSub] = useState<GrupoCatalogo | "">("");
   const [escolhido, setEscolhido] = useState("");
   const [itens, setItens] = useState<LinhaItem[]>([]);
-  const [por, setPor] = useState(vendedores.some((x) => x.id === u.id) ? u.id : vendedores[0]?.id ?? "");
+  const [por, setPor] = useState(""); // obrigatório e sem escolha prévia: quem vendeu é sempre informado
   const [descModo, setDescModo] = useState<"0" | "5" | "10" | "outro">("0");
   const [desconto, setDesconto] = useState("");
   const [aprovador, setAprovador] = useState("");
@@ -45,7 +45,7 @@ export function VendaRapidaView() {
   const pessoa = quem === "cadastrado"
     ? (existente ? { nome: existente.nome, cpf: existente.cpf, telefone: existente.telefone, unidade: existente.unidade } : null)
     : quem === "novo" && novo.nome.trim().length >= 3 && novo.cpf.length >= 14 && novo.unidade ? { nome: novo.nome, cpf: novo.cpf, telefone: novo.telefone, unidade: novo.unidade } : null;
-  const pronto = !!pessoa && itens.length > 0;
+  const pronto = !!pessoa && itens.length > 0 && !!por;
 
   const escolherDesconto = (m: "0" | "5" | "10" | "outro") => { setDescModo(m); setDesconto(m === "0" ? "" : m === "outro" ? "" : pct(Number(m))); setAprovador(""); };
   const registrar = () => {
@@ -58,7 +58,7 @@ export function VendaRapidaView() {
     setMsg(""); setFeita(r.id ?? null);
   };
   const reiniciar = () => {
-    setFeita(null); setItens([]); setDesconto(""); setDescModo("0"); setAprovador(""); setEscolhido(""); setSub(""); setQuem(""); setAlunoId(""); setNovo({ nome: "", cpf: "", telefone: "", unidade: "" }); setMsg("");
+    setFeita(null); setPor(""); setItens([]); setDesconto(""); setDescModo("0"); setAprovador(""); setEscolhido(""); setSub(""); setQuem(""); setAlunoId(""); setNovo({ nome: "", cpf: "", telefone: "", unidade: "" }); setMsg("");
   };
   const vendaFeita = feita ? state.vendas.find((v) => v.id === feita) : null;
 
@@ -124,7 +124,7 @@ export function VendaRapidaView() {
 
           {/* 3 e 4 — quem vendeu e desconto (só depois de ter itens) */}
           {pessoa && itens.length > 0 && (<>
-            <Secao n={3} titulo="Contratado por">
+            <Secao n={3} titulo="Contratado por *">
               <Chips label="Contratado por" value={por || null} onChange={setPor} options={vendedores.map((x) => ({ id: x.id, label: primeiroNome(x.nome) }))} />
             </Secao>
             <Secao n={4} titulo="Desconto (opcional)">
@@ -145,7 +145,7 @@ export function VendaRapidaView() {
         {pessoa && itens.length > 0 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
             <div><p className="text-2xl font-bold tabular-nums">{brl(calc.total)}</p><p className="text-xs text-slate-500">{calc.taxas ? `Serviços ${brl(calc.comercialLiquido)} + taxas ${brl(calc.taxas)} · ` : ""}A forma de pagamento é o próximo passo.</p></div>
-            <div className="flex gap-2"><button className={btn2Cls} onClick={reiniciar}>Limpar</button><button className={btnCls} disabled={!pronto || (calc.precisaAprovacao && !aprovador)} onClick={registrar}>Registrar venda</button></div>
+            <div className="flex flex-wrap items-center gap-2">{!por && <span className="text-xs text-slate-600">Selecione quem vendeu para registrar.</span>}<button className={btn2Cls} onClick={reiniciar}>Limpar</button><button className={btnCls} disabled={!pronto || (calc.precisaAprovacao && !aprovador)} onClick={registrar}>Registrar venda</button></div>
           </div>
         )}
         <div className="mt-3"><Aviso msg={msg} /></div>

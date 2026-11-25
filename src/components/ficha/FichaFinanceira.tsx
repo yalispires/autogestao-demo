@@ -168,7 +168,7 @@ export function TabComprar({ aluno, onComprado }: { aluno: Aluno; onComprado?: (
   const [escolhido, setEscolhido] = useState("");
   const [itens, setItens] = useState<LinhaItem[]>([]);
   const vendedores = state.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor");
-  const [por, setPor] = useState(vendedores.some((f) => f.id === u.id) ? u.id : vendedores[0]?.id ?? "");
+  const [por, setPor] = useState(""); // obrigatório e sem escolha prévia
   const [processo, setProcesso] = useState(PROCESSOS[0]);
   const [catMat, setCatMat] = useState("");
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
@@ -232,10 +232,11 @@ export function TabComprar({ aluno, onComprado }: { aluno: Aluno; onComprado?: (
             {!pacote.categoria && <Secao titulo="Categoria da matrícula"><Chips small label="Categoria" value={catMat} onChange={setCatMat} options={["A", "B", "AB", "C", "D", "E"].map((x) => ({ id: x, label: x }))} /></Secao>}
           </div>
         )}
-        <Secao titulo="Contratado por"><Chips small label="Contratado por" value={por} onChange={setPor} options={vendedores.map((f) => ({ id: f.id, label: f.nome }))} /></Secao>
+        <Secao titulo="Contratado por *"><Chips small label="Contratado por" value={por || null} onChange={setPor} options={vendedores.map((f) => ({ id: f.id, label: f.nome }))} /></Secao>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3">
           <div><p className="text-2xl font-bold tabular-nums">{brl(total)}</p><p className="text-xs text-slate-500">A forma de pagamento você define no próximo passo (Caixa do aluno).</p></div>
-          <button className={btnCls} disabled={itens.length === 0 || (!!pacote && !categoriaMat)} onClick={cadastrar}>Cadastrar</button>
+          {!por && itens.length > 0 && <span className="self-center text-xs text-slate-600">Selecione quem vendeu para cadastrar.</span>}
+          <button className={btnCls} disabled={itens.length === 0 || !por || (!!pacote && !categoriaMat)} onClick={cadastrar}>Cadastrar</button>
         </div>
         {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
       </div>
