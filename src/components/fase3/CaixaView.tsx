@@ -30,11 +30,11 @@ export function CaixaView() {
   const sangriasHoje = state.fin.fechamentos.filter((f) => f.contaId === caixaId && f.data === HOJE && f.sangria).reduce((a, f) => a + f.valorEnvelopeCents, 0);
   const [painel, setPainel] = useState<"mov" | "sangria" | "conf" | null>(null);
 
-  if (!caixaId) return <div className="space-y-4"><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{u.gerencia ? "Caixas" : "Meu caixa"}</h1><p className="text-sm text-slate-500">Nenhum caixa cadastrado para você.</p></div>;
+  if (!caixaId) return <div className="space-y-4"><h1 className="text-2xl font-semibold tracking-tight text-[#c2410c]">{u.gerencia ? "Caixas" : "Meu caixa"}</h1><p className="text-sm text-slate-500">Nenhum caixa cadastrado para você.</p></div>;
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{u.gerencia ? "Caixas" : "Meu caixa"}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-[#c2410c]">{u.gerencia ? "Caixas" : "Meu caixa"}</h1>
       {caixas.length > 1 && <Chips label="Caixa" value={caixaId} onChange={setCaixaId} options={caixas.map((c) => ({ id: c.id, label: c.nome.replace("Caixa — ", "") }))} />}
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
 

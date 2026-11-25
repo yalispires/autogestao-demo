@@ -14,7 +14,7 @@ export function PageHeader({ titulo, subtitulo, acoes }: { titulo: string; subti
       <div className="flex items-center gap-3.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Icone nome={iconeDe(slug)} className="h-5 w-5" /></span>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.7rem]">{titulo}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[#c2410c] sm:text-[1.7rem]">{titulo}</h1>
         {subtitulo && <p className="mt-0.5 max-w-2xl text-sm text-slate-500">{subtitulo}</p>}
       </div>
       </div>
