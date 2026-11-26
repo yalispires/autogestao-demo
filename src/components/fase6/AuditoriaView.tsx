@@ -1,4 +1,6 @@
 "use client";
+import { veUnidade } from "@/domain/permissoes";
+import { useUsuarioAtual } from "@/components/fase3/shared";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Card, PageHeader } from "@/components/ui";
@@ -30,13 +32,14 @@ export function AuditoriaView() {
 
 function Registro() {
   const { state } = useStore();
+  const u = useUsuarioAtual();
   const abrirFicha = useAbrirFicha();
   const [f, setF] = useState({ periodo: "7d" as PeriodoId, de: HOJE, ate: HOJE, area: "" as AreaAuditoria | "", porId: "", busca: "" });
   const p = periodo(f.periodo, HOJE, { de: f.de, ate: f.ate });
   const nome = (id: string) => state.funcionarios.find((x) => x.id === id)?.nome.split(" ").slice(0, 2).join(" ") ?? state.alunos.find((a) => a.id === id)?.nome ?? id;
   const aluno = (id?: string) => (id ? state.alunos.find((a) => a.id === id) : undefined);
   const termo = f.busca.trim().toLowerCase();
-  const regs = [...(state.auditoria ?? [])].reverse().filter((r) => noPeriodo(r.em, p) && (!f.area || r.area === f.area) && (!f.porId || r.porId === f.porId)
+  const regs = [...(state.auditoria ?? [])].reverse().filter((r) => noPeriodo(r.em, p) && veUnidade(state, u.id, r.unidade) && (!f.area || r.area === f.area) && (!f.porId || r.porId === f.porId)
     && (!termo || `${r.acao} ${r.resumo} ${r.refId} ${aluno(r.alunoId)?.nome ?? ""}`.toLowerCase().includes(termo)));
   const pessoas = [...new Set((state.auditoria ?? []).map((r) => r.porId))];
   const [limite, setLimite] = useState(100);

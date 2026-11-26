@@ -68,6 +68,9 @@ export function unidadesPermitidas(s: State, usuarioId: string): string[] | null
   return u && u.length > 0 ? u : null;
 }
 
+/** A pessoa enxerga esta unidade? Sem restrição, enxerga todas. */
+export const veUnidade = (s: State, usuarioId: string, unidade?: string) => { const l = unidadesPermitidas(s, usuarioId); return !l || (!!unidade && l.includes(unidade)); };
+
 // ---------------- Alterações (só o gestor) ----------------
 const soGestor = (s: State, id: string) => funcionario(s, id)?.cargo === "gestor" ? null : erro("Só o gestor altera permissões.");
 const vazio = { conceder: [] as string[], negar: [] as string[] };

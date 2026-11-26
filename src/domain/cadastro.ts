@@ -1,5 +1,6 @@
 // Cadastros da empresa: cidades, distâncias, locais de prova e funcionários. Funções puras sobre o State.
 import { chaveDistancia } from "./frota";
+import { HOJE } from "./relogio";
 import { tiposBloqueioPadrao } from "./padroes";
 import type { TipoBloqueio, Cargo, Cidade, Funcionario, Resultado, State, TipoLocal } from "./types";
 
@@ -63,7 +64,13 @@ export function removerLocal(s: State, id: string): Resultado {
   return { ok: true, state: { ...s, cadastro: { ...s.cadastro, locais: s.cadastro.locais.filter((l) => l.id !== id) } } };
 }
 
-export function adicionarFuncionario(s: State, d: { nome: string; cargo: Cargo; cidade: Cidade; cidades?: Cidade[] }): Resultado {
+/** Gerente cuida da equipe, mas só o gestor cria ou altera um gestor. */
+const soGestor = (s: State, usuarioId: string | undefined, envolveGestor: boolean) =>
+  usuarioId !== undefined && envolveGestor && s.funcionarios.find((f) => f.id === usuarioId)?.cargo !== "gestor" ? "Só o gestor cria ou altera o cadastro de um gestor." : null;
+
+export function adicionarFuncionario(s: State, d: { nome: string; cargo: Cargo; cidade: Cidade; cidades?: Cidade[]; usuarioId?: string }): Resultado {
+  const negado = soGestor(s, d.usuarioId, d.cargo === "gestor");
+  if (negado) return erro(negado);
   const nome = d.nome.trim();
   if (nome.length < 2) return erro("Informe o nome.");
   if (!cidadesComUnidade(s).includes(d.cidade)) return erro("Escolha a unidade (cidade) do funcionário.");
@@ -81,8 +88,20 @@ export function garantirCaixas(s: State): State {
   return { ...s, fin: { ...s.fin, contas: [...s.fin.contas, ...novas.filter((n) => !s.fin.contas.some((c) => c.id === n.id))] } };
 }
 
-export function atualizarFuncionario(s: State, id: string, patch: { nome?: string; ativo?: boolean; cidades?: Cidade[]; unidade?: string }): Resultado {
-  if (!s.funcionarios.some((f) => f.id === id)) return erro("Funcionário não encontrado.");
+export function atualizarFuncionario(s: State, id: string, patch: { nome?: string; ativo?: boolean; cidades?: Cidade[]; unidade?: string }, usuarioId?: string): Resultado {
+  const alvo = s.funcionarios.find((f) => f.id === id);
+  if (!alvo) return erro("Funcionário não encontrado.");
+  const negado = soGestor(s, usuarioId, alvo.cargo === "gestor");
+  if (negado) return erro(negado);
+  if (patch.ativo === false) {
+    if (alvo.cargo === "gestor" && !s.funcionarios.some((f) => f.id !== id && f.ativo && f.cargo === "gestor")) return erro("Este é o único gestor ativo: não pode ser desativado.");
+    if (alvo.cargo === "instrutor") {
+      const aulas = s.agenda.aulas.filter((a) => a.instrutorId === id && a.status === "agendada" && a.data >= HOJE).length;
+      const exames = s.agenda.exames.filter((e) => e.instrutorId === id && e.status === "marcado" && e.data >= HOJE).length;
+      const viagens = s.frota.viagens.filter((v) => v.status === "planejada" && v.chegada.slice(0, 10) >= HOJE && (v.motoristaIdaId === id || v.motoristaVoltaId === id)).length;
+      if (aulas + exames + viagens > 0) return erro(`Este instrutor tem ${aulas} aula(s), ${exames} exame(s) e ${viagens} viagem(ns) pela frente. Passe para outro antes de desativar.`);
+    }
+  }
   if (patch.nome !== undefined && patch.nome.trim().length < 2) return erro("Informe o nome.");
   if (patch.nome !== undefined) patch = { ...patch, nome: patch.nome.trim() };
   return { ok: true, state: { ...s, funcionarios: s.funcionarios.map((f) => (f.id === id ? { ...f, ...patch } : f)) } };

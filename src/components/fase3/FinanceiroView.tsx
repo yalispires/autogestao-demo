@@ -1,5 +1,6 @@
 "use client";
 import { parteDe } from "@/lib/destinos";
+import { veUnidade } from "@/domain/permissoes";
 import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Badge, Card, Chips, Mais, Secao, Simulado, StatCard, PageHeader, Abas } from "@/components/ui";
@@ -239,14 +240,14 @@ export function FinanceiroView() {
       {aba === "contas" && (<>
         <Card title="Contas financeiras">
           <ul className="divide-y divide-slate-100">
-            {state.fin.contas.map((c) => (
+            {state.fin.contas.filter((c) => veUnidade(state, u.id, c.unidade)).map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span><strong className={c.ativa === false ? "text-slate-400" : ""}>{c.nome}</strong> <span className="text-xs text-slate-500">{NOME_TIPO_CONTA[c.tipo]}{c.unidade ? ` · ${c.unidade.replace("Unidade ", "")}` : ""}{c.donoId ? ` · ${state.funcionarios.find((f) => f.id === c.donoId)?.nome.split(" ")[0] ?? ""}` : ""}</span></span>
                 <span className="flex items-center gap-2"><strong className="tabular-nums">{brl(saldoConta(state, c.id))}</strong>{c.ativa === false && <Badge tom="baixa">inativa</Badge>}{u.gerencia && <button className={`${btn2Cls} !py-1`} onClick={() => out(run((s) => alterarConta(s, c.id, { ativa: c.ativa === false, usuarioId: u.id })), c.ativa === false ? "Conta reativada." : "Conta desativada (o histórico continua).")}>{c.ativa === false ? "Reativar" : "Desativar"}</button>}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-sm">Total consolidado: <strong>{brl(saldoConsolidado(state))}</strong> <span className="text-xs text-slate-500">(transferências não mudam este total; o saldo vem só das movimentações)</span></p>
+          <p className="mt-2 text-sm">{esc.restrito ? "Total das contas que você acompanha" : "Total consolidado"}: <strong>{brl(esc.restrito ? state.fin.contas.filter((c) => veUnidade(state, u.id, c.unidade)).reduce((a, c) => a + saldoConta(state, c.id), 0) : saldoConsolidado(state))}</strong> <span className="text-xs text-slate-500">(transferências não mudam este total; o saldo vem só das movimentações)</span></p>
         </Card>
         {u.pode("pagar_contas") && (        <Card title="Transferir entre contas">
           <div className="space-y-4">
@@ -257,7 +258,7 @@ export function FinanceiroView() {
         </Card>)}
         <Card title="Extrato" action={<Chips small label="Tipo" value={extFiltro} onChange={setExtFiltro} options={[{ id: "todos", label: "Tudo" }, { id: "entrada", label: "Entradas" }, { id: "saida", label: "Saídas" }, { id: "transferencia", label: "Transferências" }, { id: "estorno", label: "Estornos" }]} />}>
           <ul className="divide-y divide-slate-100">
-            {[...state.fin.movimentos].reverse().filter((m) => extFiltro === "todos" || m.tipo === extFiltro).slice(0, qtdExtrato).map((m) => {
+            {[...state.fin.movimentos].reverse().filter((m) => veUnidade(state, u.id, m.unidade) && (extFiltro === "todos" || m.tipo === extFiltro)).slice(0, qtdExtrato).map((m) => {
               const jaEstornado = state.fin.movimentos.some((x) => x.estornoDe === m.id);
               return (
                 <li key={m.id} className="py-2.5">
@@ -276,7 +277,7 @@ export function FinanceiroView() {
               );
             })}
           </ul>
-          {state.fin.movimentos.filter((m) => extFiltro === "todos" || m.tipo === extFiltro).length > qtdExtrato && <div className="mt-2 text-center"><button type="button" className="rounded px-2 py-1 text-sm text-slate-500 underline-offset-4 hover:text-orange-700 hover:underline" onClick={() => setQtdExtrato(qtdExtrato + 20)}>Ver mais lançamentos</button></div>}
+          {state.fin.movimentos.filter((m) => veUnidade(state, u.id, m.unidade) && (extFiltro === "todos" || m.tipo === extFiltro)).length > qtdExtrato && <div className="mt-2 text-center"><button type="button" className="rounded px-2 py-1 text-sm text-slate-500 underline-offset-4 hover:text-orange-700 hover:underline" onClick={() => setQtdExtrato(qtdExtrato + 20)}>Ver mais lançamentos</button></div>}
           <div className="mt-2"><Mais resumo="Sobre o extrato"><p className="text-xs">Mostra só lançamentos efetivos e pendentes de conferência. Contas a pagar e parcelas a receber ficam nas outras seções.</p></Mais></div>
         </Card>
         {u.gerencia && (

@@ -145,6 +145,7 @@ function Cidades() {
 }
 
 function Equipe() {
+  const eu = useUsuarioAtual();
   const { state, run } = useStore();
   const { out, el } = useAviso();
   const unidades = cidadesComUnidade(state);
@@ -157,7 +158,7 @@ function Equipe() {
           <Secao n={1} titulo="Nome"><input className={inputCls} maxLength={60} value={n.nome} onChange={(e) => setN({ ...n, nome: e.target.value })} /></Secao>
           <Secao n={2} titulo="Cargo"><Chips small label="Cargo" value={n.cargo} onChange={(cargo) => setN({ ...n, cargo })} options={CARGOS} /></Secao>
           <Secao n={3} titulo="Unidade (cidade)"><Chips small label="Unidade" value={n.cidade || null} onChange={(cidade) => setN({ ...n, cidade })} options={unidades.map((c) => ({ id: c, label: c }))} /></Secao>
-          <button className={btnCls} disabled={n.nome.trim().length < 2 || !n.cidade} onClick={() => { const r = run((s) => adicionarFuncionario(s, n)); out(r, "Funcionário cadastrado."); if (r.ok) setN({ ...n, nome: "" }); }}>Cadastrar</button>
+          <button className={btnCls} disabled={n.nome.trim().length < 2 || !n.cidade} onClick={() => { const r = run((s) => adicionarFuncionario(s, { ...n, usuarioId: eu.id })); out(r, "Funcionário cadastrado."); if (r.ok) setN({ ...n, nome: "" }); }}>Cadastrar</button>
         </div>
       </Card>
       {CARGOS.map((cg) => {
@@ -170,10 +171,10 @@ function Equipe() {
                 <li key={f.id} className="space-y-2 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <input key={f.nome} className={`${inputCls} !w-56 ${f.ativo ? "" : "opacity-60"}`} maxLength={60} aria-label={`Nome de ${f.nome}`} defaultValue={f.nome}
-                      onBlur={(e) => { if (e.target.value.trim() !== f.nome) out(run((s) => atualizarFuncionario(s, f.id, { nome: e.target.value })), "Nome atualizado."); }} />
+                      onBlur={(e) => { if (e.target.value.trim() !== f.nome) out(run((s) => atualizarFuncionario(s, f.id, { nome: e.target.value }, eu.id)), "Nome atualizado."); }} />
                     <span className="text-xs text-slate-500">{f.unidade.replace("Unidade ", "")}</span>
                     {!f.ativo && <Badge tom="info">Inativo</Badge>}
-                    <button className={btn2Cls} onClick={() => out(run((s) => atualizarFuncionario(s, f.id, { ativo: !f.ativo })), f.ativo ? "Funcionário desativado (histórico mantido)." : "Funcionário reativado.")}>{f.ativo ? "Desativar" : "Reativar"}</button>
+                    <button className={btn2Cls} onClick={() => out(run((s) => atualizarFuncionario(s, f.id, { ativo: !f.ativo }, eu.id)), f.ativo ? "Funcionário desativado (histórico mantido)." : "Funcionário reativado.")}>{f.ativo ? "Desativar" : "Reativar"}</button>
                   </div>
                   {f.cargo === "instrutor" && (
                     <div>
@@ -182,7 +183,7 @@ function Equipe() {
                         {todasCidades(state).map((c) => {
                           const on = (f.cidades ?? []).includes(c);
                           return <button key={c} type="button" aria-pressed={on} className={`rounded-full border px-3 py-1 text-xs ${on ? "border-orange-600 bg-orange-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
-                            onClick={() => out(run((s) => atualizarFuncionario(s, f.id, { cidades: on ? (f.cidades ?? []).filter((x) => x !== c) : [...(f.cidades ?? []), c] })), "Cidades do instrutor atualizadas.")}>{c}</button>;
+                            onClick={() => out(run((s) => atualizarFuncionario(s, f.id, { cidades: on ? (f.cidades ?? []).filter((x) => x !== c) : [...(f.cidades ?? []), c] }, eu.id)), "Cidades do instrutor atualizadas.")}>{c}</button>;
                         })}
                       </div>
                     </div>

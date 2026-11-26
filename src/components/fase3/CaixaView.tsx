@@ -1,5 +1,6 @@
 "use client";
 import { parteDe } from "@/lib/destinos";
+import { veUnidade } from "@/domain/permissoes";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips } from "@/components/ui";
@@ -24,14 +25,14 @@ export function CaixaView() {
 function TelaDoCaixa({ avisoInicial, onRecarregar }: { avisoInicial: string; onRecarregar: (aviso: string) => void }) {
   const { state, run, intencao } = useStore();
   const u = useUsuarioAtual();
-  const caixas = state.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (u.gerencia || c.donoId === u.id));
+  const caixas = state.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (c.donoId === u.id || (u.gerencia && veUnidade(state, u.id, c.unidade))));
   // O caixa escolhido vale só se ainda existir nesta lista (os dados salvos carregam depois da primeira tela).
   const [caixaSel, setCaixaId] = useState(() => (parteDe(intencao, "caixa", 0) === "conta" ? parteDe(intencao, "caixa", 1) : ""));
   const caixaId = caixas.find((c) => c.id === caixaSel)?.id ?? caixas.find((c) => c.donoId === u.id)?.id ?? caixas[0]?.id ?? "";
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: avisoInicial, ok: !!avisoInicial });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
 
-  const pendentes = state.fin.movimentos.filter((m) => !m.confirmado && !m.rejeitado && m.tipo === "entrada");
+  const pendentes = state.fin.movimentos.filter((m) => !m.confirmado && !m.rejeitado && m.tipo === "entrada" && veUnidade(state, u.id, m.unidade));
   const pendentesVis = pendentes;
   const gaveta = gavetaDoCaixa(state, caixaId);
   const resumo = resumoDoCaixa(state, caixaId, HOJE);

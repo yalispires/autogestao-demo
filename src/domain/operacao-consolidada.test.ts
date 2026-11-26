@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { conferirAula, conferirExame, definirResultadoExame, estadoSlot, registrarPresenca, type DadosExame } from "./agenda";
 import { ativarVeiculo, bloquearGrade } from "./frota";
+import { adicionarFuncionario, atualizarFuncionario } from "./cadastro";
+import { confirmarMovimento } from "./finance";
 import { seed } from "./seed";
 import type { Aula, Exame, Resultado, State } from "./types";
 
@@ -40,5 +42,23 @@ describe("agenda, exames e frota", () => {
     const b = bloquearGrade(s, carro.id, true, "F1");
     expect(b.ok && estadoSlot(b.state, carro.id, "2099-01-05", "09:00").tipo).toBe("aula");
     expect(falha(ativarVeiculo(s, carro.id, false, "F1"))).toContain("1 aula(s) agendada(s)");
+  });
+});
+
+describe("permissões da equipe", () => {
+  const gerente = seed.funcionarios.find((f) => f.ativo && f.cargo === "gerente")!;
+  const gestor = seed.funcionarios.find((f) => f.ativo && f.cargo === "gestor")!;
+  it("gerente não altera nem cria gestor, e o único gestor não é desativado", () => {
+    expect(falha(atualizarFuncionario(seed, gestor.id, { nome: "Outro Nome" }, gerente.id))).toContain("Só o gestor");
+    expect(falha(adicionarFuncionario(seed, { nome: "Novo Gestor", cargo: "gestor", cidade: "Centro", usuarioId: gerente.id }))).toContain("Só o gestor");
+    expect(falha(atualizarFuncionario(seed, gestor.id, { ativo: false }, gestor.id))).toContain("único gestor");
+  });
+  it("instrutor com aula pela frente não é desativado", () => {
+    expect(falha(atualizarFuncionario(base([aula({ data: "2099-01-05" })]), instrutor.id, { ativo: false }, gestor.id))).toContain("1 aula(s)");
+  });
+  it("gerente restrito a uma unidade não confirma recebimento de outra", () => {
+    const s: State = { ...seed, permissoes: { cargos: {}, pessoas: { [gerente.id]: { conceder: [], negar: [], unidades: ["Unidade Centro"] } } }, fin: { ...seed.fin, movimentos: [{ id: "M1", data: H, tipo: "entrada", valorCents: 1000, unidade: "Unidade Norte", contaDestinoId: "BANCO", categoria: "recebimento", descricao: "x", usuarioId: "F3", confirmado: false, meio: "pix" }] } };
+    expect(falha(confirmarMovimento(s, "M1", gerente.id))).toContain("unidade que você não acompanha");
+    expect(confirmarMovimento(s, "M1", gestor.id).ok).toBe(true);
   });
 });

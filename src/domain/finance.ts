@@ -1,7 +1,7 @@
 // Regras financeiras da Fase 3. Funções puras: recebem State, devolvem Resultado. Valores em centavos.
 // Políticas marcadas como ILUSTRATIVAS dependem de decisões pendentes (cap. 17) e não são regras reais.
 import { rotuloModalidade } from "../lib/categorias";
-import { temPermissao } from "./permissoes";
+import { temPermissao, veUnidade } from "./permissoes";
 import { addDays } from "../lib/money";
 import type { Cambio, Contrato, Credito, Fechamento, FormaPagamento, Movimento, Pagamento, ProrrogacaoTipo, Recebivel, Resultado, ServicoCredito, State, Venda, AberturaCaixa, CartaoRecebimento, Conta, ContaPagar, Recorrencia } from "./types";
 
@@ -146,6 +146,7 @@ export function confirmarMovimento(s: State, movId: string, usuarioId: string): 
   if (m.confirmado || m.rejeitado) return erro("Este movimento já foi resolvido.");
   const conta = s.fin.contas.find((c) => c.id === m.contaDestinoId);
   if (!temPermissao(s, usuarioId, "confirmar_recebimentos") && !(conta?.donoId === usuarioId && ativo(s, usuarioId))) return erro("Sem permissão para confirmar recebimentos (peça ao gestor).");
+  if (conta?.donoId !== usuarioId && !veUnidade(s, usuarioId, m.unidade)) return erro("Esse recebimento é de uma unidade que você não acompanha.");
   const alvo = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
   if (alvo?.substituidoPor || alvo?.cancelado) return erro("Essa parcela foi renegociada ou cancelada. Marque este lançamento como \"Não caiu\" ou fale com a gerência.");
   const movimentos = s.fin.movimentos.map((x) => x.id === movId ? { ...x, confirmado: true } : x);
@@ -165,6 +166,7 @@ export function rejeitarMovimento(s: State, movId: string, usuarioId: string): R
   const m = s.fin.movimentos.find((x) => x.id === movId);
   if (!m || m.confirmado || m.rejeitado) return erro("Só movimentos pendentes podem ser rejeitados.");
   if (!temPermissao(s, usuarioId, "confirmar_recebimentos")) return erro("Sem permissão para rejeitar recebimentos (peça ao gestor).");
+  if (!veUnidade(s, usuarioId, m.unidade)) return erro("Esse recebimento é de uma unidade que você não acompanha.");
   return ok(withFin(s, { movimentos: s.fin.movimentos.map((x) => x.id === movId ? { ...x, rejeitado: true } : x) }));
 }
 
