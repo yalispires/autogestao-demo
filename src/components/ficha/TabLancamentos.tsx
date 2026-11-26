@@ -1,4 +1,5 @@
 "use client";
+import { itemDaLinha } from "@/domain/linhas";
 import { Fragment, useState } from "react";
 import { Banknote, CreditCard, FileSignature, Zap } from "lucide-react";
 import { Icone } from "@/components/Icone";
@@ -52,7 +53,7 @@ export function TabLancamentos({ aluno, onIr, onQuitar }: { aluno: Aluno; onIr: 
   const conclusao = podeConcluir(state, aluno.id);
   const fone = aluno.telefone.replace(/\D/g, "");
 
-  const nomeVenda = (vendaId: string) => state.vendas.find((v) => v.id === vendaId)?.itens.map((l) => `${l.qtd}x ${state.catalogo.find((c) => c.id === l.itemId)?.nome ?? l.itemId}`).join(" · ") ?? "—";
+  const nomeVenda = (vendaId: string) => state.vendas.find((v) => v.id === vendaId)?.itens.map((l) => `${l.qtd}x ${itemDaLinha(state, l)?.nome ?? l.itemId}`).join(" · ") ?? "—";
   // promissória só do que ainda se deve: nunca de parcela paga ou renegociada
   const promissorias = recs.filter((r) => r.meio === "promissoria" && !r.substituidoPor && !r.cancelado && abertoRecebivel(r) > 0);
   const imprimirPromissorias = (lista: Recebivel[]) => {

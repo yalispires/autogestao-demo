@@ -1,4 +1,5 @@
 "use client";
+import { itemDaLinha } from "@/domain/linhas";
 // Todos os orçamentos: carrega sozinho (a busca só complementa), com filtros, ordenação, colunas e páginas.
 import { useState } from "react";
 import { Card, Mais } from "@/components/ui";
@@ -38,7 +39,7 @@ export function Lista({ ops, recorte, onLimparRecorte, abrir, filtrosGerais }: {
 
   const todas: Linha[] = ops.flatMap((op) => state.orcamentos.filter((o) => o.leadId === op.lead.id).map((orc) => {
     const v = versaoVigente(orc);
-    const nomes = v.itens.map((i) => state.catalogo.find((c) => c.id === i.itemId)?.nome ?? i.itemId);
+    const nomes = v.itens.map((i) => itemDaLinha(state, i)?.nome ?? i.itemId);
     const venda = state.vendas.find((x) => x.id === orc.vendaId);
     const aluno = state.alunos.find((a) => op.lead.cpf && a.cpf.replace(/\D/g, "") === op.lead.cpf.replace(/\D/g, ""));
     const matriculas = [venda?.matriculaId, ...state.matriculas.filter((m) => m.alunoId === aluno?.id).map((m) => m.id)];

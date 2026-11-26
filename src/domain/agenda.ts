@@ -1,6 +1,7 @@
 // Agenda por VEÍCULO (como no sistema atual), com regras configuráveis, sugestão de horários, exames e pré-lista.
 // Regras marcadas como ILUSTRATIVAS dependem de decisões pendentes (cap. 17) e de validação normativa por Detran.
 import { temPermissao } from "./permissoes";
+import { precisaConferir, temCambio } from "./modalidades";
 import { barraDataPassada } from "./permissoes";
 import { HOJE } from "./relogio";
 import { rotuloCategoria, rotuloModalidade } from "../lib/categorias";
@@ -8,7 +9,7 @@ import { cambioDo, creditoServe } from "./cambio";
 import { addMin, diaSemana, hhmmDe, HORA_RE, minDoDia, ts, tsDe } from "../lib/tempo";
 import { addMonths, carteira, consumirCredito, contratoVencido, podeAgendar, recebidoDaVenda } from "./finance";
 import { dentroDaGrade, duracaoViagemMin, instrutorFora, instrutorOcupadoPorViagem, localizacaoVeiculo, motoristaEmViagem, veiculoNaCidade } from "./frota";
-import { type Aula, type Cambio, type Cidade, type Exame, type Regras, type Resultado, type ServicoCredito, type State, type StatusAula, type TipoExame, type Veiculo } from "./types";
+import { type Aula, type Cambio, type Cidade, type Exame, type Regras, type Resultado, type ServicoCredito, type State, type StatusAula, type TipoExame, type Veiculo, type Credito } from "./types";
 
 export const DURACAO_AULA_MIN = 50;
 /** Motivos prontos para desmarcar com um clique (mesmos do sistema atual); também dá para digitar um novo. */
@@ -67,9 +68,9 @@ export function categoriasDoAluno(s: State, alunoId: string): string[] | null {
 }
 export const compativel = (s: State, alunoId: string, v: Veiculo) => { const c = categoriasDoAluno(s, alunoId); return v.categoria === "SIMULADOR" || !c || c.includes(v.categoria); };
 
-/** Saldo de aulas do aluno em UMA categoria (aulas sem categoria valem para qualquer uma). */
+/** Saldo de aulas do aluno em UM tipo de aula (categoria e, se informado, câmbio). Crédito a conferir não entra. */
 export function saldoCategoria(s: State, alunoId: string, cat: string, cambio?: Cambio) {
-  const l = carteira(s, alunoId).filter((x) => x.servico === "aula_pratica" && (x.categoria === cat || x.categoria === undefined) && (!cambio || x.cambio === undefined || x.cambio === cambio));
+  const l = carteira(s, alunoId).filter((x) => x.servico === "aula_pratica" && x.categoria === cat && (!temCambio(cat) || (cambio ? x.cambio === cambio : !!x.cambio)));
   const soma = (k: "contratado" | "disponivel" | "utilizado" | "bloqueado") => l.reduce((a, x) => a + x[k], 0);
   return { existe: l.length > 0, contratadas: soma("contratado"), livres: soma("disponivel"), utilizadas: soma("utilizado"), bloqueadas: soma("bloqueado") };
 }
@@ -77,12 +78,12 @@ export function saldoCategoria(s: State, alunoId: string, cat: string, cambio?: 
 /** A categoria do veículo não está cadastrada para o aluno, ou não há aulas liberadas nela? */
 export function bloqueioCategoria(s: State, alunoId: string, v: Veiculo): { tipo: "categoria" | "saldo"; msg: string } | null {
   const cb = cambioDo(v);
-  const importa = carteira(s, alunoId).some((x) => x.servico === "aula_pratica" && x.cambio); // só cita o câmbio quando o aluno tem aulas separadas por câmbio
-  const rot = rotuloModalidade(v.categoria, importa ? cb : undefined);
+  const rot = rotuloModalidade(v.categoria, cb);
+  const aConferir = carteira(s, alunoId).some((x) => x.servico === "aula_pratica" && precisaConferir(x) && (!x.categoria || x.categoria === v.categoria));
   const cats = categoriasDoAluno(s, alunoId);
   if (v.categoria !== "SIMULADOR" && cats && !cats.includes(v.categoria)) return { tipo: "categoria", msg: `Categoria ${rotuloCategoria(v.categoria)} não cadastrada para este aluno (cadastrado: ${cats.map(rotuloCategoria).join(", ")}).` };
   const sd = saldoCategoria(s, alunoId, v.categoria, cb);
-  if (!sd.existe) return { tipo: "categoria", msg: `O aluno não tem aulas de ${rot} contratadas.` };
+  if (!sd.existe) return { tipo: "categoria", msg: aConferir ? `O aluno tem aulas antigas sem câmbio definido. A gerência precisa conferir na ficha (Itens contratados) antes de marcar em ${rot}.` : `O aluno não tem aulas de ${rot} contratadas.` };
   if (sd.livres === 0) return { tipo: "saldo", msg: `Sem aulas de ${rot} liberadas (${sd.utilizadas} usadas, ${sd.bloqueadas} bloqueadas aguardando pagamento).` };
   return null;
 }
@@ -218,7 +219,8 @@ export function agendarAula(s: State, d: DadosAula): Resultado {
   const cr = consumirCredito(s, { alunoId: d.alunoId, servico: "aula_pratica", categoria: v.categoria, cambio: cambioDo(v), qtd: 1, hoje: d.hoje }); // crédito da categoria e do câmbio, atraso e contrato
   if (!cr.ok) return cr;
   const [st, id] = nid(cr.state, "AU");
-  const aula: Aula = { id, alunoId: d.alunoId, instrutorId: d.instrutorId, veiculoId: v.id, cidade: localizacaoVeiculo(s, v.id, d.data, d.hora).cidade, data: d.data, hora: d.hora, duracaoMin: s.frota.grades.find((g) => g.veiculoId === v.id)!.duracaoMin, status: "agendada", criadaPorId: d.usuarioId, ...(d.data < d.hoje ? { retroativo: { porId: d.usuarioId, ...(d.autorizadoPorId ? { autorizadoPorId: d.autorizadoPorId } : {}) } } : {}) };
+  const [vendaId, conversaoId] = (cr.id ?? "").split("|");
+  const aula: Aula = { ...(vendaId ? { credito: { vendaId, ...(conversaoId ? { conversaoId } : {}) } } : {}), id, alunoId: d.alunoId, instrutorId: d.instrutorId, veiculoId: v.id, cidade: localizacaoVeiculo(s, v.id, d.data, d.hora).cidade, data: d.data, hora: d.hora, duracaoMin: s.frota.grades.find((g) => g.veiculoId === v.id)!.duracaoMin, status: "agendada", criadaPorId: d.usuarioId, ...(d.data < d.hoje ? { retroativo: { porId: d.usuarioId, ...(d.autorizadoPorId ? { autorizadoPorId: d.autorizadoPorId } : {}) } } : {}) };
   return ok({ ...st, agenda: { ...st.agenda, aulas: [...st.agenda.aulas, aula] } }, id);
 }
 
@@ -247,6 +249,12 @@ export function noPrazoDeDesmarcar(s: State, a: { data: string; hora: string }, 
   return { dentro: tsDe(p.limite) >= ts(agora.slice(0, 10), agora.slice(11, 16)), ...p };
 }
 
+/** A linha de crédito que a aula reservou. Aula antiga, sem o vínculo: a primeira compatível já usada. */
+function linhaReservada(creditos: Credito[], a: Aula, v?: Veiculo): Credito | undefined {
+  const usadas = creditos.filter((c) => c.alunoId === a.alunoId && c.servico === "aula_pratica" && c.utilizado > 0 && (!v || creditoServe(c, v)));
+  return usadas.find((c) => a.credito && c.vendaId === a.credito.vendaId && c.conversaoId === a.credito.conversaoId) ?? usadas[0];
+}
+
 /** Desmarcar depois do limite exige autorização de gerente/gestor. Devolve o crédito (política provisória — decisão 7). */
 export function cancelarAula(s: State, aulaId: string, o: { agora: string; justificativa: string; porId: string; autorizadoPorId?: string }): Resultado {
   const a = s.agenda.aulas.find((x) => x.id === aulaId);
@@ -260,7 +268,7 @@ export function cancelarAula(s: State, aulaId: string, o: { agora: string; justi
   }
   const creditos = s.fin.creditos.map((c) => ({ ...c }));
   const vei = s.frota.veiculos.find((v) => v.id === a.veiculoId);
-  const linha = creditos.find((c) => c.alunoId === a.alunoId && c.servico === "aula_pratica" && c.utilizado > 0 && (!vei || creditoServe(c, vei))); // devolve na categoria e câmbio certos
+  const linha = linhaReservada(creditos, a, vei);
   if (linha) linha.utilizado -= 1;
   return ok({ ...s, fin: { ...s.fin, creditos }, agenda: { ...s.agenda, aulas: s.agenda.aulas.map((x) => x.id === aulaId ? { ...x, status: "cancelada" as StatusAula, cancelamento: { em: o.agora.slice(0, 10), porId: o.porId, justificativa: o.justificativa.trim() } } : x) } });
 }
@@ -290,7 +298,7 @@ export interface DadosMover { data: string; hora: string; veiculoId?: string; in
 function estadoSemAula(s: State, a: Aula): State {
   const creditos = s.fin.creditos.map((c) => ({ ...c }));
   const vei = s.frota.veiculos.find((v) => v.id === a.veiculoId);
-  const linha = creditos.find((c) => c.alunoId === a.alunoId && c.servico === "aula_pratica" && c.utilizado > 0 && (!vei || creditoServe(c, vei)));
+  const linha = linhaReservada(creditos, a, vei);
   if (linha) linha.utilizado -= 1;
   return { ...s, fin: { ...s.fin, creditos }, agenda: { ...s.agenda, aulas: s.agenda.aulas.filter((x) => x.id !== a.id) } };
 }

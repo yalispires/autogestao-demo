@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { agendarAula, validarAula } from "./agenda";
 import { bloquearGrade, cadastrarVeiculo, cancelarViagem, concluirViagem, criarViagem, distanciaKm, duracaoViagemMin, fmtDuracao, localizacaoVeiculo, registrarKm, resumoDeslocamento } from "./frota";
-import { HOJE, seed } from "./seed";
+import { HOJE, seed as seedOriginal } from "./seed";
 import type { Resultado, State } from "./types";
+
+// Estes testes usam o VE1 como mais um carro (localização, instrutor, viagem): aqui ele é manual, como as aulas dos alunos de exemplo.
+// A regra de câmbio tem testes próprios em cambio.test.ts e creditos-modalidade.test.ts.
+const seed: typeof seedOriginal = { ...seedOriginal, frota: { ...seedOriginal.frota, veiculos: seedOriginal.frota.veiculos.map((v) => (v.id === "VE1" ? { ...v, automatico: false } : v)) } };
 
 const must = (r: Resultado): State => { if (!r.ok) throw new Error(r.erro); return r.state; };
 const falha = (r: Resultado) => (r.ok ? "" : r.erro);

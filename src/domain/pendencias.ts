@@ -1,7 +1,7 @@
 // Central de pendências: automáticas (calculadas do estado, somem quando resolvidas) + manuais (ciclo completo:
 // aberta → em andamento → concluída, com transferência e cancelamento justificado). Uma pendência não some sem resolução, cancelamento justificado ou transferência.
 import { addDays } from "../lib/money";
-import { abertoRecebivel, gavetaDoCaixa, pendenteDe, TOLERANCIA_ATRASO_DIAS } from "./finance";
+import { abertoRecebivel, gavetaDoCaixa, pendenteDe, TOLERANCIA_ATRASO_DIAS, creditosDescobertos } from "./finance";
 import { envelopesPendentes } from "./conferencia";
 import { regrasComerciais } from "./propostas";
 import type { HistoricoPend, PendenciaManual, PrioridadePend, Resultado, State, Tratativa } from "./types";
@@ -83,6 +83,11 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
     const dono = s.funcionarios.find((f) => f.id === c.donoId)?.nome ?? c.nome;
     const gestor = s.funcionarios.find((f) => f.ativo && f.cargo === "gestor") ?? gerenteAtivo(s);
     add({ id: `auto:conferencia:${contaId}`, titulo: `Conferir ${datas.length === 1 ? "o envelope" : `${datas.length} envelopes`} de ${dono}`, descricao: datas.slice(0, 4).map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ") + (datas.length > 4 ? " …" : ""), unidade: c.unidade ?? "Empresa", responsavelId: gestor.id, prazo: addDays(datas[0], 1), prioridade: addDays(datas[0], 3) < hoje ? "alta" : "media", modulo: "conferencia" });
+  }
+  // estorno ou renegociação pode deixar aulas usadas ou marcadas sem pagamento que as cubra: ninguém é desmarcado sozinho
+  for (const x of creditosDescobertos(s)) {
+    const a = s.alunos.find((y) => y.id === x.alunoId);
+    add({ id: `auto:creditos:${x.alunoId}:${x.vendaId}:${x.categoria}:${x.cambio ?? ""}`, titulo: "Conferir aulas sem pagamento que as cubra", descricao: `${x.excesso} aula(s) usada(s) ou marcada(s) acima do liberado`, alunoId: x.alunoId, unidade: a?.unidade ?? "Empresa", responsavelId: gerenteAtivo(s).id, prazo: hoje, prioridade: "alta", modulo: "alunos" });
   }
   for (const a of s.alunos) {
     if (!a.toxicologicoVenc || a.toxicologicoVenc > addDays(hoje, 60)) continue;

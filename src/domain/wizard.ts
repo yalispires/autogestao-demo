@@ -1,3 +1,4 @@
+import { itemDaLinha } from "./linhas";
 import { formatCpf, parseBrl } from "../lib/money";
 import { ALCADA_DESCONTO_PCT, calcularOrcamento, converterOrcamento, registrarVenda, temMatriculaAtiva } from "./engine";
 import { regraDeParcelamento } from "./meiosPagamento";
@@ -132,7 +133,7 @@ export function validarPasso(s: State, passo: PassoId, r: Rascunho, hoje: string
       break;
     case "pacote": {
       if (r.itens.length === 0) e.push("Selecione ao menos um item.");
-      if (!r.itens.some((l) => s.catalogo.find((c) => c.id === l.itemId)?.grupo === "pacote")) e.push("Matrícula completa exige um pacote.");
+      if (!r.itens.some((l) => itemDaLinha(s, l)?.grupo === "pacote")) e.push("Matrícula completa exige um pacote.");
       const c = totais(s, r);
       if (c.precisaAprovacao) {
         const ap = s.funcionarios.find((f) => f.id === r.aprovadorId);

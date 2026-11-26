@@ -3,6 +3,7 @@
 // • Atendente/vendedora: percentual sobre o RECEBIDO (confirmado) das vendas que ela negociou, acumulando conforme o dinheiro entra; base de 1% ao mês, com faixas de bônus por meta.
 // • Instrutor: valor fixo por pacote vendido e por aula vendida (os valores são do gestor; começam em zero).
 // O crédito vai para quem conduziu a negociação (negociadorId). Quem cadastrou, recebeu ou apoiou o fechamento não recebe por isso.
+import { itemDaLinha } from "./linhas";
 import { abertoRecebivel , cobrancaExtra } from "./finance";
 import { percentual } from "./indicadores";
 import type { ConfigComissao, Resultado, State, Venda } from "./types";
@@ -107,8 +108,8 @@ export function calcularComissoes(s: State, f: FiltroComissao): LinhaComissao[] 
     if (fu.cargo === "instrutor") {
       let pacotes = 0, aulas = 0, comissao = 0, liberada = 0;
       for (const v of minhas) {
-        const pacs = soma(v.itens, (li) => (s.catalogo.find((c) => c.id === li.itemId)?.grupo === "pacote" ? li.qtd : 0));
-        const aul = soma(v.itens, (li) => { const it = s.catalogo.find((c) => c.id === li.itemId); return soma(it?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [], (c) => c.qtd * li.qtd); });
+        const pacs = soma(v.itens, (li) => (itemDaLinha(s, li)?.grupo === "pacote" ? li.qtd : 0));
+        const aul = soma(v.itens, (li) => { const it = itemDaLinha(s, li); return soma(it?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [], (c) => c.qtd * li.qtd); });
         const contaPacote = !cfg.pacoteSoAVista || pagoAVista(v);
         const c = (contaPacote ? pacs * cfg.instrutorPorPacoteCents : 0) + aul * cfg.instrutorPorAulaCents;
         pacotes += contaPacote ? pacs : 0; aulas += aul; comissao += c; if (quitada(s, v)) liberada += c;

@@ -1,4 +1,5 @@
 "use client";
+import { itemDaLinha } from "@/domain/linhas";
 import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
@@ -45,8 +46,8 @@ export function TabContratado({ aluno }: { aluno: Aluno }) {
   const gerente = u.gerencia;
   const [rem, setRem] = useState<Record<string, { qtd: string; motivo: string }>>({});
   const cat = (id: string) => state.catalogo.find((c) => c.id === id);
-  const taxasDoAluno = vendas.flatMap((v) => v.itens.map((l) => ({ v, l, it: cat(l.itemId) })).filter((x) => x.it?.grupo === "taxa").map(({ v, l, it }) => ({ data: v.criadaEm, nome: `${l.qtd}x ${it!.nome}`, valor: it!.precoCents * l.qtd, repasse: state.fin.repasses.find((r) => r.vendaId === v.id)?.pago ? "pago" : "a repassar" })));
-  const itensSemCredito = vendas.flatMap((v) => v.itens.map((l) => ({ v, l, it: cat(l.itemId) })).filter((x) => x.it && x.it.grupo !== "taxa" && x.it.grupo !== "pacote" && !(x.it.creditos?.length)).map(({ v, l, it }) => ({ data: v.criadaEm, nome: it!.nome, categoria: it!.categoria, qtd: l.qtd, material: !!it!.material })));
+  const taxasDoAluno = vendas.flatMap((v) => v.itens.map((l) => ({ v, l, it: itemDaLinha(state, l) })).filter((x) => x.it?.grupo === "taxa").map(({ v, l, it }) => ({ data: v.criadaEm, nome: `${l.qtd}x ${it!.nome}`, valor: it!.precoCents * l.qtd, repasse: state.fin.repasses.find((r) => r.vendaId === v.id)?.pago ? "pago" : "a repassar" })));
+  const itensSemCredito = vendas.flatMap((v) => v.itens.map((l) => ({ v, l, it: itemDaLinha(state, l) })).filter((x) => x.it && x.it.grupo !== "taxa" && x.it.grupo !== "pacote" && !(x.it.creditos?.length)).map(({ v, l, it }) => ({ data: v.criadaEm, nome: it!.nome, categoria: it!.categoria, qtd: l.qtd, material: !!it!.material })));
   const materiais = vendas.flatMap((v) => v.itens.filter((l) => cat(l.itemId)?.material).map((l) => ({ v, itemId: l.itemId, nome: cat(l.itemId)!.nome })));
   const removidos = (state.fin.creditosRemovidos ?? []).filter((x) => x.alunoId === aluno.id);
 
@@ -145,7 +146,7 @@ export function TabContratado({ aluno }: { aluno: Aluno }) {
         {vendas.map((v) => (
           <div key={v.id} className="rounded-lg border border-slate-200 p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{v.id} · {data(v.criadaEm)} <Badge tom={v.tipo === "matricula_completa" ? "info" : "baixa"}>{v.tipo === "matricula_completa" ? "Matrícula" : "Venda rápida"}</Badge></p><strong>{brl(v.comercialCents + v.taxasCents)}</strong></div>
-            <ul className="mt-1 list-disc pl-5 text-xs text-slate-600">{v.itens.map((l) => <li key={l.itemId}>{l.qtd}x {state.catalogo.find((c) => c.id === l.itemId)?.nome}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5 text-xs text-slate-600">{v.itens.map((l) => <li key={l.itemId}>{l.qtd}x {itemDaLinha(state, l)?.nome}</li>)}</ul>
             <p className="mt-1 text-xs text-slate-500">Comercial {brl(v.comercialCents)} · taxas {brl(v.taxasCents)} · vendeu {nomeFunc(state, v.negociadorId)}{v.pagamento ? ` · entrada ${brl(v.pagamento.entradaCents)} (${v.pagamento.entradaForma}) + ${v.pagamento.parcelas}x` : ""}</p>
           </div>
         ))}
@@ -264,7 +265,7 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
   const [previa, setPrevia] = useState(false);
   const [msg, setMsg] = useState("");
 
-  const itensDaCompra = venda.itens.map((l, i) => { const c = state.catalogo.find((x) => x.id === l.itemId); return { i, nome: c?.nome ?? l.itemId, taxa: c?.grupo === "taxa", qtd: l.qtd, valor: (c?.precoCents ?? 0) * l.qtd }; });
+  const itensDaCompra = venda.itens.map((l, i) => { const c = itemDaLinha(state, l); return { i, nome: c?.nome ?? l.itemId, taxa: c?.grupo === "taxa", qtd: l.qtd, valor: (c?.precoCents ?? 0) * l.qtd }; });
   const acrescimo = itensDaCompra.reduce((s, x) => s + (x.taxa ? 0 : parseBrl(acrIt[x.i] ?? "")), 0);
   const desconto = itensDaCompra.reduce((s, x) => s + (x.taxa ? 0 : parseBrl(descIt[x.i] ?? "")), 0);
   const comercial = venda.comercialCents + acrescimo - desconto;

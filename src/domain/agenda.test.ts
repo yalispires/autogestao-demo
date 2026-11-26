@@ -6,8 +6,12 @@ import {
 } from "./agenda";
 import { atualizarAluno } from "./engine";
 import { carteira, confirmarMovimento, registrarAssinatura } from "./finance";
-import { HOJE, seed } from "./seed";
+import { HOJE, seed as seedOriginal } from "./seed";
 import type { Resultado, State } from "./types";
+
+// Estes testes usam o VE1 como mais um carro (localização, instrutor, viagem): aqui ele é manual, como as aulas dos alunos de exemplo.
+// A regra de câmbio tem testes próprios em cambio.test.ts e creditos-modalidade.test.ts.
+const seed: typeof seedOriginal = { ...seedOriginal, frota: { ...seedOriginal.frota, veiculos: seedOriginal.frota.veiculos.map((v) => (v.id === "VE1" ? { ...v, automatico: false } : v)) } };
 
 const must = (r: Resultado): State => { if (!r.ok) throw new Error(r.erro); return r.state; };
 const falha = (r: Resultado) => (r.ok ? "" : r.erro);
@@ -339,8 +343,8 @@ describe("saldo de aulas do aluno", () => {
 describe("aulas por categoria (carro e moto)", () => {
   it("o saldo vem separado: Caio tem carro (B) e moto (A)", () => {
     const sd = saldoAluno(seed, "A11", HOJE);
-    expect(sd.porCategoria.map((c) => [c.categoria, c.contratadas, c.livres, c.utilizadas, c.marcadas]).sort()).toEqual([["A", 10, 10, 0, 0], ["B", 20, 17, 3, 1]]);
-    expect(saldoAluno(seed, "A10", HOJE).porCategoria).toEqual([{ categoria: "B", contratadas: 20, livres: 0, utilizadas: 0, bloqueadas: 20, marcadas: 0 }]);
+    expect(sd.porCategoria.map((c) => [c.categoria, c.contratadas, c.livres, c.utilizadas, c.marcadas]).sort()).toEqual([["A", 10, 10, 0, 0], ["B", 20, 17, 3, 1]]); // todas manuais
+    expect(saldoAluno(seed, "A10", HOJE).porCategoria).toEqual([{ categoria: "B", cambio: "manual", contratadas: 20, livres: 0, utilizadas: 0, bloqueadas: 20, marcadas: 0 }]);
   });
   it("agendar moto consome só o saldo de moto", () => {
     const s = must(agendarAula(seed, { ...caio, veiculoId: "VE4", instrutorId: "F4", data: "2026-11-19", hora: "09:00" }));
@@ -358,12 +362,12 @@ describe("aulas por categoria (carro e moto)", () => {
   });
   it("categoria cadastrada na matrícula, mas sem aulas contratadas dela", () => {
     const semMoto = { ...seed, fin: { ...seed.fin, creditos: seed.fin.creditos.filter((c) => !(c.alunoId === "A11" && c.categoria === "A")) } };
-    expect(falha(agendarAula(semMoto, { ...caio, veiculoId: "VE4", instrutorId: "F4", data: "2026-11-19", hora: "09:00" }))).toMatch(/não tem aulas de Moto \(A\) contratadas/);
+    expect(falha(agendarAula(semMoto, { ...caio, veiculoId: "VE4", instrutorId: "F4", data: "2026-11-19", hora: "09:00" }))).toMatch(/não tem aulas de Moto \(A\) · manual contratadas/);
   });
   it("categoria com todas as aulas usadas ou ainda não liberadas fica sem saldo", () => {
     const usadas = { ...seed, fin: { ...seed.fin, creditos: seed.fin.creditos.map((c) => c.alunoId === "A11" && c.categoria === "A" ? { ...c, utilizado: 10 } : c) } };
     expect(saldoCategoria(usadas, "A11", "A").livres).toBe(0);
-    expect(falha(agendarAula(usadas, { ...caio, veiculoId: "VE4", instrutorId: "F4", data: "2026-11-19", hora: "09:00" }))).toMatch(/Sem aulas de Moto \(A\) liberadas/);
+    expect(falha(agendarAula(usadas, { ...caio, veiculoId: "VE4", instrutorId: "F4", data: "2026-11-19", hora: "09:00" }))).toMatch(/Sem aulas de Moto \(A\) · manual liberadas/);
     expect(celulaGrade(usadas, { veiculoId: "VE4", instrutorId: "F4", data: "2026-11-19", hora: "09:00", hoje: HOJE, alunoId: "A11" }).tipo).toBe("aluno_sem_saldo");
     expect(falha(agendarAula(seed, { alunoId: "A10", instrutorId: "F4", veiculoId: "VE1", data: "2026-11-18", hora: "09:00", hoje: HOJE, usuarioId: "F3" }))).toMatch(/teórico/); // Joana ainda bloqueada por outro motivo
   });

@@ -173,7 +173,7 @@ describe("itens contratados: remover/devolver crédito e entrega de material", (
   it("remove só o que não foi usado, exige gerência e motivo, e permite devolver", async () => {
     const { removerCredito, devolverCredito } = await import("./contratados");
     const c0 = seedInicial.fin.creditos.find((c) => c.servico === "aula_pratica")!;
-    const base = { vendaId: c0.vendaId, servico: c0.servico, categoria: c0.categoria, hoje: HOJE };
+    const base = { vendaId: c0.vendaId, servico: c0.servico, categoria: c0.categoria, cambio: c0.cambio, hoje: HOJE };
     expect(falha(removerCredito(seedInicial, { ...base, qtd: 2, motivo: "Aluno desistiu", usuarioId: "F3" }))).toMatch(/gerente\/gestor/);
     expect(falha(removerCredito(seedInicial, { ...base, qtd: 2, motivo: "x", usuarioId: "F2" }))).toMatch(/motivo/);
     expect(falha(removerCredito(seedInicial, { ...base, qtd: 999, motivo: "Aluno desistiu", usuarioId: "F2" }))).toMatch(/Só dá para remover/);

@@ -1,4 +1,5 @@
 "use client";
+import { itemDaLinha } from "@/domain/linhas";
 // Formulários curtos usados dentro da ficha da oportunidade: contato, retorno, encerramento, envio e conversão em venda.
 import { useState } from "react";
 import { Chips } from "@/components/ui";
@@ -110,7 +111,7 @@ export function EnviarForm({ lead, orc, feito }: { lead: Lead; orc: Orcamento; f
   const v = versaoVigente(orc);
   const c = valoresDaVersao(state, orc);
   const [mensagem, setMensagem] = useState(() => mensagemWhatsApp(state, orc));
-  const imprimir = () => janelaImpressao(`Orçamento ${orc.id}`, `<h1>Orçamento ${esc(orc.id)} (versão ${v.n})</h1><p><strong>${esc(lead.nome)}</strong><br>Válido até ${esc(dm(v.validade))}</p><table><thead><tr><th>Serviço</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${textoProposta(v.itens.map((i) => { const x = state.catalogo.find((y) => y.id === i.itemId); return { nome: x?.nome ?? i.itemId, qtd: i.qtd, unit: v.precos?.[i.itemId] ?? x?.precoCents ?? 0 }; }))}</tbody></table><p>${c.desconto ? `Desconto: ${esc(brl(c.desconto))}<br>` : ""}${c.taxas ? `Taxas estaduais (repassadas ao órgão): ${esc(brl(c.taxas))}<br>` : ""}<strong>Total: ${esc(brl(c.total))}</strong>${c.entrada ? `<br>Entrada: ${esc(brl(c.entrada))}` : ""}${c.valoresParcelas.length ? `<br>Restante em ${c.valoresParcelas.length}x` : ""}</p>${NOTA_MODELO}`);
+  const imprimir = () => janelaImpressao(`Orçamento ${orc.id}`, `<h1>Orçamento ${esc(orc.id)} (versão ${v.n})</h1><p><strong>${esc(lead.nome)}</strong><br>Válido até ${esc(dm(v.validade))}</p><table><thead><tr><th>Serviço</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${textoProposta(v.itens.map((i) => { const x = itemDaLinha(state, i); return { nome: x?.nome ?? i.itemId, qtd: i.qtd, unit: v.precos?.[i.itemId] ?? x?.precoCents ?? 0 }; }))}</tbody></table><p>${c.desconto ? `Desconto: ${esc(brl(c.desconto))}<br>` : ""}${c.taxas ? `Taxas estaduais (repassadas ao órgão): ${esc(brl(c.taxas))}<br>` : ""}<strong>Total: ${esc(brl(c.total))}</strong>${c.entrada ? `<br>Entrada: ${esc(brl(c.entrada))}` : ""}${c.valoresParcelas.length ? `<br>Restante em ${c.valoresParcelas.length}x` : ""}</p>${NOTA_MODELO}`);
   return (
     <div className={caixa} role="group" aria-label="Ver e enviar proposta">
       <h3 className="text-base font-bold text-slate-900">{orc.status === "rascunho" ? "Envie o orçamento ao cliente" : "Compartilhar o orçamento"}</h3>
@@ -167,7 +168,7 @@ export function ConverterForm({ lead, propostas, inicial, feito, onRevalidar }: 
   const v = versaoVigente(orc);
   const c = valoresDaVersao(state, orc);
   const vencida = v.validade < HOJE;
-  const temPacote = v.itens.some((l) => state.catalogo.find((x) => x.id === l.itemId)?.grupo === "pacote");
+  const temPacote = v.itens.some((l) => itemDaLinha(state, l)?.grupo === "pacote");
   const aluno = historicoDaPessoa(state, { cpf: pessoa.cpf, whatsapp: lead.whatsapp }).aluno;
   const aceitar = () => feito(run((s) => {
     let st = s;

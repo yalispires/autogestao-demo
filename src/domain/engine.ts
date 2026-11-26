@@ -1,3 +1,6 @@
+import { fotografarLinha } from "./linhas";
+import { errosDasLinhas } from "./precos";
+import { itemDaLinha } from "./linhas";
 import { gerarContrato, gerarFinanceiro } from "./finance";
 import { barraDataPassada } from "./permissoes";
 import { errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
@@ -24,9 +27,9 @@ export function calcularOrcamento(
 ) {
   let comercial = 0, taxas = 0;
   for (const l of itens) {
-    const it = s.catalogo.find((c) => c.id === l.itemId);
+    const it = itemDaLinha(s, l);
     if (!it) continue;
-    const v = (precos?.[l.itemId] ?? it.precoCents) * l.qtd;
+    const v = (precos?.[l.itemId] ?? it.precoCents) * l.qtd; // it já traz o preço gravado na linha
     if (it.grupo === "taxa") taxas += v; else comercial += v;
   }
   const desconto = Math.min(Math.max(0, Math.round(descontoCents)), comercial); // desconto só incide no comercial
@@ -76,7 +79,9 @@ function montarVersao(s: State, d: DadosOrc, n: number): { v?: OrcVersao; e?: st
   if (!resp) return { e: "Responsável comercial inválido." };
   if (d.itens.length === 0 || d.itens.some((i) => i.qtd < 1)) return { e: "Selecione ao menos um item." };
   const c = calcularOrcamento(s, d.itens, d.descontoCents, d.entradaCents, d.parcelas, resp.cargo);
-  const precos = Object.fromEntries(d.itens.map((i) => [i.itemId, s.catalogo.find((x) => x.id === i.itemId)?.precoCents ?? 0]));
+  const linhasErradas = errosDasLinhas(s, d.itens, { unidade: s.leads.find((l) => l.id === d.leadId)?.unidade, hoje: d.hoje });
+  if (linhasErradas) return { e: linhasErradas };
+  const precos = Object.fromEntries(d.itens.map((i) => [i.itemId, itemDaLinha(s, i)?.precoCents ?? 0]));
   let aprov;
   if (c.precisaAprovacao) {
     const ap = s.funcionarios.find((f) => f.id === d.aprovadorId);
@@ -86,7 +91,7 @@ function montarVersao(s: State, d: DadosOrc, n: number): { v?: OrcVersao; e?: st
     if (!d.justificativa?.trim()) return { e: "Informe a justificativa da aprovação." };
     aprov = { porId: ap.id, em: d.hoje, justificativa: d.justificativa };
   }
-  return { v: { n, itens: d.itens, descontoCents: c.desconto, entradaCents: c.entrada, parcelas: Math.max(1, Math.floor(d.parcelas)), validade: d.validade, criadoEm: d.hoje, criadoPorId: d.responsavelId, aprovacaoDesconto: aprov, precos } };
+  return { v: { n, itens: d.itens.map((i) => fotografarLinha(s, i, precos[i.itemId])), descontoCents: c.desconto, entradaCents: c.entrada, parcelas: Math.max(1, Math.floor(d.parcelas)), validade: d.validade, criadoEm: d.hoje, criadoPorId: d.responsavelId, aprovacaoDesconto: aprov, precos } };
 }
 
 export function criarOrcamento(s: State, d: DadosOrc): Resultado {
@@ -131,7 +136,7 @@ export function mensagemWhatsApp(s: State, o: Orcamento): string {
   const resp = s.funcionarios.find((f) => f.id === o.responsavelId);
   const c = calcularOrcamento(s, v.itens, v.descontoCents, v.entradaCents, v.parcelas, resp?.cargo ?? "atendente");
   const fmt = (x: number) => (x / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const linhas = v.itens.map((l) => { const it = s.catalogo.find((c2) => c2.id === l.itemId)!; return `• ${l.qtd}x ${it.nome}`; });
+  const linhas = v.itens.map((l) => { const it = itemDaLinha(s, l)!; return `• ${l.qtd}x ${it.nome}`; });
   return [
     `Olá, ${lead.nome}! Segue seu orçamento:`, ...linhas,
     `Total: ${fmt(c.total)}${c.taxas ? ` (inclui ${fmt(c.taxas)} de taxas oficiais)` : ""}`,
@@ -185,6 +190,9 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
     if (!s.funcionarios.find((f) => f.id === id)) return erro("Funcionário inválido na autoria.");
   }
   if (d.itens.length === 0) return erro("Selecione ao menos um item.");
+  if (d.itens.some((i) => !Number.isInteger(i.qtd) || i.qtd < 1)) return erro("Quantidade inválida.");
+  // proposta convertida mantém o que foi combinado; venda nova segue a tabela de hoje
+  if (!d.orcamentoId) { const e = errosDasLinhas(s, d.itens, { unidade: d.unidade, hoje: d.hoje }); if (e) return erro(e); }
   const neg = s.funcionarios.find((f) => f.id === d.negociadorId)!;
   const c = calcularOrcamento(s, d.itens, d.descontoCents, 0, 1, neg.cargo, d.precos);
   // venda sem orçamento: escolher um gestor como vendedor não libera desconto para quem está registrando
@@ -212,7 +220,7 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
     st = { ...st, matriculas: [...st.matriculas, { id: mId, alunoId: r.aluno.id, categoria: d.categoria!, tipoProcesso: d.tipoProcesso!, status: "ativa", vendaId: vId }] };
   }
   const venda: Venda = {
-    id: vId, alunoId: r.aluno.id, tipo: d.tipo, itens: d.itens, comercialCents: c.comercialLiquido, taxasCents: c.taxas,
+    id: vId, alunoId: r.aluno.id, tipo: d.tipo, itens: d.itens.map((i) => fotografarLinha(s, i, d.precos?.[i.itemId])), comercialCents: c.comercialLiquido, taxasCents: c.taxas,
     descontoCents: c.desconto, negociadorId: d.negociadorId,
     participantesIds: [...new Set(d.participantesIds.filter((p) => p !== d.negociadorId))],
     operadorId: d.operadorId, caixaId: d.caixaId, orcamentoId: d.orcamentoId, matriculaId: mId, criadaEm: d.hoje, unidade: d.unidade, pagamento: d.pagamento, autoria: [],
@@ -241,7 +249,7 @@ export function converterOrcamento(
   const resp = s.funcionarios.find((f) => f.id === o.responsavelId)!;
   const calc = calcularOrcamento(s, v.itens, v.descontoCents, 0, 1, resp.cargo, v.precos);
   if (calc.precisaAprovacao && !v.aprovacaoDesconto) return erro("Desconto sem aprovação registrada.");
-  const tipo: TipoVenda = v.itens.some((l) => s.catalogo.find((c) => c.id === l.itemId)?.tipoVenda === "matricula_completa") ? "matricula_completa" : "venda_rapida";
+  const tipo: TipoVenda = v.itens.some((l) => itemDaLinha(s, l)?.tipoVenda === "matricula_completa") ? "matricula_completa" : "venda_rapida";
   const r = registrarVenda(s, {
     tipo, aluno: d.aluno, itens: v.itens, descontoCents: v.descontoCents, negociadorId: o.responsavelId,
     participantesIds: origem?.participantesIds ?? [], operadorId: d.operadorId, caixaId: d.caixaId, categoria: d.categoria, tipoProcesso: d.tipoProcesso,

@@ -1,4 +1,5 @@
 "use client";
+import { itemDaLinha } from "@/domain/linhas";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Aviso } from "@/components/fase2/store";
 import { useState } from "react";
@@ -210,7 +211,7 @@ export function MatriculaWizard() {
             <dt className="text-slate-500">Contato</dt><dd>{r.telefone}{r.email ? ` · ${r.email}` : ""}</dd>
             <dt className="text-slate-500">Endereço</dt><dd>{r.rua}, {r.numero}{r.complemento ? ` (${r.complemento})` : ""} — {r.bairro}, {r.cidade}/{r.uf} · CEP {r.cep}</dd>
             <dt className="text-slate-500">Processo</dt><dd>Categoria {r.categoria} · {r.tipoProcesso} · {r.unidade}</dd>
-            <dt className="text-slate-500">Itens</dt><dd>{r.itens.map((l) => `${l.qtd}x ${state.catalogo.find((x) => x.id === l.itemId)?.nome}`).join("; ")}</dd>
+            <dt className="text-slate-500">Itens</dt><dd>{r.itens.map((l) => `${l.qtd}x ${itemDaLinha(state, l)?.nome}`).join("; ")}</dd>
             <dt className="text-slate-500">Valores</dt><dd>Comercial {brl(c.comercialLiquido)} + taxas {brl(c.taxas)} = <strong>{brl(c.total)}</strong></dd>
             <dt className="text-slate-500">Pagamento</dt><dd>{(pagto.linhas ?? []).map((l) => `${l.entrada ? "Entrada" : l.parcelas > 1 ? `${l.parcelas}x` : "À vista"} ${brl(l.valorCents)} (${NOME[l.forma]})`).join(" + ")}</dd>
             <dt className="text-slate-500">Autoria</dt><dd>Negociador {nomeFunc(state, r.negociadorId)} · operador {nomeFunc(state, r.operadorId)} · caixa {nomeFunc(state, r.caixaId)}</dd>

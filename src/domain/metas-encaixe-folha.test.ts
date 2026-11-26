@@ -69,11 +69,11 @@ describe("conferência de envelopes: por padrão só o gestor", () => {
 });
 
 describe("encaixe: só quem disse que quer e realmente pode", () => {
-  const v = seed.frota.veiculos.find((x) => x.ativo && x.categoria === "B")!;
+  const v = seed.frota.veiculos.find((x) => x.ativo && x.categoria === "B" && !x.automatico)!;
   const unidade = `Unidade ${v.cidadeBase}`;
   const aluno = seed.alunos.find((a) => a.unidade === unidade)!;
   const exame = (alunoId: string, status: Exame["status"] = "aprovado"): Exame => ({ id: `E${alunoId}`, alunoId, tipo: "teorico", data: "2026-11-01", hora: "08:00", cidade: "Centro", local: "Detran", protocolo: "", status, criadoPorId: "F3" });
-  const credito = (alunoId: string) => ({ alunoId, vendaId: "VX", servico: "aula_pratica" as const, categoria: "B", contratado: 10, utilizado: 0, estornado: 0 });
+  const credito = (alunoId: string) => ({ alunoId, vendaId: "VX", servico: "aula_pratica" as const, categoria: "B", cambio: "manual" as const, contratado: 10, utilizado: 0, estornado: 0 });
   const base = (p: { aprovado?: boolean; credito?: boolean } = {}): State => vazio({
     vendas: [venda("VX", "F3", 100000, "2026-11-01", { alunoId: aluno.id })],
     agenda: { ...seed.agenda, aulas: [], bloqueios: [], exames: [exame(aluno.id, p.aprovado === false ? "reprovado" : "aprovado")] },

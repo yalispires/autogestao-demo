@@ -1,4 +1,5 @@
 "use client";
+import { itemDaLinha } from "@/domain/linhas";
 import { usePodeAbrir } from "@/components/navegacao";
 // Ficha da oportunidade: tudo da negociação num lugar só, com as ações feitas ali mesmo.
 import { useState } from "react";
@@ -75,7 +76,7 @@ export function Ficha({ leadId, acaoInicial, orcInicial, onFechar, onRevisar, on
           <p className="text-sm font-semibold">{p.id}{v.n > 1 ? `, versão ${v.n}` : ""}</p>
           <span className="flex items-center gap-2"><SeloStatus s={p.status} /></span>
         </div>
-        <ul className="space-y-0.5 text-sm">{v.itens.map((i) => { const x = state.catalogo.find((y) => y.id === i.itemId); return <li key={i.itemId} className="flex justify-between gap-3"><span>{i.qtd}x {x?.nome}{x?.grupo === "taxa" ? " (taxa)" : ""}</span><span className="whitespace-nowrap tabular-nums">{brl((v.precos?.[i.itemId] ?? x?.precoCents ?? 0) * i.qtd)}</span></li>; })}</ul>
+        <ul className="space-y-0.5 text-sm">{v.itens.map((i) => { const x = itemDaLinha(state, i); return <li key={i.itemId} className="flex justify-between gap-3"><span>{i.qtd}x {x?.nome}{x?.grupo === "taxa" ? " (taxa)" : ""}</span><span className="whitespace-nowrap tabular-nums">{brl((v.precos?.[i.itemId] ?? x?.precoCents ?? 0) * i.qtd)}</span></li>; })}</ul>
         <p className="flex flex-wrap justify-between gap-x-3 border-t border-slate-100 pt-2 text-sm"><span className="text-xs text-slate-600">{c.desconto ? `desconto ${brl(c.desconto)} · ` : ""}{c.entrada ? `entrada ${brl(c.entrada)} · ` : ""}{c.valoresParcelas.length > 1 ? `restante em ${c.valoresParcelas.length}x · ` : ""}válido até {dm(v.validade)}{validadeDe(state, v, HOJE) === "vencida" && p.status !== "convertido" ? " (vencido)" : ""}</span><strong className="tabular-nums">Total {brl(c.total)}</strong></p>
         {v.aprovacaoDesconto && <p className="text-xs text-slate-600">Desconto aprovado por {nomeCurto(state, v.aprovacaoDesconto.porId)}: {v.aprovacaoDesconto.justificativa}</p>}
         {p.encerramento && <p className="text-xs text-slate-600">Encerrada em {dm(p.encerramento.em)}: {p.encerramento.motivo}</p>}
@@ -95,7 +96,7 @@ export function Ficha({ leadId, acaoInicial, orcInicial, onFechar, onRevisar, on
         {cancelando === p.id && <div className="flex flex-wrap gap-2"><input className={`${inputCls} !w-72`} aria-label="Justificativa do cancelamento" placeholder="Por que cancelar?" value={just} onChange={(e) => setJust(e.target.value)} /><button type="button" className={btnCls} onClick={() => { if (feito(run((s) => cancelarProposta(s, p.id, { usuarioId: u.id, hoje: HOJE, justificativa: just })), "Proposta cancelada; o histórico fica.")) setCancelando(""); }}>Confirmar cancelamento</button></div>}
         {p.versoes.length > 1 && (
           <Mais resumo={`Versões anteriores (${p.versoes.length - 1})`}>
-            <ul className="space-y-1 text-xs">{[...p.versoes].slice(0, -1).reverse().map((x) => { const cv = valoresDaVersao(state, p, x); return <li key={x.n}><strong>Versão {x.n}</strong> de {dm(x.criadoEm)}: {x.itens.map((i) => `${i.qtd}x ${state.catalogo.find((y) => y.id === i.itemId)?.nome}`).join("; ")}. Total {brl(cv.total)}{cv.desconto ? `, desconto ${brl(cv.desconto)}` : ""}, válida até {dm(x.validade)}.</li>; })}</ul>
+            <ul className="space-y-1 text-xs">{[...p.versoes].slice(0, -1).reverse().map((x) => { const cv = valoresDaVersao(state, p, x); return <li key={x.n}><strong>Versão {x.n}</strong> de {dm(x.criadoEm)}: {x.itens.map((i) => `${i.qtd}x ${itemDaLinha(state, i)?.nome}`).join("; ")}. Total {brl(cv.total)}{cv.desconto ? `, desconto ${brl(cv.desconto)}` : ""}, válida até {dm(x.validade)}.</li>; })}</ul>
             {v.motivo && <p className="text-xs">Motivo da última revisão: {v.motivo} (por {nomeCurto(state, v.criadoPorId)}).</p>}
           </Mais>
         )}

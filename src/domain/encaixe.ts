@@ -6,7 +6,8 @@ import { DURACAO_AULA_MIN, horariosDaGrade, horariosDoDia } from "./agenda";
 import { nomeUnidade } from "./cadastro";
 import { diasAbertos } from "./painel";
 import { carteira, podeAgendar } from "./finance";
-import type { InteresseAula, PeriodoDia, Resultado, State } from "./types";
+import type { InteresseAula, PeriodoDia, Resultado, State, Veiculo } from "./types";
+import { creditoServe } from "./cambio";
 
 export const PERIODOS_DIA: { id: PeriodoDia; nome: string; ajuda: string }[] = [
   { id: "manha", nome: "Manhã", ajuda: "antes das 12h" }, { id: "tarde", nome: "Tarde", ajuda: "12h às 18h" }, { id: "noite", nome: "Noite", ajuda: "depois das 18h" },
@@ -77,8 +78,8 @@ export interface Candidato { alunoId: string; nome: string; telefone: string; au
 export interface ResultadoEncaixe { candidatos: Candidato[]; /** Já aprovados na teórica, com aula a usar, mas que ainda não responderam o questionário. */ semResposta: number }
 
 /** Créditos de aula prática que o aluno ainda pode usar neste tipo de veículo (já respeita o que o pagamento liberou). */
-const aulasDisponiveis = (s: State, alunoId: string, categoriaVeiculo: string) =>
-  carteira(s, alunoId).filter((c) => c.servico === "aula_pratica" && (!c.categoria || c.categoria === categoriaVeiculo)).reduce((a, c) => a + c.disponivel, 0);
+const aulasDisponiveis = (s: State, alunoId: string, v: Veiculo) =>
+  carteira(s, alunoId).filter((c) => c.servico === "aula_pratica" && creditoServe(c, v)).reduce((a, c) => a + c.disponivel, 0);
 
 /**
  * Quem poderia ocupar aquele horário. Regras: respondeu que quer aquele dia e período; aula a usar naquele tipo de veículo;
@@ -94,7 +95,7 @@ export function candidatosParaHorario(s: State, h: HorarioLivre, hoje: string): 
   let semResposta = 0;
   for (const a of s.alunos) {
     if (!passouNaTeorica(s, a.id)) continue;
-    const aulas = aulasDisponiveis(s, a.id, v.categoria);
+    const aulas = aulasDisponiveis(s, a.id, v);
     if (aulas <= 0 || !podeAgendar(s, a.id, hoje).ok) continue;
     if (s.agenda.aulas.some((x) => x.alunoId === a.id && x.data === h.data && x.hora === h.hora && x.status !== "cancelada")) continue;
     const i = interesseDe(s, a.id);

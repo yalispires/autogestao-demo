@@ -11,7 +11,7 @@ const falha = (r: Resultado) => (r.ok ? "" : r.erro);
 function comCreditos(linhas: { servico: "aula_pratica" | "exame_pratico"; categoria?: string; cambio?: Cambio; qtd: number }[]): State {
   const base = seed.fin.creditos.find((c) => c.alunoId === "A11" && c.servico === "aula_pratica")!;
   const sem = seed.fin.creditos.filter((c) => !(c.alunoId === "A11" && (c.servico === "aula_pratica" || c.servico === "exame_pratico")));
-  const novas = linhas.map((l) => ({ ...base, servico: l.servico, categoria: l.categoria, ...(l.cambio ? { cambio: l.cambio } : {}), contratado: l.qtd, utilizado: 0, estornado: 0 }));
+  const novas = linhas.map((l) => ({ ...base, servico: l.servico, categoria: l.categoria, cambio: l.cambio, contratado: l.qtd, utilizado: 0, estornado: 0 }));
   return { ...seed, fin: { ...seed.fin, creditos: [...sem, ...novas] } };
 }
 const manual = seed.frota.veiculos.find((v) => v.id === "VE2")!;      // carro B manual
@@ -34,10 +34,12 @@ describe("câmbio: aula e exame em carro manual ou automático", () => {
     expect(bloqueioCategoria(so, "A11", manual)?.msg).toMatch(/manual contratadas/);
   });
 
-  it("crédito sem câmbio serve para os dois; com os dois, cada aula gasta o saldo do seu câmbio", () => {
-    const livre = comCreditos([{ servico: "aula_pratica", categoria: "B", qtd: 4 }]);
-    expect(validarAula(livre, aula("VE1", "F4"))).toBeNull();
-    expect(validarAula(livre, aula("VE2", "F7"))).toBeNull();
+  it("aula sem câmbio definido não vale em nenhum carro até a gerência conferir", () => {
+    const antigo = comCreditos([{ servico: "aula_pratica", categoria: "B", qtd: 4 }]);
+    expect(validarAula(antigo, aula("VE1", "F4"))).toMatch(/sem câmbio definido/);
+    expect(validarAula(antigo, aula("VE2", "F7"))).toMatch(/sem câmbio definido/);
+  });
+  it("com os dois, cada aula gasta o saldo do seu câmbio", () => {
     const s0 = comCreditos([{ servico: "aula_pratica", categoria: "B", cambio: "manual", qtd: 5 }, { servico: "aula_pratica", categoria: "B", cambio: "automatico", qtd: 3 }]);
     const s1 = must(agendarAula(s0, aula("VE1", "F4")));
     const s2 = must(agendarAula(s1, aula("VE2", "F7", "10:00")));

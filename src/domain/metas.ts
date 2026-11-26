@@ -1,5 +1,6 @@
 // Metas individuais por mês, com até 3 níveis, para vendedoras e instrutores. O progresso é sempre calculado dos registros reais
 // (vendas por quem negociou, dinheiro confirmado, aulas dadas) — nada é digitado à mão.
+import { itemDaLinha } from "./linhas";
 import { temPermissao, unidadesPermitidas } from "./permissoes";
 import { recebidoComissionavel } from "./comissoes";
 import type { BasePremio, MetaPessoal, MetricaMeta, NivelMeta, Resultado, State } from "./types";
@@ -23,7 +24,7 @@ export function valorDaMetrica(s: State, funcionarioId: string, mes: string, met
   const minhas = s.vendas.filter((v) => v.negociadorId === funcionarioId && noMes(v.criadaEm, mes));
   if (metrica === "vendido") return soma(minhas, (v) => v.comercialCents);
   if (metrica === "matriculas") return minhas.filter((v) => v.tipo === "matricula_completa").length;
-  if (metrica === "aulas_vendidas") return soma(minhas, (v) => soma(v.itens, (li) => soma(s.catalogo.find((c) => c.id === li.itemId)?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [], (c) => c.qtd * li.qtd)));
+  if (metrica === "aulas_vendidas") return soma(minhas, (v) => soma(v.itens, (li) => soma(itemDaLinha(s, li)?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [], (c) => c.qtd * li.qtd)));
   if (metrica === "aulas_dadas") return s.agenda.aulas.filter((a) => a.instrutorId === funcionarioId && a.status === "realizada" && noMes(a.data, mes)).length;
   const meus = new Set(s.fin.recebiveis.filter((r) => s.vendas.some((v) => v.id === r.vendaId && v.negociadorId === funcionarioId)).map((r) => r.id));
   // mesma base da comissão: sem taxas oficiais; reembolso só desconta no mês do recebimento

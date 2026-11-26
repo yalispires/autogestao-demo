@@ -1,5 +1,6 @@
 // Texto do contrato (Markdown) que vai para a assinatura. Só usa dados que o sistema já tem: nada de cláusula inventada.
 // As cláusulas jurídicas (cancelamento, remarcação, prazos) ainda dependem de decisão e revisão da empresa.
+import { itemDaLinha } from "./linhas";
 import { brl, formatCpf } from "../lib/money";
 import type { FormaPagamento, State } from "./types";
 
@@ -19,7 +20,7 @@ export function textoContrato(s: State, contratoId: string): TextoContrato | nul
   const empresa = limpa(s.cadastro.empresa?.nome ?? "") || "Centro de Formação de Condutores";
   const e = aluno.endereco;
 
-  const itens = (venda?.itens ?? []).map((l) => `- ${l.qtd}x ${limpa(s.catalogo.find((i) => i.id === l.itemId)?.nome ?? l.itemId)}`);
+  const itens = (venda?.itens ?? []).map((l) => `- ${l.qtd}x ${limpa(itemDaLinha(s, l)?.nome ?? l.itemId)}`);
   const pag = venda?.pagamento;
   const formas: string[] = pag?.linhas?.length
     ? pag.linhas.map((l) => l.entrada ? `- Entrada: ${brl(l.valorCents)} (${NOME_FORMA[l.forma]}), em ${dma(l.vencimento)}`

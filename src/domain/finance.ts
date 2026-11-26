@@ -1,6 +1,8 @@
 // Regras financeiras da Fase 3. Funções puras: recebem State, devolvem Resultado. Valores em centavos.
 // Políticas marcadas como ILUSTRATIVAS dependem de decisões pendentes (cap. 17) e não são regras reais.
+import { itemDaLinha } from "./linhas";
 import { rotuloModalidade } from "../lib/categorias";
+import { temCambio } from "./modalidades";
 import { HOJE } from "./relogio";
 import { ehFormaDePagar, meioDoCartao, meiosDe } from "./meiosPagamento";
 import { temPermissao, veUnidade, barraDataPassada } from "./permissoes";
@@ -71,7 +73,7 @@ export function gerarFinanceiro(s: State, v: Venda, opts: { primeiroVencDias?: n
   if (!opts.somenteRecebiveis && v.taxasCents > 0) { let id: string; [st, id] = nid(st, "RP"); repasses.push({ id, vendaId: v.id, unidade: v.unidade, valorCents: v.taxasCents, pago: false }); }
   const creditos = [...st.fin.creditos];
   for (const l of opts.somenteRecebiveis ? [] : v.itens) {
-    const it = st.catalogo.find((c) => c.id === l.itemId);
+    const it = itemDaLinha(st, l);
     for (const c of it?.creditos ?? []) {
       const i = creditos.findIndex((x) => x.vendaId === v.id && x.servico === c.servico && x.categoria === c.categoria && x.cambio === c.cambio);
       if (i >= 0) creditos[i] = { ...creditos[i], contratado: creditos[i].contratado + c.qtd * l.qtd };
@@ -410,6 +412,16 @@ export function percentualPago(s: State, vendaId: string): number {
   const aberto = rs.reduce((a, r) => a + abertoRecebivel(r), 0);
   return pago + aberto === 0 ? 0 : pago / (pago + aberto);
 }
+/**
+ * Quanto da compra já libera créditos. Cada pagamento confirmado se divide na proporção do valor líquido de cada item, taxas
+ * oficiais incluídas: a parte das taxas vai para o repasse e não libera aula; a parte de cada serviço libera a mesma fração dele.
+ * Cobrança à parte (prorrogação, diferença de conversão) fica fora da conta. Compra de graça libera tudo, sem dividir por zero.
+ */
+export function percentualParaCreditos(s: State, vendaId: string): number {
+  const venda = s.vendas.find((v) => v.id === vendaId);
+  if (venda && venda.comercialCents + venda.taxasCents === 0) return 1;
+  return percentualPago(s, vendaId);
+}
 export function liberadoPorPolitica(servico: ServicoCredito, contratado: number, pct: number): number {
   const p = POLITICA_LIBERACAO[servico];
   if (p.modo === "proporcional") return Math.floor(contratado * pct + 1e-9);
@@ -424,13 +436,21 @@ export function podeAgendar(s: State, alunoId: string, hoje: string): { ok: bool
   return { ok: true };
 }
 
-export interface LinhaCarteira { vendaId: string; servico: ServicoCredito; categoria?: string; cambio?: Cambio; contratado: number; liberado: number; utilizado: number; disponivel: number; bloqueado: number; estornado: number }
+export interface LinhaCarteira { vendaId: string; conversaoId?: string; convertido: number; servico: ServicoCredito; categoria?: string; cambio?: Cambio; contratado: number; liberado: number; utilizado: number; disponivel: number; bloqueado: number; estornado: number }
 export function carteira(s: State, alunoId: string): LinhaCarteira[] {
   return s.fin.creditos.filter((c) => c.alunoId === alunoId).map((c) => {
-    const liberado = liberadoPorPolitica(c.servico, c.contratado, percentualPago(s, c.vendaId));
-    return { vendaId: c.vendaId, servico: c.servico, categoria: c.categoria, cambio: c.cambio, contratado: c.contratado, liberado, utilizado: c.utilizado, disponivel: Math.max(0, liberado - c.utilizado), bloqueado: Math.max(0, c.contratado - liberado), estornado: c.estornado };
+    const efetivo = c.contratado - (c.convertido ?? 0);
+    const cobranca = c.cobrancaId ? s.fin.recebiveis.find((r) => r.id === c.cobrancaId) : undefined;
+    // crédito convertido só libera depois da diferença paga
+    const liberado = cobranca && abertoRecebivel(cobranca) > 0 ? 0 : liberadoPorPolitica(c.servico, efetivo, percentualParaCreditos(s, c.vendaId));
+    return { vendaId: c.vendaId, conversaoId: c.conversaoId, convertido: c.convertido ?? 0, servico: c.servico, categoria: c.categoria, cambio: c.cambio, contratado: efetivo, liberado, utilizado: c.utilizado, disponivel: Math.max(0, liberado - c.utilizado), bloqueado: Math.max(0, efetivo - liberado), estornado: c.estornado };
   });
 }
+
+/** Linhas com mais aulas usadas ou marcadas do que o pagamento libera (ex.: depois de um estorno). Nada é desmarcado sozinho. */
+export const creditosDescobertos = (s: State) =>
+  [...new Set(s.fin.creditos.filter((c) => c.servico === "aula_pratica" && c.utilizado > 0 && s.fin.recebiveis.some((r) => r.vendaId === c.vendaId)).map((c) => c.alunoId))]
+    .flatMap((alunoId) => carteira(s, alunoId).filter((l) => l.servico === "aula_pratica" && l.utilizado > l.liberado && s.fin.recebiveis.some((r) => r.vendaId === l.vendaId)).map((l) => ({ alunoId, vendaId: l.vendaId, categoria: l.categoria, cambio: l.cambio, excesso: l.utilizado - l.liberado })));
 
 /** Simula o que será liberado se o aluno pagar mais `adicionalCents` desta venda. */
 export function simularLiberacao(s: State, vendaId: string, adicionalCents: number): { servico: ServicoCredito; categoria?: string; agora: number; depois: number; contratado: number }[] {
@@ -438,10 +458,11 @@ export function simularLiberacao(s: State, vendaId: string, adicionalCents: numb
   const pago = rs.reduce((a, r) => a + r.pagoCents, 0), aberto = rs.reduce((a, r) => a + abertoRecebivel(r), 0);
   const total = pago + aberto;
   const adic = Math.min(Math.max(0, adicionalCents), aberto);
+  const pct = (x: number) => (total ? x / total : 0);
   return s.fin.creditos.filter((c) => c.vendaId === vendaId).map((c) => ({
-    servico: c.servico, categoria: c.categoria, contratado: c.contratado,
-    agora: liberadoPorPolitica(c.servico, c.contratado, total ? pago / total : 0),
-    depois: liberadoPorPolitica(c.servico, c.contratado, total ? (pago + adic) / total : 0),
+    servico: c.servico, categoria: c.categoria, contratado: c.contratado - (c.convertido ?? 0),
+    agora: liberadoPorPolitica(c.servico, c.contratado - (c.convertido ?? 0), pct(pago)),
+    depois: liberadoPorPolitica(c.servico, c.contratado - (c.convertido ?? 0), pct(pago + adic)),
   }));
 }
 
@@ -453,16 +474,21 @@ export function consumirCredito(s: State, d: { alunoId: string; servico: Servico
   if (!pode.ok) return erro(pode.motivo!);
   const daCategoria = (c?: string) => !d.categoria || c === d.categoria || c === undefined; // crédito sem categoria vale para qualquer uma
   const daCambio = (c?: Cambio) => !d.cambio || c === undefined || c === d.cambio; // crédito sem câmbio vale para os dois
-  const linhas = carteira(s, d.alunoId).filter((l) => l.servico === d.servico && daCategoria(l.categoria) && daCambio(l.cambio) && l.disponivel > 0);
+  // aula prática exige a mesma categoria e o mesmo câmbio; exame aceita crédito geral
+  const serve = (l: LinhaCarteira) => d.servico === "aula_pratica" && d.categoria ? l.categoria === d.categoria && (!temCambio(d.categoria) || l.cambio === d.cambio) : daCategoria(l.categoria) && daCambio(l.cambio);
+  // a ordem da carteira é a ordem das compras: a mais antiga é usada primeiro
+  const linhas = carteira(s, d.alunoId).filter((l) => l.servico === d.servico && serve(l) && l.disponivel > 0);
   if (linhas.reduce((a, l) => a + l.disponivel, 0) < d.qtd) return erro(d.categoria ? `${d.servico === "aula_pratica" ? "Aulas liberadas" : "Créditos liberados"} insuficientes em ${rotuloModalidade(d.categoria, d.cambio)}.` : "Créditos liberados insuficientes para este serviço.");
   let falta = d.qtd; const creditos = s.fin.creditos.map((c) => ({ ...c }));
+  let usada: { vendaId: string; conversaoId?: string } | undefined;
   for (const l of linhas) {
     if (falta <= 0) break;
     const uso = Math.min(falta, l.disponivel);
-    const c = creditos.find((x) => x.alunoId === d.alunoId && x.vendaId === l.vendaId && x.servico === d.servico && x.categoria === l.categoria && x.cambio === l.cambio)!;
+    const c = creditos.find((x) => x.alunoId === d.alunoId && x.vendaId === l.vendaId && x.conversaoId === l.conversaoId && x.servico === d.servico && x.categoria === l.categoria && x.cambio === l.cambio)!;
     c.utilizado += uso; falta -= uso;
+    usada ??= { vendaId: l.vendaId, ...(l.conversaoId ? { conversaoId: l.conversaoId } : {}) };
   }
-  return ok(withFin(s, { creditos }));
+  return { ok: true, state: withFin(s, { creditos }), id: usada ? `${usada.vendaId}|${usada.conversaoId ?? ""}` : undefined };
 }
 
 export function estornarCredito(s: State, d: { alunoId: string; vendaId: string; servico: ServicoCredito; categoria?: string; qtd: number; justificativa: string; aprovadorId: string }): Resultado {
@@ -481,7 +507,7 @@ export function gerarContrato(s: State, matriculaId: string, hoje: string): Stat
   const v = s.vendas.find((x) => x.id === m?.vendaId);
   if (!m || !v || s.fin.contratos.some((c) => c.matriculaId === matriculaId)) return s;
   const [st, id] = nid(s, "CT");
-  const pacote = v.itens.map((l) => st.catalogo.find((c) => c.id === l.itemId)).find((i) => i?.grupo === "pacote")?.nome ?? "Pacote";
+  const pacote = v.itens.map((l) => itemDaLinha(st, l)).find((i) => i?.grupo === "pacote")?.nome ?? "Pacote";
   const c: Contrato = { id, matriculaId, alunoId: m.alunoId, pacote, valorCents: v.comercialCents, inicio: hoje, fim: addMonths(hoje, PRAZO_CONTRATO_MESES), assinatura: "rascunho", prorrogacoes: [] };
   return withFin(st, { contratos: [...st.fin.contratos, c] });
 }

@@ -44,7 +44,44 @@ export interface Lead {
   desfecho?: Desfecho; /** Quem apoiou a negociação. */ participantesIds?: string[]; /** Venda feita direto do interessado, sem proposta. */ vendaId?: string;
 }
 
-export interface LinhaItem { itemId: string; qtd: number }
+/** Como o serviço foi comprado (diferente do tipo de aula, que é o direito de uso). */
+export type ModalidadeComercial = "pacote_inicial" | "pacote_simultaneo" | "adicao" | "mudanca" | "avulsa";
+/** De onde veio o preço de um bloco de aulas montado. */
+export type OrigemPreco = "modelo" | "promocao" | "tabela" | "faixa" | "avulsa" | "manual";
+/** Um bloco de aulas montado na venda: a quantidade fica aqui e a linha tem qtd 1; o preço é o do bloco inteiro. */
+export interface AulaContratada {
+  categoria: string; cambio?: Cambio; quantidade: number; comercial: ModalidadeComercial;
+  origemPreco: OrigemPreco; versaoTabela: number; precoId?: string; modeloId?: string;
+  /** Preço definido à mão: quem autorizou. */ autorizadoPorId?: string;
+  /** Marcações de exame que vão junto com o bloco (sem preço à parte). */ exames?: { teorico?: number; pratico?: number };
+}
+export interface LinhaItem {
+  itemId: string; qtd: number;
+  /** Nome e preço como foram vendidos (mudar o catálogo não altera venda antiga). */ nome?: string; precoUnitCents?: number;
+  aula?: AulaContratada;
+}
+
+export interface PrecoAula {
+  id: string; categoria: string; cambio?: Cambio; comercial: ModalidadeComercial | "todas";
+  /** Quantidade de aulas deste preço (1 = aula avulsa). */ quantidade: number;
+  /** Preço do conjunto inteiro. */ precoCents: number;
+  unidade?: string; de?: string; ate?: string; promocao?: boolean; ativo: boolean;
+}
+export interface ConfigPrecos {
+  versao: number; itens: PrecoAula[];
+  /** Quantidade sem preço próprio: usar o da aula avulsa, o por aula da maior faixa menor, ou exigir preço autorizado. */
+  semPreco: "avulsa" | "faixa_inferior" | "autorizacao";
+}
+export interface ModeloPacote {
+  id: string; nome: string; comercial: ModalidadeComercial;
+  blocos: { categoria: string; cambio?: Cambio; quantidade: number }[];
+  incluiExames: boolean; precoFechadoCents?: number; favorito: boolean; ativo: boolean; de?: string; ate?: string; unidades?: string[];
+}
+/** Crédito de aula convertido de um câmbio para outro. */
+export interface ConversaoCredito {
+  id: string; em: string; porId: string; alunoId: string; vendaId: string; categoria: string; de?: Cambio; para?: Cambio; quantidade: number;
+  valorOrigemCents: number; valorDestinoCents: number; diferencaCents: number; cobrancaId?: string; justificativa: string;
+}
 export interface Aprovacao { porId: string; em: string; justificativa: string }
 export interface OrcVersao {
   n: number; itens: LinhaItem[]; descontoCents: number; entradaCents: number; parcelas: number;
@@ -107,6 +144,7 @@ export interface Venda {
   operadorId: string;       // quem concluiu a matrícula
   caixaId: string;          // quem recebeu — NÃO transfere o crédito comercial
   orcamentoId?: string; matriculaId?: string; criadaEm: string; unidade: string;
+  /** Identificador do envio na tela: repetir o envio não cria outra venda. */ chaveEnvio?: string;
   pagamento?: Pagamento;
   /** Compra registrada, mas a forma de pagamento ainda será definida no Caixa do aluno. */
   pagamentoPendente?: boolean;
@@ -235,9 +273,14 @@ export interface Contrato {
   prorrogacoes: Prorrogacao[];
 }
 
-export interface Credito { alunoId: string; matriculaId?: string; vendaId: string; servico: ServicoCredito; categoria?: string; cambio?: Cambio; contratado: number; utilizado: number; estornado: number }
+export interface Credito {
+  alunoId: string; matriculaId?: string; vendaId: string; servico: ServicoCredito; categoria?: string; cambio?: Cambio; contratado: number; utilizado: number; estornado: number;
+  /** Quantas aulas desta linha foram convertidas para outro câmbio. */ convertido?: number;
+  /** Linha criada por uma conversão: só libera depois da diferença paga. */ conversaoId?: string; cobrancaId?: string;
+}
 
 export interface Fin {
+  conversoes?: ConversaoCredito[];
   contas: Conta[]; recebiveis: Recebivel[]; movimentos: Movimento[]; repasses: Repasse[];
   contasPagar: ContaPagar[]; fechamentos: Fechamento[]; contratos: Contrato[]; creditos: Credito[];
   /** Créditos não usados que foram removidos do aluno (podem ser devolvidos). */
@@ -285,6 +328,8 @@ export interface Frota {
 
 export type StatusAula = "agendada" | "realizada" | "falta" | "cancelada";
 export interface Aula {
+  /** Crédito reservado por esta aula (compra de origem e, se for o caso, conversão). Aulas antigas não têm. */
+  credito?: { vendaId: string; conversaoId?: string };
   id: string; alunoId: string; instrutorId: string; veiculoId: string; cidade: Cidade;
   data: string; hora: string; duracaoMin: number; status: StatusAula; criadaPorId: string;
   cancelamento?: { em: string; porId: string; justificativa: string };
@@ -355,6 +400,9 @@ export interface Regras {
   gruposDespesa?: GrupoDespesa[];
   /** Política de comissão definida pelo gestor. Ausente = padrão (1% base, sem faixas, instrutor sem valor fixo). */
   comissao?: ConfigComissao;
+  /** Tabela de preços das aulas e modelos de pacote. */
+  precos?: ConfigPrecos;
+  modelos?: ModeloPacote[];
   /** Baixa, taxas do cartão e parcelamento. Ausente = tudo aguarda conferência. */
   meiosPagamento?: MeiosPagamento;
   /** Meta mensal de vendas (valor comercial): da empresa toda e/ou de cada unidade. Ausente = sem meta. */
