@@ -17,6 +17,13 @@ describe("portal do instrutor", () => {
     expect(falha(registrarPresencaInstrutor(s, { aulaId: aula.id, status: "falta", instrutorId: aula.instrutorId, hoje: aula.data }))).toMatch(/já teve/);
   });
 
+  it("abastecimento: o instrutor lança no dia ou no dia seguinte, não antes", () => {
+    const v = seed.frota.veiculos[0];
+    const base = { instrutorId: "F4", veiculoId: v.id, litros: 30, valorCents: 18000, km: v.kmAtual + 120, hoje: "2026-11-15" };
+    expect(registrarAbastecimento(seed, { ...base, data: "2026-11-14" }).ok).toBe(true);
+    expect(falha(registrarAbastecimento(seed, { ...base, data: "2026-11-13" }))).toMatch(/dia seguinte/);
+  });
+
   it("abastecimento: valida e atualiza o KM do veículo", () => {
     const v = seed.frota.veiculos[0];
     const base = { instrutorId: "F4", veiculoId: v.id, data: HOJE, litros: 30, valorCents: 18000, km: v.kmAtual + 120, hoje: HOJE };

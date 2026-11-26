@@ -195,7 +195,7 @@ export function InstrutorVeiculo() {
             </div>
             <label className="block"><span className={rot}>KM do painel *</span><input className={`${inputCls} !min-h-12 !text-base`} inputMode="numeric" placeholder={v ? `último: ${v.kmAtual}` : ""} value={f.km} onChange={(e) => setF({ ...f, km: e.target.value.replace(/\D/g, "").slice(0, 7) })} /></label>
             <details className="text-sm"><summary className="cursor-pointer text-slate-600">Data e observação (opcional)</summary>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="block"><span className={rot}>Data</span><input className={inputCls} type="date" min={HOJE} max={HOJE} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></label><label className="block"><span className={rot}>Observação</span><input className={inputCls} placeholder="Posto, nota…" maxLength={80} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} /></label></div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="block"><span className={rot}>Data</span><input className={inputCls} type="date" min={addDays(HOJE, -1)} max={HOJE} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></label><label className="block"><span className={rot}>Observação</span><input className={inputCls} placeholder="Posto, nota…" maxLength={80} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} /></label></div>
             </details>
             <button className={`${btnG} w-full`} disabled={!vid || !f.litros || !f.valor || !f.km} onClick={abastecer}>Registrar abastecimento</button>
           </div>

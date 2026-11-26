@@ -25,7 +25,7 @@ Baixa automática **não consulta o banco**: se o dinheiro não chegar, o gerent
 - Parcela quitada: botão **Recibo** na coluna Documento. O modelo ainda será configurado.
 
 ## Datas passadas
-Bloqueado sem a permissão: aula, exame, viagem (nova ou com saída alterada), conta a pagar e recorrente, vencimento combinado e de renegociação, abastecimento e data de contato comercial. A chave antiga das Regras (liberar atendente) foi retirada. O instrutor não tem como receber a permissão: abastecimento é lançado no mesmo dia.
+Bloqueado sem a permissão: aula, exame, viagem (nova ou com saída alterada), conta a pagar e recorrente, vencimento combinado e de renegociação, abastecimento e data de contato comercial. A chave antiga das Regras (liberar atendente) foi retirada. O instrutor não recebe a permissão; o abastecimento aceita a data de hoje ou de ontem (decidido pelo dono), nada mais antigo.
 
 Fora do bloqueio: nascimento, documentos, resultado de exame já realizado, data real do Pix na conferência de envelope e filtros de consulta.
 
