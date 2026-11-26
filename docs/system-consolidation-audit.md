@@ -148,7 +148,7 @@ Conferido: endereço digitado fora do perfil responde 404; telas por permissão 
 
 ## 9. Skills
 
-`frontend-design`, `impeccable` e `web-design-guidelines` foram carregadas nesta sessão (as regras da última foram buscadas na fonte). Nesta missão foram aplicadas como critério da varredura (rótulos, nomes, rolagem, títulos, retorno ao usuário, avisos) e no aviso de problema nos dados. O verificador do `impeccable` rodou nos arquivos editados.
+`frontend-design`, `impeccable` e `web-design-guidelines` foram carregadas mais cedo nesta sessão, na missão da Central de Propostas. **Não foram invocadas de novo nesta missão** e não houve uma revisão própria de cada uma sobre o sistema todo. A verificação visual daqui foi a varredura automática da seção 2 (rótulos, nomes de botões, rolagem lateral e títulos).
 
 ## 10. Arquivos
 
