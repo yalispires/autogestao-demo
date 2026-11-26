@@ -4,7 +4,7 @@ import { addDays } from "@/lib/money";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, PageHeader, Abas } from "@/components/ui";
-import { NOME_EXAME, instrutorDoExame, alternativasExame, alunoComAtraso, conferirExame, definirResultadoExame, examesDoAluno, examesFiltrados, compativel, desmarcarExame, marcarAvisado, marcarExame, registrarResultado, requisitosExame, resumoExames, type ResultadoExame } from "@/domain/agenda";
+import { NOME_EXAME, instrutorDoExame, alternativasExame, alunoComAtraso, conferirExame, definirResultadoExame, examesDoAluno, examesFiltrados, compativel, desmarcarExame, marcarAvisado, marcarExame, requisitosExame, resumoExames, type ResultadoExame } from "@/domain/agenda";
 import { unidadesLista } from "@/domain/cadastro";
 import { maskCpf } from "@/lib/mask";
 import { rotuloCategoria } from "@/lib/categorias";
@@ -49,7 +49,7 @@ function Cadastro() {
   const veiculos = state.frota.veiculos.filter((v) => v.ativo && v.tipo !== "simulador" && alunoId && compativel(state, alunoId, v));
   const req = alunoId && (tipo === "teorico" || tipo === "pratico") ? requisitosExame(state, alunoId, tipo, HOJE) : null;
   const exames = alunoId ? examesDoAluno(state, alunoId) : [];
-  const lancar = (id: string, r: "aprovado" | "reprovado" | "ausente") => out(run((s) => registrarResultado(s, id, r)), `Resultado registrado: ${r}.`);
+  const lancar = (id: string, r: "aprovado" | "reprovado" | "ausente") => out(run((s) => definirResultadoExame(s, id, r, { usuarioId: u.id, agora: agoraTexto() })), `Resultado registrado: ${r}.`);
   const [impedimentos, setImpedimentos] = useState<{ titulo: string; lista: string[]; grupos: GrupoAlternativas[] } | null>(null);
   const dadosExame = (x: { data?: string; hora?: string; veiculoId?: string } = {}) => ({ alunoId, tipo: tipo as TipoExame, data: x.data ?? f.data, hora: x.hora ?? f.hora, cidade: f.cidade, local: f.local, veiculoId: tipo === "pratico" ? (x.veiculoId ?? f.veiculoId) : undefined, protocolo: f.protocolo, hoje: HOJE, usuarioId: u.id, instrutorId: f.instrutorId || undefined });
   const cadastrarCom = (x: { data?: string; hora?: string; veiculoId?: string }, texto: string) => {

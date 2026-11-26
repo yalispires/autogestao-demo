@@ -244,7 +244,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
     if (r.ok) fechar(); else setErroPrazo(null);
   };
   const presenca = (aulaId: string, st: "realizada" | "falta" | "desfazer") => {
-    const r = run((s) => (st === "desfazer" ? desfazerPresenca(s, aulaId, { porId: u.id, hoje: HOJE }) : registrarPresenca(s, aulaId, st)));
+    const r = run((s) => (st === "desfazer" ? desfazerPresenca(s, aulaId, { porId: u.id, hoje: HOJE }) : registrarPresenca(s, aulaId, st, agoraTexto())));
     avisar(r.ok, r.ok ? (st === "realizada" ? "Presença registrada." : st === "falta" ? "Falta registrada." : "Presença desfeita.") : r.erro);
     return r.ok;
   };

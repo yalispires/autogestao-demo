@@ -1,6 +1,7 @@
 // Frota, grades e viagens. Cidade de cada veículo = cidade-base + viagens (planejadas ou concluídas).
 // Valores/regras marcados como ILUSTRATIVOS dependem de decisões pendentes.
 import { addMin, hhmmDe, minDoDia, partes, ts, tsDe } from "../lib/tempo";
+import { HOJE } from "./relogio";
 import type { Aula, Cidade, Frota, MeioRetorno, Resultado, State, Veiculo, Viagem } from "./types";
 
 const ok = (state: State, id?: string): Resultado => ({ ok: true, state, id });
@@ -63,7 +64,10 @@ export function motoristaEmViagem(s: State, instrutorId: string, ini: string, fi
 function cadeiaValida(s: State, veiculoId: string): string | null {
   const v = s.frota.veiculos.find((x) => x.id === veiculoId)!;
   let atual: Cidade = v.cidadeBase;
+  let livreDesde = "";
   for (const g of viagensDoVeiculo(s, veiculoId)) {
+    if (livreDesde && tsDe(g.saida) < tsDe(livreDesde)) return `O veículo ainda estaria em viagem: a saída de ${g.saida.slice(8, 10)}/${g.saida.slice(5, 7)} às ${g.saida.slice(11, 16)} é antes da chegada anterior (${livreDesde.slice(11, 16)}).`;
+    livreDesde = g.chegada;
     if (g.origem !== atual) return `Já existe uma viagem planejada em ${g.saida.slice(8, 10)}/${g.saida.slice(5, 7)} que sai de ${g.origem}, mas o veículo estaria em ${atual} nesse ponto. Ajuste ou cancele aquela viagem primeiro.`;
     atual = g.destino;
   }
@@ -309,6 +313,15 @@ export function registrarKm(s: State, d: { veiculoId: string; km: number; data: 
   return ok(comFrota(s, { kms: [...s.frota.kms, { veiculoId: v.id, data: d.data, km: d.km, porId: d.porId }], veiculos: s.frota.veiculos.map((x) => x.id === v.id ? { ...x, kmAtual: d.km } : x) }));
 }
 
+/** Compromissos de hoje em diante que dependem do veículo (frase pronta para o aviso), ou "" quando não há. */
+export function compromissosDoVeiculo(s: State, veiculoId: string, hoje = HOJE): string {
+  const aulas = s.agenda.aulas.filter((a) => a.veiculoId === veiculoId && a.status === "agendada" && a.data >= hoje).length;
+  const exames = s.agenda.exames.filter((e) => e.veiculoId === veiculoId && e.status === "marcado" && e.data >= hoje).length;
+  const viagens = s.frota.viagens.filter((v) => v.veiculoId === veiculoId && v.status === "planejada" && v.chegada.slice(0, 10) >= hoje).length;
+  const partes = [aulas && `${aulas} aula(s) agendada(s)`, exames && `${exames} exame(s) prático(s)`, viagens && `${viagens} viagem(ns) planejada(s)`].filter(Boolean);
+  return partes.length ? `Este veículo tem ${partes.join(", ")}.` : "";
+}
+
 export function bloquearGrade(s: State, veiculoId: string, bloqueada: boolean, usuarioId: string): Resultado {
   if (!gerencia(s, usuarioId)) return erro("Bloquear/liberar grade exige gerente/gestor.");
   if (!s.frota.grades.some((g) => g.veiculoId === veiculoId)) return erro("Grade não encontrada.");
@@ -348,7 +361,7 @@ export function editarVeiculo(s: State, id: string, d: { tipo: Veiculo["tipo"]; 
 export function ativarVeiculo(s: State, id: string, ativo: boolean, usuarioId: string): Resultado {
   if (!gerencia(s, usuarioId)) return erro("Exige gerente/gestor.");
   if (!s.frota.veiculos.some((x) => x.id === id)) return erro("Veículo não encontrado.");
-  if (!ativo && s.agenda.aulas.some((a) => a.veiculoId === id && a.status === "agendada")) return erro("Há aulas agendadas neste veículo; desmarque-as antes de desativar.");
+  if (!ativo) { const pendente = compromissosDoVeiculo(s, id); if (pendente) return erro(`${pendente} Resolva antes de desativar.`); }
   return ok(comFrota(s, { veiculos: s.frota.veiculos.map((x) => (x.id === id ? { ...x, ativo } : x)) }));
 }
 

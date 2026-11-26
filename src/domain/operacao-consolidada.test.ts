@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { conferirAula, conferirExame, definirResultadoExame, estadoSlot, registrarPresenca, type DadosExame } from "./agenda";
+import { ativarVeiculo, bloquearGrade } from "./frota";
+import { seed } from "./seed";
+import type { Aula, Exame, Resultado, State } from "./types";
+
+const H = "2026-11-18";
+const falha = (r: Resultado) => (r.ok ? "" : r.erro);
+const instrutor = seed.funcionarios.find((f) => f.ativo && f.cargo === "instrutor")!;
+const carro = seed.frota.veiculos.find((v) => v.ativo && v.tipo !== "simulador")!;
+const aula = (x: Partial<Aula> = {}): Aula => ({ id: "AU1", alunoId: seed.alunos[0].id, instrutorId: instrutor.id, veiculoId: carro.id, data: "2026-11-25", hora: "09:00", duracaoMin: 50, cidade: carro.cidadeBase, status: "agendada", criadaPorId: "F3", ...x } as Aula);
+const exame = (x: Partial<Exame> = {}): Exame => ({ id: "EX1", alunoId: seed.alunos[0].id, tipo: "teorico", data: "2026-11-25", hora: "09:00", cidade: "Centro", local: "UAI", protocolo: "", status: "marcado", criadoPorId: "F3", ...x });
+const base = (aulas: Aula[] = [], exames: Exame[] = []): State => ({ ...seed, agenda: { ...seed.agenda, aulas, exames, bloqueios: [] }, frota: { ...seed.frota, viagens: [] } });
+
+describe("agenda, exames e frota", () => {
+  it("presença não pode ser marcada antes de a aula começar", () => {
+    const s = base([aula()]);
+    expect(falha(registrarPresenca(s, "AU1", "realizada", `${H} 10:00`))).toContain("depois que a aula começar");
+    expect(registrarPresenca(s, "AU1", "realizada", "2026-11-25 09:10").ok).toBe(true);
+  });
+  it("resultado de exame só a partir do horário, e voltar para marcado não duplica o exame", () => {
+    const s = base([], [exame()]);
+    expect(falha(definirResultadoExame(s, "EX1", "aprovado", { usuarioId: "F3", agora: `${H} 10:00` }))).toContain("a partir desse horário");
+    const dois = base([], [exame({ status: "reprovado", data: "2026-11-10" }), exame({ id: "EX2" })]);
+    expect(falha(definirResultadoExame(dois, "EX1", "marcado", { usuarioId: "F3", agora: `${H} 10:00` }))).toContain("outro exame deste tipo");
+  });
+  it("instrutor que acompanha um exame não recebe aula no mesmo horário, nem exame quando está em aula", () => {
+    const comExame = base([], [exame({ instrutorId: instrutor.id })]);
+    const m = conferirAula(comExame, { alunoId: seed.alunos[1].id, instrutorId: instrutor.id, veiculoId: carro.id, data: "2026-11-25", hora: "09:00", hoje: H, usuarioId: "F3" });
+    expect(m.join(" ")).toContain("acompanha um exame");
+    const d: DadosExame = { alunoId: seed.alunos[1].id, tipo: "teorico", data: "2026-11-25", hora: "09:00", cidade: "Centro", local: "UAI", protocolo: "x", hoje: H, usuarioId: "F3", instrutorId: instrutor.id };
+    expect(conferirExame(base([aula()]), d).join(" ")).toContain("O instrutor do exame tem aula");
+  });
+  it("exame prático respeita o bloqueio do veículo", () => {
+    const s = { ...base(), agenda: { ...base().agenda, bloqueios: [{ id: "B1", veiculoId: carro.id, data: "2026-11-25", hora: "09:00", porId: "F1", motivo: "oficina" }] } };
+    expect(conferirExame(s, { alunoId: seed.alunos[0].id, tipo: "pratico", data: "2026-11-25", hora: "09:00", cidade: carro.cidadeBase, local: "pista", protocolo: "x", hoje: H, usuarioId: "F3", veiculoId: carro.id }).join(" ")).toContain("bloqueado para o veículo");
+  });
+  it("grade bloqueada não esconde a aula já marcada, e veículo com compromisso não é desativado", () => {
+    const s = base([aula({ data: "2099-01-05" })]);
+    const b = bloquearGrade(s, carro.id, true, "F1");
+    expect(b.ok && estadoSlot(b.state, carro.id, "2099-01-05", "09:00").tipo).toBe("aula");
+    expect(falha(ativarVeiculo(s, carro.id, false, "F1"))).toContain("1 aula(s) agendada(s)");
+  });
+});

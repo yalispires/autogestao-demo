@@ -92,6 +92,8 @@ export interface DadosAula {
   confirmarOutraCidade?: boolean;
   /** Gerente/gestor que autorizou lançar aula em data que já passou. */
   autorizadoPorId?: string;
+  /** Troca só de instrutor: a aula já estava marcada. */
+  jaMarcada?: boolean;
 }
 
 /** Aviso para confirmar antes de marcar: o instrutor é de outra cidade ou estará em outra cidade (viagem). null = pode marcar direto. */
@@ -124,7 +126,7 @@ export function conferirAula(s: State, d: DadosAula): string[] {
   const regra = podeAgendarAula(s, d.alunoId);
   if (!regra.ok) m.push(regra.motivo!);
   const fin = podeAgendar(s, d.alunoId, d.hoje);
-  if (!fin.ok) m.push(fin.motivo!);
+  if (!fin.ok && !d.jaMarcada) m.push(fin.motivo!); // a trava vale para marcar de novo, não para trocar o instrutor
   const bc = bloqueioCategoria(s, d.alunoId, v);
   if (bc) m.push(bc.msg);
   // ---- veículo
@@ -150,6 +152,8 @@ export function conferirAula(s: State, d: DadosAula): string[] {
   const bi = (s.agenda.bloqueiosInstrutor ?? []).find((b) => b.instrutorId === ins.id && sobrepoe(b.data, b.hora, b.duracaoMin, d.data, d.hora, dur));
   if (bi) m.push(`${nome} está bloqueado neste horário${bi.motivo ? ` (${bi.motivo})` : ""}.`);
   if (motoristaEmViagem(s, d.instrutorId, `${d.data} ${d.hora}`, `${fim.data} ${fim.hora}`)) m.push(`Instrutor ocupado: ${nome} está em viagem (levando um veículo) neste horário.`);
+  const noExame = s.agenda.exames.find((e) => e.status === "marcado" && e.instrutorId === d.instrutorId && sobrepoe(e.data, e.hora, DURACAO_EXAME_PRATICO_MIN, d.data, d.hora, dur));
+  if (noExame) m.push(`Instrutor ocupado: ${nome} acompanha um exame às ${noExame.hora}.`);
   const sobre = ativas(s).filter((a) => a.instrutorId === d.instrutorId && sobrepoe(a.data, a.hora, a.duracaoMin, d.data, d.hora, dur));
   if (sobre.length > 0) { // simultâneas só se a categoria permitir (ex.: moto)
     const limite = s.config.simultaneasPorCategoria[v.categoria] ?? 1;
@@ -260,9 +264,10 @@ export function cancelarAula(s: State, aulaId: string, o: { agora: string; justi
   return ok({ ...s, fin: { ...s.fin, creditos }, agenda: { ...s.agenda, aulas: s.agenda.aulas.map((x) => x.id === aulaId ? { ...x, status: "cancelada" as StatusAula, cancelamento: { em: o.agora.slice(0, 10), porId: o.porId, justificativa: o.justificativa.trim() } } : x) } });
 }
 
-export function registrarPresenca(s: State, aulaId: string, status: "realizada" | "falta"): Resultado {
+export function registrarPresenca(s: State, aulaId: string, status: "realizada" | "falta", agora?: string): Resultado {
   const a = s.agenda.aulas.find((x) => x.id === aulaId);
   if (!a || a.status !== "agendada") return erro("Só aulas agendadas recebem presença/falta.");
+  if (agora && !aulaComecou(a, agora)) return erro("A presença só pode ser marcada depois que a aula começar.");
   return ok({ ...s, agenda: { ...s.agenda, aulas: s.agenda.aulas.map((x) => x.id === aulaId ? { ...x, status } : x) } });
 }
 
@@ -293,7 +298,8 @@ function estadoSemAula(s: State, a: Aula): State {
 export function conferirMover(s: State, aulaId: string, d: Pick<DadosMover, "data" | "hora" | "veiculoId" | "instrutorId" | "hoje" | "porId" | "autorizadoPorId">): string[] {
   const a = s.agenda.aulas.find((x) => x.id === aulaId);
   if (!a || a.status !== "agendada") return ["Só aulas agendadas podem mudar de horário."];
-  return conferirAula(estadoSemAula(s, a), { alunoId: a.alunoId, instrutorId: d.instrutorId ?? a.instrutorId, veiculoId: d.veiculoId ?? a.veiculoId, data: d.data, hora: d.hora, hoje: d.hoje, usuarioId: d.porId, autorizadoPorId: d.autorizadoPorId, confirmarOutraCidade: true });
+  const soInstrutor = a.data === d.data && a.hora === d.hora && (d.veiculoId ?? a.veiculoId) === a.veiculoId;
+  return conferirAula(estadoSemAula(s, a), { alunoId: a.alunoId, instrutorId: d.instrutorId ?? a.instrutorId, veiculoId: d.veiculoId ?? a.veiculoId, data: d.data, hora: d.hora, hoje: d.hoje, usuarioId: d.porId, autorizadoPorId: d.autorizadoPorId, confirmarOutraCidade: true, jaMarcada: soInstrutor });
 }
 
 /** Muda a aula de horário (e, se quiser, de veículo/instrutor) sem perder o histórico. Segue o mesmo prazo de desmarcar. */
@@ -311,7 +317,7 @@ export function moverAula(s: State, aulaId: string, d: DadosMover): Resultado {
   }
   // tira a aula (devolvendo o crédito) e marca de novo no horário novo
   const sem = estadoSemAula(s, a);
-  const r = agendarAula(sem, { alunoId: a.alunoId, instrutorId: d.instrutorId ?? a.instrutorId, veiculoId, data: d.data, hora: d.hora, hoje: d.hoje, usuarioId: d.porId, autorizadoPorId: d.autorizadoPorId, confirmarOutraCidade: d.confirmarOutraCidade });
+  const r = agendarAula(sem, { alunoId: a.alunoId, instrutorId: d.instrutorId ?? a.instrutorId, veiculoId, data: d.data, hora: d.hora, hoje: d.hoje, usuarioId: d.porId, autorizadoPorId: d.autorizadoPorId, confirmarOutraCidade: d.confirmarOutraCidade, jaMarcada: soInstrutor });
   if (!r.ok) return r;
   const nova = r.state.agenda.aulas.find((x) => x.id === r.id)!;
   const movida: Aula = { ...nova, id: a.id, criadaPorId: a.criadaPorId, remarcacoes: [...(a.remarcacoes ?? []), { em: d.hoje, porId: d.porId, de: `${a.data} ${a.hora}` }] };
@@ -384,13 +390,14 @@ export type EstadoSlot =
 /** O que acontece com o veículo em um horário (para pintar o quadro da agenda). */
 export function estadoSlot(s: State, veiculoId: string, data: string, hora: string): EstadoSlot {
   const g = s.frota.grades.find((x) => x.veiculoId === veiculoId);
-  if (!g || g.bloqueada) return { tipo: "bloqueado" };
-  const bl = s.agenda.bloqueios.find((b) => b.veiculoId === veiculoId && sobrepoe(b.data, b.hora, g.duracaoMin, data, hora, g.duracaoMin));
-  if (bl) return { tipo: "bloqueado", motivo: bl.motivo };
+  if (!g) return { tipo: "bloqueado" };
   const a = ativas(s).find((x) => x.veiculoId === veiculoId && sobrepoe(x.data, x.hora, x.duracaoMin, data, hora, g.duracaoMin));
   if (a) return { tipo: "aula", aula: a };
   const e = s.agenda.exames.find((x) => x.status === "marcado" && x.veiculoId === veiculoId && sobrepoe(x.data, x.hora, DURACAO_EXAME_PRATICO_MIN, data, hora, g.duracaoMin));
   if (e) return { tipo: "exame", exame: e };
+  if (g.bloqueada) return { tipo: "bloqueado" };
+  const bl = s.agenda.bloqueios.find((b) => b.veiculoId === veiculoId && sobrepoe(b.data, b.hora, g.duracaoMin, data, hora, g.duracaoMin));
+  if (bl) return { tipo: "bloqueado", motivo: bl.motivo };
   const loc = localizacaoVeiculo(s, veiculoId, data, hora);
   if (loc.emTransito) return { tipo: "viagem", viagemId: loc.viagemId! };
   const f = addMin(data, hora, g.duracaoMin - 1); // a viagem pode começar no meio do horário (ex.: sai 07:30)
@@ -469,8 +476,17 @@ export function conferirExame(s: State, d: DadosExame): string[] {
       const noLocal = veiculoNaCidade(s, v.id, d.cidade, d.data, d.hora, dur);
       if (noLocal) m.push(`${noLocal} Planeje uma viagem do veículo para a cidade do exame.`);
       if (ativas(s).some((a) => a.veiculoId === v.id && sobrepoe(a.data, a.hora, a.duracaoMin, d.data, d.hora, dur))) m.push("O veículo tem aula marcada neste horário.");
+      if (s.frota.grades.find((x) => x.veiculoId === v.id)?.bloqueada) m.push("A grade deste veículo está bloqueada.");
+      if (s.agenda.bloqueios.some((b) => b.veiculoId === v.id && sobrepoe(b.data, b.hora, dur, d.data, d.hora, dur))) m.push("Este horário está bloqueado para o veículo do exame.");
       if (s.agenda.exames.some((e) => e.status === "marcado" && e.tipo === "pratico" && e.veiculoId === v.id && sobrepoe(e.data, e.hora, dur, d.data, d.hora, dur))) m.push("O veículo já está reservado para outro exame neste horário.");
     }
+  }
+  if (d.instrutorId && (d.tipo === "teorico" || d.tipo === "pratico")) {
+    const ocupadoEmAula = ativas(s).find((a) => a.instrutorId === d.instrutorId && sobrepoe(a.data, a.hora, a.duracaoMin, d.data, d.hora, dur));
+    if (ocupadoEmAula) m.push(`O instrutor do exame tem aula às ${ocupadoEmAula.hora}.`);
+    const outroDele = s.agenda.exames.find((e) => e.status === "marcado" && e.instrutorId === d.instrutorId && e.alunoId !== d.alunoId && e.data === d.data && e.hora !== d.hora && sobrepoe(e.data, e.hora, dur, d.data, d.hora, dur));
+    if (outroDele) m.push(`O instrutor já acompanha outro exame às ${outroDele.hora}.`);
+    if ((s.agenda.bloqueiosInstrutor ?? []).some((b) => b.instrutorId === d.instrutorId && sobrepoe(b.data, b.hora, b.duracaoMin, d.data, d.hora, dur))) m.push("O instrutor do exame está bloqueado neste horário.");
   }
   const serv = CREDITO[d.tipo];
   if (serv) {
@@ -510,7 +526,8 @@ export function marcarExame(s: State, d: DadosExame): Resultado {
   const categoria = d.categoria ?? s.matriculas.find((m) => m.alunoId === d.alunoId && m.status === "ativa")?.categoria;
   const ex: Exame = { id, alunoId: d.alunoId, tipo: d.tipo, categoria, data: d.data, hora: d.hora, cidade: d.cidade.trim(), local: d.local.trim(), veiculoId: d.tipo === "pratico" ? d.veiculoId : undefined, protocolo: d.protocolo.trim(), status: "marcado", criadoPorId: d.usuarioId, ...(d.instrutorId && (d.tipo === "teorico" || d.tipo === "pratico") ? { instrutorId: d.instrutorId } : {}) };
   const alunos = d.tipo === "toxicologico" ? st2.alunos.map((a) => a.id === d.alunoId ? { ...a, toxicologicoColeta: d.data } : a) : st2.alunos; // coleta registrada na marcação
-  return ok({ ...st2, alunos, agenda: { ...st2.agenda, exames: [...st2.agenda.exames, ex] } }, id);
+  const prelista = st2.prelista.map((p) => (p.alunoId === d.alunoId && p.tipo === d.tipo && p.status === "aguardando" ? { ...p, status: "marcado" as const } : p));
+  return ok({ ...st2, alunos, prelista, agenda: { ...st2.agenda, exames: [...st2.agenda.exames, ex] } }, id);
 }
 
 /** Aprovado no toxicológico: validade automática de 2 anos e 6 meses. Reprovado/ausente gera nova tentativa pendente. */
@@ -532,6 +549,7 @@ export function definirResultadoExame(s: State, exameId: string, resultado: Resu
   if (!e || e.status === "desmarcado") return erro("Exame não encontrado.");
   if (e.status === resultado) return ok(s);
   if (resultado !== "marcado" && ts(e.data, e.hora) > ts(o.agora.slice(0, 10), o.agora.slice(11, 16))) return erro(`O exame é em ${e.data.slice(8, 10)}/${e.data.slice(5, 7)} às ${e.hora}: lance o resultado a partir desse horário.`);
+  if (resultado === "marcado" && s.agenda.exames.some((x) => x.id !== exameId && x.alunoId === e.alunoId && x.tipo === e.tipo && x.status === "marcado")) return erro("O aluno já tem outro exame deste tipo marcado. Desmarque-o antes de voltar este.");
   let st = s;
   if (e.status !== "marcado") {
     const alunos = e.tipo === "toxicologico" && e.status === "aprovado" ? s.alunos.map((a) => (a.id === e.alunoId ? { ...a, toxicologicoVenc: undefined } : a)) : s.alunos;

@@ -4,10 +4,10 @@ import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips, Secao, Simulado } from "@/components/ui";
 import {
   NOME_EXAME, adicionarPreLista, bloqueioCategoria, saldoAluno, agendarAula, aulasDoAluno, cancelarAula, compativel, desmarcarExame, estadoSlot, examesDoAluno, horariosDaGrade, marcarExame,
-  marcarAvisado, podeAgendarAula, registrarPresenca, registrarResultado, requisitosExame, sugerirHorarios, teoricoAprovado, conferirAula, type Sugestao,
+  aulaComecou, marcarAvisado, podeAgendarAula, registrarPresenca, definirResultadoExame, requisitosExame, sugerirHorarios, teoricoAprovado, conferirAula, avisoInstrutor, type Sugestao,
 } from "@/domain/agenda";
 import { abertoRecebivel, carteira, podeAgendar } from "@/domain/finance";
-import { HOJE } from "@/domain/relogio";
+import { HOJE, agoraTexto } from "@/domain/relogio";
 import { todasCidades } from "@/domain/cadastro";
 import type { Aluno, Cidade, StatusAula, StatusExame, TipoExame } from "@/domain/types";
 import { ICONE_CATEGORIA, rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
@@ -68,13 +68,16 @@ export function TabPratica({ aluno, abrirAgenda }: { aluno: Aluno; abrirAgenda: 
   const veiculos = state.frota.veiculos.filter((v) => v.ativo && !bloqueioCategoria(state, aluno.id, v)); // só os de categorias cadastradas e com saldo
   const vinc = state.frota.vinculos.find((x) => x.veiculoId === veiculoId)?.instrutorId ?? "";
   const ins = instrutor || vinc;
-  const motivos = veiculoId && ins && hora ? conferirAula(state, { alunoId: aluno.id, instrutorId: ins, veiculoId, data: dia, hora, hoje: HOJE, usuarioId: u.id }) : [];
+  const [confirmou, setConfirmou] = useState("");
+  const chave = `${ins}|${veiculoId}|${dia}|${hora}`;
+  const aviso = veiculoId && ins && hora ? avisoInstrutor(state, ins, veiculoId, dia, hora) : null;
+  const motivos = veiculoId && ins && hora ? conferirAula(state, { alunoId: aluno.id, instrutorId: ins, veiculoId, data: dia, hora, hoje: HOJE, usuarioId: u.id, confirmarOutraCidade: !!aviso && confirmou === chave }) : [];
   const motivo = motivos[0] ?? null;
   const sugestoes: Sugestao[] = aberto && !bloqueio && modo === "sugestoes" ? sugerirHorarios(state, { alunoId: aluno.id, hoje: HOJE, usuarioId: u.id, max: 6 }) : [];
 
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
   const agendar = (d: { veiculoId: string; instrutorId: string; data: string; hora: string }) => {
-    const r = run((s) => agendarAula(s, { alunoId: aluno.id, ...d, hoje: HOJE, usuarioId: u.id }));
+    const r = run((s) => agendarAula(s, { alunoId: aluno.id, ...d, hoje: HOJE, usuarioId: u.id, confirmarOutraCidade: !!aviso && confirmou === chave }));
     out(r, `Aula agendada: ${diaLabel(d.data)} às ${d.hora}.`);
     if (r.ok) { setHora(""); setAberto(false); }
   };
@@ -127,6 +130,7 @@ export function TabPratica({ aluno, abrirAgenda }: { aluno: Aluno; abrirAgenda: 
                 </Secao>
               )}
               {motivos.length > 0 && <ul role="alert" className="space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{motivos.map((m) => <li key={m} className="flex items-start gap-1.5"><Icone nome="ban" className="mt-0.5 h-4 w-4 shrink-0" /> {m}</li>)}</ul>}
+              {aviso && <label className="flex items-start gap-2 text-sm text-amber-900"><input type="checkbox" className="mt-1" checked={confirmou === chave} onChange={(e) => setConfirmou(e.target.checked ? chave : "")} /> {aviso.replace(" Deseja prosseguir?", "")} Confirmo que é com este instrutor.</label>}
               <button className={btnCls} disabled={!hora || !!motivo} onClick={() => agendar({ veiculoId, instrutorId: ins, data: dia, hora })}>Confirmar agendamento</button>
             </>)}
           </div>
@@ -157,8 +161,8 @@ export function TabPratica({ aluno, abrirAgenda }: { aluno: Aluno; abrirAgenda: 
                     <td className="px-2 py-2">{nomeFunc(state, a.instrutorId)}</td>
                     <td className="px-2 py-2 text-xs">{v ? `${v.marca} – ${v.modelo} – ${v.placa}` : "—"}</td>
                     <td className="px-2 py-2">
-                      {a.status === "agendada"
-                        ? <span className="flex gap-1"><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarPresenca(s, a.id, "realizada")), "Presença registrada.")}>Compareceu</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarPresenca(s, a.id, "falta")), "Falta registrada.")}>Faltou</button></span>
+                      {a.status === "agendada" && !aulaComecou(a, agoraTexto()) ? <Badge tom="info">agendada</Badge> : a.status === "agendada"
+                        ? <span className="flex gap-1"><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarPresenca(s, a.id, "realizada", agoraTexto())), "Presença registrada.")}>Compareceu</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarPresenca(s, a.id, "falta", agoraTexto())), "Falta registrada.")}>Faltou</button></span>
                         : <Badge tom={TOM_AULA[a.status]}>{a.status === "realizada" ? "compareceu" : a.status}</Badge>}
                     </td>
                     <td className="px-2 py-2">{a.status === "agendada" && <button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => { setCancelando(cancelando === a.id ? null : a.id); setErroPrazo(null); }}>Desmarcar</button>}</td>
@@ -260,7 +264,7 @@ export function TabExames({ aluno, abrirForm }: { aluno: Aluno; abrirForm: boole
                   <td className="px-2 py-2 text-xs">{e.veiculoId ? nomeCurto(state.frota.veiculos.find((v) => v.id === e.veiculoId)!) : "—"}</td>
                   <td className="px-2 py-2">
                     {e.status === "marcado"
-                      ? <span className="flex flex-wrap gap-1"><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarResultado(s, e.id, "aprovado")), "Resultado registrado: aprovado.")}>Aprovado</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarResultado(s, e.id, "reprovado")), "Resultado registrado: reprovado.")}>Reprovado</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => registrarResultado(s, e.id, "ausente")), "Resultado registrado: ausente.")}>Ausente</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => desmarcarExame(s, e.id)), "Exame desmarcado.")}>Desmarcar</button></span>
+                      ? <span className="flex flex-wrap gap-1"><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => definirResultadoExame(s, e.id, "aprovado", { usuarioId: u.id, agora: agoraTexto() })), "Resultado registrado: aprovado.")}>Aprovado</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => definirResultadoExame(s, e.id, "reprovado", { usuarioId: u.id, agora: agoraTexto() })), "Resultado registrado: reprovado.")}>Reprovado</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => definirResultadoExame(s, e.id, "ausente", { usuarioId: u.id, agora: agoraTexto() })), "Resultado registrado: ausente.")}>Ausente</button><button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => out(run((s) => desmarcarExame(s, e.id)), "Exame desmarcado.")}>Desmarcar</button></span>
                       : <span className="flex flex-wrap items-center gap-1"><Badge tom={TOM_EXAME[e.status]}>{e.status}</Badge>{e.novaTentativaPendente && <Badge tom="alta">nova tentativa pendente</Badge>}</span>}
                   </td>
                   <td className="px-2 py-2"><button type="button" aria-label="Ver histórico do exame" className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-700 hover:bg-orange-200" onClick={() => setHist(hist === e.id ? null : e.id)}>H</button></td>
