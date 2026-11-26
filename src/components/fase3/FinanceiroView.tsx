@@ -1,11 +1,12 @@
 "use client";
+import { parteDe } from "@/lib/destinos";
 import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Badge, Card, Chips, Mais, Secao, Simulado, StatCard, PageHeader, Abas } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import {
   NOME_SITUACAO, NOME_TIPO_CONTA, abertoPagar, abertoRecebivel, alterarConta, criarConta,
-  definirTaxasCartao, estornar, fluxoCaixa, pendenteDe, renegociar, saldoConsolidado, saldoConta, situacaoParcela, transferir, type SituacaoParcela,
+  definirTaxasCartao, estornar, fluxoCaixa, pendenteDe, renegociar, saldoConsolidado, saldoConta, situacaoParcela, transferir, vencidasParaCobrar, type SituacaoParcela,
 } from "@/domain/finance";
 import type { Conta } from "@/domain/types";
 import { HOJE } from "@/domain/relogio";
@@ -45,12 +46,12 @@ export function FinanceiroView() {
   const UNIDADES = [{ id: "", label: "Empresa toda" }, ...unidadesLista(state)];
   const u = useUsuarioAtual();
   const irPara = useIrPara();
-  const [aba, setAba] = useState<Aba>(intencao === "financeiro:folha" ? "pagar" : "resumo");
-  const [tipoPagar, setTipoPagar] = useState<TipoPagar>(intencao === "financeiro:folha" ? "salarios" : "tudo");
+  const [aba, setAba] = useState<Aba>(() => { const a = parteDe(intencao, "financeiro", 0); return a === "folha" || a === "pagar" ? "pagar" : a === "receber" ? "receber" : "resumo"; });
+  const [tipoPagar, setTipoPagar] = useState<TipoPagar>(() => (intencao === "financeiro:folha" ? "salarios" : parteDe(intencao, "financeiro", 0) === "pagar" ? (parteDe(intencao, "financeiro", 1) as TipoPagar) || "tudo" : "tudo"));
   const [verFluxo, setVerFluxo] = useState(intencao === "financeiro:fluxo");
   const [qtdExtrato, setQtdExtrato] = useState(10);
   const [periodo, setPeriodo] = useState("mes");
-  const [unidadeSel, setUnidade] = useState("");
+  const [unidadeSel, setUnidade] = useState(() => (["receber", "pagar"].includes(parteDe(intencao, "financeiro", 0)) ? parteDe(intencao, "financeiro", 2) : ""));
   const esc = useEscopoUnidade(unidadeSel);
   const unidade = esc.efetiva;
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
@@ -65,7 +66,7 @@ export function FinanceiroView() {
   const [reneg, setReneg] = useState<{ alunoId: string; vendaId: string; entrada: string; parcelas: string; venc: string; acordo: boolean } | null>(null);
   const contasAtivas = state.fin.contas.filter((c) => c.ativa !== false);
   const [tr, setTr] = useState({ origem: contasAtivas[0]?.id ?? "", destino: contasAtivas[1]?.id ?? "", valor: "" });
-  const [sitFiltro, setSitFiltro] = useState<(typeof SITUACOES)[number]["id"]>("abertas");
+  const [sitFiltro, setSitFiltro] = useState<(typeof SITUACOES)[number]["id"]>(() => (parteDe(intencao, "financeiro", 0) === "receber" && parteDe(intencao, "financeiro", 1) === "vencida" ? "vencida" : "abertas"));
   const [novaFin, setNovaFin] = useState({ nome: "", tipo: "pix" as Conta["tipo"], unidade: "", donoId: "", saldo: "" });
   const tx = state.config.taxasCartao;
   const [taxas, setTaxas] = useState({ debito: pctDe(tx?.debitoBp), vista: pctDe(tx?.creditoVistaBp), parc: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i + 2), pctDe(tx?.parceladoBp[String(i + 2)])])) as Record<string, string> });
@@ -74,15 +75,16 @@ export function FinanceiroView() {
   const [estornoJust, setEstornoJust] = useState("");
 
   const abertos = state.fin.recebiveis.filter((r) => abertoRecebivel(r) > 0 && (!unidade || r.unidade === unidade));
-  const vencidos = abertos.filter((r) => r.vencimento < HOJE);
+  // mesma definição dos painéis e das pendências: o que tem pagamento aguardando confirmação não está "para cobrar"
+  const vencidos = vencidasParaCobrar(state, HOJE, unidade || undefined);
   const alunoDe = (id: string) => state.alunos.find((a) => a.id === id);
   const listaReceber = state.fin.recebiveis.filter((r) => (!unidade || r.unidade === unidade) && (() => {
     const s = situacaoParcela(r, HOJE);
-    return sitFiltro === "todas" ? true : sitFiltro === "abertas" ? abertoRecebivel(r) > 0 : sitFiltro === "parcial" ? s.parcial && abertoRecebivel(r) > 0 : s.situacao === sitFiltro;
+    return sitFiltro === "vencida" ? vencidos.includes(r) : sitFiltro === "todas" ? true : sitFiltro === "abertas" ? abertoRecebivel(r) > 0 : sitFiltro === "parcial" ? s.parcial && abertoRecebivel(r) > 0 : s.situacao === sitFiltro;
   })()).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const bReceber = useBusca(listaReceber, (r) => { const a = alunoDe(r.alunoId); return [a?.nome, a?.cpf, a?.codigo]; });
   const alunosVencidos = [...new Set(vencidos.map((r) => r.alunoId))];
-  const somaAberto = (l: typeof abertos) => l.reduce((a, r) => a + abertoRecebivel(r), 0);
+  const somaAberto = (l: typeof abertos) => l.reduce((a, r) => a + abertoRecebivel(r) - (r.vencimento < HOJE ? pendenteDe(state, r.id) : 0), 0);
   const totaisReceber = [
     { id: "vencida" as const, nome: "Vencido", lista: vencidos },
     { id: "vence_hoje" as const, nome: "Vence hoje", lista: abertos.filter((r) => r.vencimento === HOJE) },

@@ -68,6 +68,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return atualRef.current;
   }, []);
   const [atores, setAtores] = useState<{ instrutor?: string; aluno?: string; atendente?: string; gestor?: string; gerente?: string }>({});
+  const [intencao, setIntencao] = useState<string | null>(null);
+  const [destinoIntencao, setDestino] = useState("");
+  const [navegacao, setNavegacao] = useState(0);
+  const irCom = useCallback((i: string | null, destino: string) => { setIntencao(i); setDestino(destino); setNavegacao((n) => n + 1); }, []);
+  const [fichaAlunoId, setFichaAlunoId] = useState<string | null>(null);
+  const lerEndereco = useCallback((remontar?: boolean) => {
+    const q = new URLSearchParams(window.location.search);
+    const ir = q.get("ir");
+    setIntencao(ir); setDestino(ir ? window.location.pathname.split("/")[2] ?? "" : "");
+    const aluno = q.get("aluno");
+    if (aluno) setFichaAlunoId(aluno);
+    if (remontar) setNavegacao((n) => n + 1);
+  }, []);
   // Carrega o que estava salvo (depois de montar, para o servidor e o navegador começarem iguais).
   useEffect(() => {
     let texto: string | null = null;
@@ -81,12 +94,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setFalha("ilegivel");
     }
     gravadoRef.current = texto;
+    lerEndereco(); // abrir direto, atualizar a página ou abrir em outra aba mantém o filtro do endereço
     // Gera as despesas recorrentes dos próximos 60 dias (sem duplicar) e registra na auditoria como "sistema".
     if (salvo) aplicar(auditar(salvo, gerarRecorrencias(salvo, HOJE), { porId: "sistema", em: agoraTexto() }));
     else if (!texto) gravar(atualRef.current);
     try { const a = localStorage.getItem("autogestao:ator:v1"); if (a) setAtores(JSON.parse(a)); } catch { /* sem ator salvo */ }
     setPronto(true);
-  }, [aplicar, gravar]);
+  }, [aplicar, gravar, lerEndereco]);
+  useEffect(() => {
+    const voltar = () => lerEndereco(true); // botões voltar e avançar do navegador
+    window.addEventListener("popstate", voltar);
+    return () => window.removeEventListener("popstate", voltar);
+  }, [lerEndereco]);
   // Sinal de que os dados salvos já carregaram e a tela já foi refeita com eles (usado pelos testes e2e).
   useEffect(() => { if (pronto) document.documentElement.dataset.pronto = "1"; }, [pronto]);
   // Outra aba do mesmo navegador gravou: esta passa a mostrar o mesmo.
@@ -100,11 +119,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem("autogestao:ator:v1", JSON.stringify(atores)); } catch { /* segue sem salvar */ }
   }, [atores, pronto]);
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
-  const [fichaAlunoId, setFichaAlunoId] = useState<string | null>(null);
-  const [intencao, setIntencao] = useState<string | null>(null);
-  const [destinoIntencao, setDestino] = useState("");
-  const [navegacao, setNavegacao] = useState(0);
-  const irCom = useCallback((i: string | null, destino: string) => { setIntencao(i); setDestino(destino); setNavegacao((n) => n + 1); }, []);
   const caminho = usePathname();
   // Sair de uma tela e voltar começa do zero: a ficha aberta e o rascunho de matrícula não "grudam" na navegação.
   const telaAtual = caminho.split("/")[2] ?? "";
@@ -156,7 +170,7 @@ export function useIrPara() {
   const { irCom } = useStore();
   const router = useRouter();
   const perfil = usePathname().split("/")[1];
-  return (slug: string, intencao?: string) => { irCom(intencao ?? null, slug); router.push(`/${perfil}/${slug}`); };
+  return (slug: string, intencao?: string) => { irCom(intencao ?? null, slug); router.push(`/${perfil}/${slug}${intencao ? `?ir=${encodeURIComponent(intencao)}` : ""}`); };
 }
 
 /** Abre a ficha completa de um aluno, de qualquer tela. */
@@ -165,7 +179,7 @@ export function useAbrirFicha() {
   const router = useRouter();
   const perfil = usePathname().split("/")[1];
   /** `aba` (opcional) abre a ficha já numa seção, ex.: "lancamentos" (Financeiro). */
-  return (alunoId: string, aba?: string) => { irCom(aba ? `ficha:${aba}` : null, "alunos"); setFichaAlunoId(alunoId); router.push(`/${perfil}/alunos`); };
+  return (alunoId: string, aba?: string) => { irCom(aba ? `ficha:${aba}` : null, "alunos"); setFichaAlunoId(alunoId); router.push(`/${perfil}/alunos?aluno=${encodeURIComponent(alunoId)}${aba ? `&ir=${encodeURIComponent(`ficha:${aba}`)}` : ""}`); };
 }
 
 export function useStore() {

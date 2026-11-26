@@ -1,4 +1,5 @@
 "use client";
+import { usePodeAbrir } from "@/components/navegacao";
 // Ficha da oportunidade: tudo da negociação num lugar só, com as ações feitas ali mesmo.
 import { useState } from "react";
 import { Mais } from "@/components/ui";
@@ -20,6 +21,7 @@ export function Ficha({ leadId, acaoInicial, orcInicial, onFechar, onRevisar, on
   const { state, run } = useStore();
   const u = useUsuarioAtual();
   const irPara = useIrPara();
+  const podeAbrir = usePodeAbrir();
   const lead = state.leads.find((l) => l.id === leadId);
   const [acao, setAcao] = useState<AcaoFicha>(acaoInicial);
   const [orcSel, setOrcSel] = useState(orcInicial);
@@ -44,7 +46,7 @@ export function Ficha({ leadId, acaoInicial, orcInicial, onFechar, onRevisar, on
   const naoFecha: Botao = { texto: "Não vai fechar", fazer: () => abrir("encerrar") };
   const quando = o.proximoContato ? (o.atrasada ? `atrasado desde ${dm(o.proximoContato)}` : o.paraHoje ? "para hoje" : `em ${dm(o.proximoContato)}`) : "sem data marcada";
   const agora: { titulo: string; texto: string; principal?: Botao; outros: Botao[] } =
-    o.etapa === "ganha" ? { titulo: "Venda fechada", texto: "Não há mais nada a fazer nesta negociação.", outros: [{ texto: "Ver em Autoria das vendas", fazer: () => irPara("vendas") }] }
+    o.etapa === "ganha" ? { titulo: "Venda fechada", texto: "Não há mais nada a fazer nesta negociação.", outros: podeAbrir("vendas") ? [{ texto: "Ver em Autoria das vendas", fazer: () => irPara("vendas") }] : [] }
     : !viva ? { titulo: "Negociação encerrada", texto: `Encerrada em ${dm(lead.desfecho?.em)}${lead.desfecho?.motivo ? `: ${lead.desfecho.motivo}` : ""}.`, principal: { texto: "Reabrir oportunidade", fazer: () => feito(run((s) => reabrirOportunidade(s, { leadId: lead.id, usuarioId: u.id, hoje: HOJE })), "Oportunidade reaberta, com o histórico preservado.") }, outros: [] }
     : !atual || atual.status === "recusado" || atual.status === "cancelado" ? { titulo: "Faça o orçamento", texto: `Retorno ${quando}.`, principal: { texto: "Fazer orçamento", fazer: () => onNovaProposta(lead.id) }, outros: [contato] }
     : atual.status === "indefinido" ? { titulo: "Diga em que pé está este orçamento", texto: "É um orçamento antigo: escolha a situação logo abaixo.", outros: [] }

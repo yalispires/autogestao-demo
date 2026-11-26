@@ -220,7 +220,8 @@ export function resumoBancas(s: State, o: { hoje: string; dias?: number; unidade
 export interface ResumoCaixasUnidade { caixas: number; comMovimentoHoje: number; envelopesPendentes: number; envelopesAtrasados: number; comDiferenca: number }
 export function resumoCaixasUnidade(s: State, o: { hoje: string; unidade?: string }): ResumoCaixasUnidade {
   const contas = s.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (!o.unidade || c.unidade === o.unidade));
-  const pend = envelopesPendentes(s, { hoje: o.hoje, dias: 30, unidades: o.unidade ? [o.unidade] : undefined });
+  const pend = envelopesPendentes(s, { hoje: o.hoje, dias: 60, // a mesma janela da tela de conferência
+    unidades: o.unidade ? [o.unidade] : undefined });
   return {
     caixas: contas.length, comMovimentoHoje: contas.filter((c) => diasComMovimento(s, c).has(o.hoje)).length, envelopesPendentes: pend.length,
     envelopesAtrasados: pend.filter((p) => !p.emAndamento && p.data < addDays(o.hoje, -2)).length,

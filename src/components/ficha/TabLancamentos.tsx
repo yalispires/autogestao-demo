@@ -108,7 +108,7 @@ export function TabLancamentos({ aluno, onIr }: { aluno: Aluno; onIr: (aba: "con
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { n: "Confissão de dívida", ic: "pen", on: confissao, off: vencidas.length === 0, dica: "Imprime o documento com as parcelas vencidas." },
-          { n: "Renegociar parcelas", ic: "receipt", on: () => irPara("financeiro"), off: !u.gerencia, dica: "Só gerente/gestor (tela Financeiro → A receber)." },
+          { n: "Renegociar parcelas", ic: "receipt", on: () => irPara("financeiro", "financeiro:receber:vencida:"), off: !u.gerencia, dica: "Só gerente/gestor (tela Financeiro → A receber)." },
           { n: "Enviar cobrança", ic: "message", on: () => window.open(`https://wa.me/55${fone}?text=${encodeURIComponent(cobranca)}`, "_blank", "noreferrer"), off: vencidas.length === 0, dica: "Abre o WhatsApp com a mensagem pronta (SMS ainda não existe)." },
           { n: "Contrato do aluno", ic: "file-signature", on: () => onIr("contratado"), off: false, dica: "Abre o contrato em Itens contratados." },
           { n: "Concluir processo", ic: "clipboard-check", on: () => { if (!matricula) return; const r = run((s) => concluirProcesso(s, matricula.id, HOJE)); setMsg({ t: r.ok ? "Processo concluído." : r.erro, ok: r.ok }); }, off: !matricula, dica: conclusao.ok ? "Tudo cumprido: pode concluir." : `Ainda falta: ${conclusao.faltam.join("; ")}` },

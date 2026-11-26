@@ -25,7 +25,10 @@ export function PainelPropostas({ perfil, unidade, periodo }: { perfil: "gestor"
   const ops = perfil === "atendente" ? visiveis.filter((o) => o.responsavelId === u.id || o.acompanhaId === u.id) : visiveis;
   const m = metricasComerciais(state, ops, per, HOJE);
   const de = (a: Atencao) => ops.filter((o) => casaAtencao(o, a));
-  const ir = (a: Atencao) => () => irPara("orcamentos", `orcamentos:atencao:${a}${unidade ? `:${unidade}` : ""}`);
+  const eu = perfil === "atendente" ? u.id : ""; // o recorte aberto é o mesmo que o número contou
+  const ir = (a: Atencao, pessoa = eu) => () => irPara("orcamentos", `orcamentos:atencao:${a}:${unidade ?? ""}:${pessoa}`);
+  const verAbertas = () => irPara("orcamentos", `orcamentos:abertas:${unidade ?? ""}:${eu}`);
+  const verRelatorios = () => irPara("orcamentos", `orcamentos:relatorios:${unidade ?? ""}:${eu}`);
   const abrir = (o: Oportunidade) => irPara("orcamentos", `orcamentos:ver:${o.lead.id}`);
   const central = <button type="button" className={linkCls} onClick={() => irPara("orcamentos")}>Abrir a Central de Propostas</button>;
 
@@ -37,10 +40,10 @@ export function PainelPropostas({ perfil, unidade, periodo }: { perfil: "gestor"
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           <Numero t="Retornos de hoje" v={String(de("hoje").length)} onClick={ir("hoje")} />
           <Numero t="Retornos atrasados" v={String(m.atrasadas.length)} alerta={m.atrasadas.length > 0} onClick={ir("atrasada")} />
-          <Numero t="Aguardando resposta" v={String(m.abertas.filter((o) => o.etapa === "aguardando_resposta").length)} onClick={() => irPara("orcamentos", "orcamentos:acompanhamento")} />
+          <Numero t="Aguardando resposta" v={String(m.abertas.filter((o) => o.etapa === "aguardando_resposta").length)} onClick={() => irPara("orcamentos", `orcamentos:etapa:aguardando_resposta:${unidade ?? ""}:${eu}`)} />
           <Numero t="Aprovadas sem venda" v={String(m.aprovadas.length)} nota={brl(m.aprovadoSemVendaCents)} alerta={m.aprovadas.length > 0} onClick={ir("aprovada")} />
-          <Numero t="Minhas vendas de propostas" v={String(minhas.length)} nota={brl(minhas.reduce((a, c) => a + c.valorCents, 0))} onClick={() => irPara("orcamentos", "orcamentos:relatorios")} />
-          <Numero t="Minha conversão" v={pct(m.conversaoPct)} nota={`${m.convCoorte.length} de ${m.coorte.length} no mês`} onClick={() => irPara("orcamentos", "orcamentos:relatorios")} />
+          <Numero t="Minhas vendas de propostas" v={String(minhas.length)} nota={brl(minhas.reduce((a, c) => a + c.valorCents, 0))} onClick={verRelatorios} />
+          <Numero t="Minha conversão" v={pct(m.conversaoPct)} nota={`${m.convCoorte.length} de ${m.coorte.length} no mês`} onClick={verRelatorios} />
         </ul>
         <h3 className="mb-1 mt-3 text-sm font-semibold text-slate-900">Próximas ações</h3>
         <ListaCurta itens={proximas} inicial={4} passo={6} vazio="Nenhum retorno marcado." render={(o) => <LinhaItem key={o.lead.id} rotulo={`${o.lead.nome}. Abrir a negociação`} onClick={() => abrir(o)} principal={o.lead.nome} secundario={`${o.etapa === "aprovada" ? "Converter em venda" : o.lead.proximaAcao ?? "Retornar contato"} · ${NOME_ETAPA[o.etapa]}`} direita={<span className={`text-xs font-semibold ${o.atrasada ? "text-red-700" : "text-slate-600"}`}>{o.paraHoje ? "hoje" : o.atrasada ? `atrasado ${dmCurto(o.proximoContato)}` : dmCurto(o.proximoContato)}</span>} />} />
@@ -54,20 +57,20 @@ export function PainelPropostas({ perfil, unidade, periodo }: { perfil: "gestor"
   return (
     <Secao id="p-propostas" titulo={perfil === "gestor" ? "Propostas e oportunidades" : "Propostas da unidade"} sub={`Vendas e conversão em ${per.rotulo}; o restante é a posição de hoje`} acao={central}>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        <Numero t="Em aberto" v={String(m.abertas.length)} nota={`${brl(m.potencialCents)} em potencial`} onClick={() => irPara("orcamentos", "orcamentos:acompanhamento")} />
+        <Numero t="Em aberto" v={String(m.abertas.length)} nota={`${brl(m.potencialCents)} em potencial`} onClick={verAbertas} />
         <Numero t="Aprovadas sem venda" v={String(m.aprovadas.length)} nota={brl(m.aprovadoSemVendaCents)} alerta={m.aprovadas.length > 0} onClick={ir("aprovada")} />
         <Numero t="Retornos atrasados" v={String(m.atrasadas.length)} alerta={m.atrasadas.length > 0} onClick={ir("atrasada")} />
         {perfil === "gestor"
-          ? <Numero t="Vendas de propostas" v={String(m.doPeriodo.length)} nota={brl(m.vendidoCents)} onClick={() => irPara("orcamentos", "orcamentos:relatorios")} />
+          ? <Numero t="Vendas de propostas" v={String(m.doPeriodo.length)} nota={brl(m.vendidoCents)} onClick={verRelatorios} />
           : <Numero t={NOME_ATENCAO.sem_responsavel} v={String(de("sem_responsavel").length)} alerta={de("sem_responsavel").length > 0} onClick={ir("sem_responsavel")} />}
         <Numero t="Paradas" v={String(de("parada").length)} nota="podem estar esquecidas" onClick={ir("parada")} />
-        <Numero t="Conversão da coorte" v={pct(m.conversaoPct)} nota={`${m.convCoorte.length} de ${m.coorte.length}`} onClick={() => irPara("orcamentos", "orcamentos:relatorios")} />
+        <Numero t="Conversão da coorte" v={pct(m.conversaoPct)} nota={`${m.convCoorte.length} de ${m.coorte.length}`} onClick={verRelatorios} />
       </ul>
       <div className="mt-3">
         <h3 className="mb-2 text-sm font-semibold text-slate-900">{perfil === "gestor" ? "Motivos de perda no período" : "Retornos atrasados por pessoa"}</h3>
         {perfil === "gestor"
           ? motivos.length ? <BarrasCor itens={motivos.map((x, i) => ({ id: x.motivo, cor: (["vermelho", "ambar", "violeta", "cinza"] as const)[i], rotulo: x.motivo, valor: String(x.qtd), pct: (x.qtd / max) * 100 }))} /> : <Vazio>Nenhuma perda registrada no período.</Vazio>
-          : porPessoa.length ? <BarrasCor itens={porPessoa.map((x) => ({ id: x.id, cor: "vermelho" as const, rotulo: nomeCurto(state, x.id), valor: String(x.l.length), pct: (x.l.length / max) * 100, onClick: ir("atrasada"), ariaLabel: `${nomeCurto(state, x.id)}: ${x.l.length} retorno(s) atrasado(s)` }))} /> : <Vazio>Ninguém com retorno atrasado.</Vazio>}
+          : porPessoa.length ? <BarrasCor itens={porPessoa.map((x) => ({ id: x.id, cor: "vermelho" as const, rotulo: nomeCurto(state, x.id), valor: String(x.l.length), pct: (x.l.length / max) * 100, onClick: ir("atrasada", x.id), ariaLabel: `${nomeCurto(state, x.id)}: ${x.l.length} retorno(s) atrasado(s)` }))} /> : <Vazio>Ninguém com retorno atrasado.</Vazio>}
       </div>
     </Secao>
   );

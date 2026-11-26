@@ -1,4 +1,6 @@
 "use client";
+import { usePodeAbrir } from "@/components/navegacao";
+import { lerFiltro } from "@/lib/destinos";
 import { useEffect, useMemo, useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Chips, PageHeader } from "@/components/ui";
@@ -16,12 +18,13 @@ const BLOCOS: { id: BlocoPainel; titulo: string; icone: string }[] = [
   { id: "pedagogico", titulo: "Pedagógico", icone: "graduation-cap" }, { id: "operacional", titulo: "Operacional", icone: "car" },
 ];
 /** Para onde ir a partir de cada indicador (tela onde se age sobre os registros). */
-const DESTINO: Record<string, { slug: string; label: string }> = {
+const DESTINO: Record<string, { slug: string; label: string; intencao?: (unidade: string) => string }> = {
   vendas: { slug: "vendas", label: "Abrir vendas" }, recebimentos: { slug: "financeiro", label: "Abrir financeiro" }, despesas_pagas: { slug: "financeiro", label: "Abrir financeiro" },
-  saldo: { slug: "financeiro", label: "Abrir financeiro" }, receber_vencido: { slug: "financeiro", label: "Cobrar no financeiro" }, pagar_7d: { slug: "financeiro", label: "Pagar no financeiro" },
-  matriculas: { slug: "alunos", label: "Abrir alunos" }, conversao: { slug: "orcamentos", label: "Abrir orçamentos" }, aprov_teorica: { slug: "exames", label: "Abrir exames" },
-  aprov_pratica: { slug: "exames", label: "Abrir exames" }, parados: { slug: "agenda", label: "Marcar aulas" }, ocupacao_frota: { slug: "agenda", label: "Abrir agenda" },
+  saldo: { slug: "financeiro", label: "Abrir financeiro" }, receber_vencido: { slug: "financeiro", label: "Cobrar no financeiro", intencao: (u) => `financeiro:receber:vencida:${u}` }, pagar_7d: { slug: "financeiro", label: "Pagar no financeiro", intencao: (u) => `financeiro:pagar:contas:${u}` },
+  matriculas: { slug: "alunos", label: "Abrir alunos" }, conversao: { slug: "orcamentos", label: "Abrir a Central", intencao: (u) => `orcamentos:relatorios:${u}` }, aprov_teorica: { slug: "exames", label: "Abrir resultados", intencao: (u) => `exames:resultados:${u}` },
+  aprov_pratica: { slug: "exames", label: "Abrir resultados", intencao: (u) => `exames:resultados:${u}` }, parados: { slug: "pedagogico", label: "Ver alunos parados" }, ocupacao_frota: { slug: "agenda", label: "Abrir agenda" },
 };
+const ABA_DA_FICHA: Record<string, string> = { receber_vencido: "lancamentos", aprov_teorica: "exames", aprov_pratica: "exames", parados: "pratica" };
 export const fmt = (r: ResultadoIndicador, v: Valor) => v.tipo !== "ok" ? "—" : r.def.medida === "brl" ? brl(v.valor) : r.def.medida === "pct" ? `${String(v.valor).replace(".", ",")}%` : String(v.valor);
 const dma = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
 
@@ -46,7 +49,8 @@ function Cartao({ r, onAbrir }: { r: ResultadoIndicador; onAbrir: () => void }) 
   );
 }
 
-export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, onFechar }: { r: ResultadoIndicador; rotuloPeriodo: string; rotuloAnterior: string; onFechar: () => void }) {
+export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, unidade = "", onFechar }: { r: ResultadoIndicador; rotuloPeriodo: string; rotuloAnterior: string; unidade?: string; onFechar: () => void }) {
+  const podeAbrir = usePodeAbrir();
   const abrirFicha = useAbrirFicha();
   const irPara = useIrPara();
   const [limite, setLimite] = useState(40);
@@ -73,7 +77,7 @@ export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, onFechar }: { r: Res
             {r.def.limitacao && <p className="mt-1 text-slate-500">{r.def.limitacao}</p>}
           </details>
           {r.aviso && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{r.aviso}</p>}
-          {destino && <button className={btn2Cls} onClick={() => irPara(destino.slug)}>{destino.label} →</button>}
+          {destino && podeAbrir(destino.slug) && <button className={btn2Cls} onClick={() => irPara(destino.slug, destino.intencao?.(unidade))}>{destino.label}</button>}
           {r.registros.length === 0 ? <p className="text-sm text-slate-500">Nenhum registro neste período.</p> : (
             <ul className="divide-y divide-slate-100">
               {r.registros.slice(0, limite).map((x) => (
@@ -85,7 +89,7 @@ export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, onFechar }: { r: Res
                   <div className="flex shrink-0 items-center gap-2">
                     {x.selo && <Badge tom={x.selo.tom}>{x.selo.texto}</Badge>}
                     {valorReg(x.valor) && <strong className="tabular-nums">{valorReg(x.valor)}</strong>}
-                    {x.alunoId && <button className={`${btn2Cls} !px-2.5 !py-1 text-xs`} onClick={() => abrirFicha(x.alunoId!)}>Ficha</button>}
+                    {x.alunoId && podeAbrir("alunos") && <button className={`${btn2Cls} !px-2.5 !py-1 text-xs`} onClick={() => abrirFicha(x.alunoId!, ABA_DA_FICHA[r.def.id])}>Ficha</button>}
                   </div>
                 </li>
               ))}
@@ -104,12 +108,14 @@ const pctTxt = (n: number | null) => (n === null ? "sem provas" : `${String(n).r
 const hh = (h: number) => `${String(h).padStart(2, "0")}h`;
 
 export function PainelGestorView() {
+  const podeAbrir = usePodeAbrir();
   const { state } = useStore();
   const u = useUsuarioAtual();
   const irPara = useIrPara();
-  const [per, setPer] = useState<PeriodoId>("mes");
-  const [pers, setPers] = useState({ de: addDays(HOJE, -30), ate: HOJE });
-  const [unidadeSel, setUnidade] = useState("");
+  const veio = lerFiltro(useStore().intencao);
+  const [per, setPer] = useState<PeriodoId>(() => (PERIODOS.some((x) => x.id === veio?.per) ? (veio!.per as PeriodoId) : "mes"));
+  const [pers, setPers] = useState(() => ({ de: veio?.de || addDays(HOJE, -30), ate: veio?.ate || HOJE }));
+  const [unidadeSel, setUnidade] = useState(() => veio?.unidade ?? "");
   const esc = useEscopoUnidade(unidadeSel);
   const unidade = esc.efetiva;
   const [aberto, setAberto] = useState<string | null>(null);
@@ -173,7 +179,7 @@ export function PainelGestorView() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {principais.map((r) => <Cartao key={r.def.id} r={r} onAbrir={() => setAberto(r.def.id)} />)}
         </div>
-        {u.pode("fluxo_caixa") && <p className="text-sm text-slate-600">O detalhe do dinheiro (entradas, saídas e projeção) está no <button type="button" className="font-semibold text-orange-700 underline-offset-2 hover:underline" onClick={() => irPara("financeiro", "financeiro:fluxo")}>Fluxo de caixa</button>.</p>}
+        {u.pode("fluxo_caixa") && podeAbrir("financeiro") && <p className="text-sm text-slate-600">O detalhe do dinheiro (entradas, saídas e projeção) está no <button type="button" className="font-semibold text-orange-700 underline-offset-2 hover:underline" onClick={() => irPara("financeiro", "financeiro:fluxo")}>Fluxo de caixa</button>.</p>}
       </section>
 
       <section aria-label="Evolução" className="space-y-3">
@@ -222,7 +228,7 @@ export function PainelGestorView() {
         })}
       </section>
 
-      {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
+      {sel && <Detalhe r={sel} unidade={unidade} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>
   );
 }

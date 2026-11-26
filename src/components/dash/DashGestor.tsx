@@ -1,4 +1,5 @@
 "use client";
+import { comFiltro } from "@/lib/destinos";
 import { useState } from "react";
 import { Chips } from "@/components/ui";
 import { Dinheiro } from "@/components/Dinheiro";
@@ -22,7 +23,7 @@ import { GraficoFinanceiro } from "./GraficoFinanceiro";
 
 const CORES_SERIE: Cor[] = ["laranja", "azul", "verde", "violeta", "ambar", "ciano"];
 const CORES_FUNIL: Cor[] = ["ciano", "azul", "laranja", "ambar", "verde"];
-const DESTINO_ALERTA: Record<string, [string, string]> = { receber_vencido: ["financeiro", "Cobrar"], pagar_7d: ["financeiro", "Ver contas"], parados: ["pedagogico", "Ver alunos"] };
+const DESTINO_ALERTA: Record<string, [string, string, (u: string) => string]> = { receber_vencido: ["financeiro", "Cobrar", (u) => `financeiro:receber:vencida:${u}`], pagar_7d: ["financeiro", "Ver contas", (u) => `financeiro:pagar:contas:${u}`], parados: ["pedagogico", "Ver alunos", (u) => comFiltro("mes", u)] };
 const SUBTITULO_META = (mes: string) => { const m = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+mes.slice(5, 7) - 1]; return `${m} de ${mes.slice(0, 4)}`; };
 
 function MetaComercial({ unidade }: { unidade?: string }) {
@@ -79,7 +80,7 @@ function Comparativo({ per, unidades }: { per: ReturnType<typeof useFiltroPeriod
       <div className="mb-3"><Chips small label="Indicador" value={metrica} onChange={setMetrica} options={METRICAS_UNIDADE.map((m) => ({ id: m.id, label: m.nome }))} /></div>
       <BarrasCor itens={linhas.map((l, n) => {
         const v = l.valores[metrica];
-        return { id: l.unidade, cor: CORES_SERIE[n % CORES_SERIE.length], rotulo: l.nome, valor: mostra(v), pct: v === null ? 0 : (v / max) * 100, sub: melhor === l.unidade && linhas.length > 1 ? "Melhor resultado neste indicador" : undefined, onClick: () => irPara("indicadores"), ariaLabel: `${l.nome}: ${mostra(v)}. Abrir análise` };
+        return { id: l.unidade, cor: CORES_SERIE[n % CORES_SERIE.length], rotulo: l.nome, valor: mostra(v), pct: v === null ? 0 : (v / max) * 100, sub: melhor === l.unidade && linhas.length > 1 ? "Melhor resultado neste indicador" : undefined, onClick: () => irPara("indicadores", comFiltro(per.id, l.unidade, per.de, per.ate)), ariaLabel: `${l.nome}: ${mostra(v)}. Abrir análise` };
       })} />
       {def.medida === "pct" && <p className="mt-2 text-xs text-slate-500">Cada percentual usa os números da própria unidade; não é média entre unidades.</p>}
     </div>
@@ -112,6 +113,7 @@ export function DashGestor() {
   const u = useUsuarioAtual();
   const { p, unidade, barra } = useFiltroPeriodo("mes", "", true);
   const ant = periodoAnterior(p);
+  const filtroAtual = comFiltro(p.id, unidade, p.de, p.ate);
   const [aberto, setAberto] = useState<string | null>(null);
   const unidades = (unidade ? [unidade] : undefined);
   const res = calcularPainel(state, p, { hoje: HOJE, unidade });
@@ -162,7 +164,7 @@ export function DashGestor() {
       </Secao>
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
-        <Secao id="g-funil" titulo="Funil de vendas" sub="Do interessado até a venda, no período" className="order-2 xl:order-1 xl:col-span-3" acao={<button type="button" className={link} onClick={() => irPara("comercial")}>Detalhes</button>}>
+        <Secao id="g-funil" titulo="Funil de vendas" sub="Do interessado até a venda, no período" className="order-2 xl:order-1 xl:col-span-3" acao={<button type="button" className={link} onClick={() => irPara("comercial", filtroAtual)}>Detalhes</button>}>
           <BarrasCor itens={funil.passos.map((x, n) => ({ id: x.id, cor: CORES_FUNIL[n % CORES_FUNIL.length], rotulo: x.rotulo, meio: x.pctDoAnterior === null ? undefined : pctTxt(x.pctDoAnterior), valor: String(x.valor), pct: (x.valor / maxFunil) * 100 }))} />
           <p className="mt-auto rounded-lg bg-slate-50 px-3 py-2 text-center text-sm font-semibold text-emerald-700">{funil.conversaoOrcamentos === null ? "Sem orçamentos no período" : `${pctTxt(funil.conversaoOrcamentos)} dos orçamentos viraram venda`}</p>
           <p className="mt-2 text-xs text-slate-500">A porcentagem cinza é em relação à etapa anterior.</p>
@@ -178,19 +180,19 @@ export function DashGestor() {
         <FaixaMetricas colunas="lg:grid-cols-4">
           {kpi("matriculas", "azul", "users")}
           {kpi("conversao", "laranja", "users", { pct: valorPct("conversao"), legenda: "" })}
-          <Metrica rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => irPara("comercial")} rotuloAbrir="Abrir o comercial" />
+          <Metrica rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => irPara("comercial", filtroAtual)} rotuloAbrir="Abrir o comercial" />
           {kpi("ocupacao_frota", "ciano", "calendar", { pct: valorPct("ocupacao_frota"), legenda: "dos horários usados" })}
           {kpi("aprov_teorica", "violeta", "clipboard-check", { pct: valorPct("aprov_teorica"), legenda: "" })}
           {kpi("aprov_pratica", "verde", "clipboard-check", { pct: valorPct("aprov_pratica"), legenda: "" })}
           {kpi("parados", "ambar", "users")}
-          <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => irPara("pedagogico")} rotuloAbrir="Abrir o pedagógico" />
+          <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => irPara("pedagogico", filtroAtual)} rotuloAbrir="Abrir o pedagógico" />
         </FaixaMetricas>
       </Secao>
 
       <PainelPropostas perfil="gestor" unidade={unidade || undefined} periodo={p} />
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
-        <Secao id="g-equipe" titulo="Vendas por responsável" sub="O crédito vai para quem conduziu a negociação" className="lg:col-span-2 xl:col-span-5" acao={<button type="button" className={link} onClick={() => irPara("comercial")}>Ver comercial</button>}>
+        <Secao id="g-equipe" titulo="Vendas por responsável" sub="O crédito vai para quem conduziu a negociação" className="lg:col-span-2 xl:col-span-5" acao={<button type="button" className={link} onClick={() => irPara("comercial", filtroAtual)}>Ver comercial</button>}>
           {equipe.length === 0 ? <Vazio>Nenhuma venda ou orçamento no período.</Vazio> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-sm">
@@ -221,7 +223,7 @@ export function DashGestor() {
         </Secao>
         <Secao id="g-alertas" titulo="Alertas" className="xl:col-span-3">
           <ul>
-            {alertas.map((a) => <Alerta key={a.id} tom={a.tom} titulo={a.texto} acao={DESTINO_ALERTA[a.id]?.[1]} onAcao={() => irPara(DESTINO_ALERTA[a.id]?.[0] ?? "indicadores")} />)}
+            {alertas.map((a) => <Alerta key={a.id} tom={a.tom} titulo={a.texto} acao={DESTINO_ALERTA[a.id]?.[1]} onAcao={() => irPara(DESTINO_ALERTA[a.id]?.[0] ?? "indicadores", DESTINO_ALERTA[a.id]?.[2](unidade ?? ""))} />)}
             {projNegativa && <Alerta tom="alta" titulo={`Saldo previsto negativo em ${dm(projNegativa)}`} detalhe="Fluxo projetado de 30 dias, cenário base." acao="Ver fluxo" onAcao={() => irPara("financeiro", "financeiro:fluxo")} />}
             {caixas.envelopesAtrasados > 0 && <Alerta tom="media" titulo={`${caixas.envelopesAtrasados} envelope(s) esperando conferência há mais de 2 dias`} acao="Conferir" onAcao={() => irPara("conferencia")} />}
             {caixas.comDiferenca > 0 && <Alerta tom="media" titulo={`${caixas.comDiferenca} caixa(s) com diferença nos últimos 14 dias`} acao="Ver" onAcao={() => irPara("conferencia")} />}
@@ -242,7 +244,7 @@ export function DashGestor() {
         { rotulo: "Saldo previsto em 30 dias", valor: brl(proj30.saldoFinal), tom: proj30.saldoFinal < 0 ? "alerta" : "ok" },
       ]} />
 
-      {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
+      {sel && <Detalhe r={sel} unidade={unidade ?? ""} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>
   );
 }

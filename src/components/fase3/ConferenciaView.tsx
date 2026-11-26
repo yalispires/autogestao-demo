@@ -1,4 +1,5 @@
 "use client";
+import { parteDe } from "@/lib/destinos";
 import { useMemo, useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Card, Chips, PageHeader } from "@/components/ui";
@@ -72,7 +73,8 @@ const CELULA: Record<SituacaoEnvelope, { rotulo: string; cls: string }> = {
 export function ConferenciaView() {
   const { state } = useStore();
   const u = useUsuarioAtual();
-  const [unidadeSel, setUnidade] = useState("");
+  const { intencao: pedido } = useStore();
+  const [unidadeSel, setUnidade] = useState(() => parteDe(pedido, "conferencia", 0));
   const esc = useEscopoUnidade(unidadeSel);
   const unidades = useMemo(() => (esc.efetiva ? [esc.efetiva] : undefined), [esc.efetiva]);
   const [mes, setMes] = useState(HOJE.slice(0, 7));

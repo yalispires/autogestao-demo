@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { useAbrirPendencia } from "@/components/navegacao";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Abas, Badge, Card, Chips, Mais, PageHeader, Secao } from "@/components/ui";
@@ -36,7 +36,7 @@ export function PendenciasView() {
   const abrirFicha = useAbrirFicha();
   const irPara = useIrPara();
   const [escopo, setEscopo] = useState<"minhas" | "todas">(u.gerencia ? "todas" : "minhas");
-  const [prio, setPrio] = useState("");
+  const [prio, setPrio] = useState(() => (intencao?.startsWith("pendencias:urgentes") ? "alta" : ""));
   const [tipo, setTipo] = useState<"" | "auto" | "manual">("");
   const [foco, setFoco] = useState<"" | "vencidas" | "andamento">("");
   const [q, setQ] = useState("");
@@ -49,6 +49,8 @@ export function PendenciasView() {
   const [dias, setDias] = useState("3");
   const [nota, setNota] = useState("");
 
+  const abrirPendencia = useAbrirPendencia();
+  const [porGrupo, setPorGrupo] = useState<Record<string, number>>({});
   const todas = todasPendencias(state, HOJE);
   const minhas = todas.filter((p) => p.responsavelId === u.id);
   const escopoLista = escopo === "minhas" || !u.gerencia ? minhas : todas;
@@ -123,7 +125,7 @@ export function PendenciasView() {
               ? <button className={btnCls} onClick={() => abrirFicha(x.alunoId!, x.tipo === "cobranca" ? "lancamentos" : undefined)}>{x.tipo === "cobranca" ? "Abrir parcelas do aluno" : "Abrir ficha do aluno"} <Icone nome="send" className="h-4 w-4" /></button>
               : x.tipo === "contrato" ? <button className={btnCls} onClick={() => irPara("contratos", `contrato:${x.id.slice("auto:contrato:".length)}`)}>Abrir contrato do aluno <Icone nome="send" className="h-4 w-4" /></button>
               : x.tipo === "orc" && x.leadId ? <button className={btnCls} onClick={() => irPara("orcamentos", `orcamentos:ver:${x.leadId}`)}>Abrir a negociação <Icone nome="send" className="h-4 w-4" /></button>
-              : x.modulo && <Link className={btnCls} href={`/${u.perfil}/${x.modulo}`}>Resolver <Icone nome="send" className="h-4 w-4" /></Link>}
+              : x.modulo && abrirPendencia.pode(x) && <button type="button" className={btnCls} onClick={() => abrirPendencia.abrir(x)}>Resolver <Icone nome="send" className="h-4 w-4" /></button>}
             {x.tipo === "cobranca" && zap(a?.telefone) && <a className={btn2Cls} href={zap(a?.telefone)} target="_blank" rel="noreferrer"><Icone nome="message" className="h-4 w-4" /> WhatsApp</a>}
             {x.tipo && ESPERAVEIS.includes(x.tipo) && <button className={btn2Cls} onClick={() => alternar(x.id, "aguardar")}>{x.tipo === "cobranca" ? "Já cobrei — aguardar retorno" : "Já avisei — aguardar retorno"}</button>}
           </>)}
@@ -198,7 +200,8 @@ export function PendenciasView() {
       {grupos.filter((g) => g.itens.length > 0).map((g) => (
         <section key={g.id} aria-label={g.titulo}>
           <h2 className={`mb-2 text-xs font-bold uppercase tracking-[0.14em] ${g.cor}`}>{g.titulo} ({g.itens.length})</h2>
-          <ul className="space-y-2.5">{g.itens.slice(0, 50).map(linha)}</ul>
+          <ul className="space-y-2.5">{g.itens.slice(0, porGrupo[g.id] ?? 50).map(linha)}</ul>
+          {g.itens.length > (porGrupo[g.id] ?? 50) && <button type="button" className="mt-2 text-sm font-semibold text-orange-700 underline-offset-4 hover:underline" onClick={() => setPorGrupo({ ...porGrupo, [g.id]: (porGrupo[g.id] ?? 50) + 50 })}>Ver mais {Math.min(50, g.itens.length - (porGrupo[g.id] ?? 50))}</button>}
         </section>
       ))}
       {aguardando.length > 0 && (

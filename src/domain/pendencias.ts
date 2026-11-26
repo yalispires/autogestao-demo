@@ -49,7 +49,7 @@ export function pendenciasAutomaticas(s: State, hoje: string): Pendencia[] {
   for (const m of s.fin.movimentos) {
     if (m.confirmado || m.rejeitado || m.tipo !== "entrada") continue;
     const rb = s.fin.recebiveis.find((x) => x.id === m.recebivelId);
-    add({ id: `auto:confirma:${m.id}`, titulo: "Confirmar recebimento", descricao: `${m.descricao}`, alunoId: rb?.alunoId, unidade: m.unidade, responsavelId: gerenteAtivo(s).id, prazo: addDays(m.data, 1), prioridade: "media", modulo: "financeiro" });
+    add({ id: `auto:confirma:${m.id}`, titulo: "Confirmar recebimento", descricao: `${m.descricao}`, alunoId: rb?.alunoId, unidade: m.unidade, responsavelId: gerenteAtivo(s).id, prazo: addDays(m.data, 1), prioridade: "media", modulo: "caixa" });
   }
   for (const c of s.fin.contratos) {
     if (c.assinatura === "assinado") continue;

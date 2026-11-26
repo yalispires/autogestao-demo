@@ -1,4 +1,5 @@
 "use client";
+import { parteDe } from "@/lib/destinos";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips } from "@/components/ui";
@@ -25,7 +26,7 @@ function TelaDoCaixa({ avisoInicial, onRecarregar }: { avisoInicial: string; onR
   const u = useUsuarioAtual();
   const caixas = state.fin.contas.filter((c) => c.tipo === "caixa" && c.ativa !== false && (u.gerencia || c.donoId === u.id));
   // O caixa escolhido vale só se ainda existir nesta lista (os dados salvos carregam depois da primeira tela).
-  const [caixaSel, setCaixaId] = useState("");
+  const [caixaSel, setCaixaId] = useState(() => (parteDe(intencao, "caixa", 0) === "conta" ? parteDe(intencao, "caixa", 1) : ""));
   const caixaId = caixas.find((c) => c.id === caixaSel)?.id ?? caixas.find((c) => c.donoId === u.id)?.id ?? caixas[0]?.id ?? "";
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: avisoInicial, ok: !!avisoInicial });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });

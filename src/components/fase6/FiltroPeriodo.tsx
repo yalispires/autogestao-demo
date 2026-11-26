@@ -1,18 +1,27 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chips } from "@/components/ui";
 import { PERIODOS, periodo, type Periodo, type PeriodoId } from "@/domain/indicadores";
 import { HOJE } from "@/domain/relogio";
 import { addDays } from "@/lib/money";
-import { inputCls } from "@/components/fase2/store";
+import { inputCls, useStore } from "@/components/fase2/store";
+import { comFiltro, guardarFiltro, lerFiltro } from "@/lib/destinos";
 import { useEscopoUnidade } from "@/components/fase3/shared";
 
 /** Filtros de período e unidade (os mesmos do painel do gestor), respeitando as unidades que a pessoa pode ver. */
 export function useFiltroPeriodo(inicial: PeriodoId = "mes", unidadeInicial = "", compacta = false) {
-  const [per, setPer] = useState<PeriodoId>(inicial);
-  const [pers, setPers] = useState({ de: addDays(HOJE, -30), ate: HOJE });
-  const [unidadeSel, setUnidade] = useState(unidadeInicial);
+  const veio = lerFiltro(useStore().intencao);
+  const [per, setPer] = useState<PeriodoId>(() => (PERIODOS.some((x) => x.id === veio?.per) ? (veio!.per as PeriodoId) : inicial));
+  const [pers, setPers] = useState(() => ({ de: veio?.de || addDays(HOJE, -30), ate: veio?.ate || HOJE }));
+  const [unidadeSel, setUnidade] = useState(() => veio?.unidade ?? unidadeInicial);
   const esc = useEscopoUnidade(unidadeSel);
+  const inicio = useRef(`${per}|${unidadeSel}|${pers.de}|${pers.ate}`);
+  useEffect(() => {
+    const agora = `${per}|${unidadeSel}|${pers.de}|${pers.ate}`;
+    if (agora === inicio.current) return; // só depois que a pessoa mexer no filtro
+    inicio.current = "";
+    guardarFiltro(comFiltro(per, unidadeSel, pers.de, pers.ate));
+  }, [per, unidadeSel, pers]);
   const p: Periodo = useMemo(() => periodo(per, HOJE, pers), [per, pers]);
   const unidade = esc.efetiva;
   const datas = per === "personalizado" && (<>

@@ -137,7 +137,7 @@ export const INDICADORES: DefinicaoIndicador[] = [
     formula: "Quantidade de matrículas completas feitas no período. Venda rápida (aula extra, simulado, renovação) não conta como matrícula." },
   { id: "conversao", nome: "Conversão de oportunidades", bloco: "comercial", medida: "pct", sentido: "maior_melhor", usoPeriodo: "coorte", aceitaUnidade: true,
     origem: "Central de Propostas: cada negociação de um interessado é uma oportunidade, com todas as suas propostas e versões.",
-    formula: "Orçamentos criados no período que viraram venda ÷ orçamentos criados no período que foram enviados ou aprovados (rascunho não conta) × 100. Mede a turma de orçamentos do período, mesmo que a venda saia depois." },
+    formula: "Oportunidades criadas no período que já viraram venda ÷ oportunidades criadas no período × 100. Mede a turma do período, mesmo que a venda saia depois; em período recente parte ainda pode fechar." },
   { id: "aprov_teorica", nome: "Aprovação teórica na 1ª tentativa", bloco: "pedagogico", medida: "pct", sentido: "maior_melhor", usoPeriodo: "soma", aceitaUnidade: true,
     origem: "Exames teóricos com resultado lançado.",
     formula: "Alunos aprovados na 1ª tentativa teórica ÷ alunos que fizeram a 1ª tentativa no período × 100. A 1ª tentativa é o primeiro exame teórico do aluno com resultado apto ou inapto; ausência não conta como tentativa nem como reprovação." },

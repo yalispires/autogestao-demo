@@ -1,4 +1,6 @@
 "use client";
+import { useAbrirPendencia } from "@/components/navegacao";
+import { podeVer } from "@/domain/propostas";
 import { useState } from "react";
 import { BotaoEncaixe } from "./Encaixe";
 import { Chips } from "@/components/ui";
@@ -40,7 +42,7 @@ export function DashAtendente() {
   const minhas = todasPendencias(state, HOJE).filter((p) => p.responsavelId === u.id);
   const lista = minhas.filter((p) => casa(filtro, p));
   const paraAgendar = alunosParaAgendar(state, { hoje: HOJE, unidade });
-  const retornos = minhas.filter((p) => p.tipo === "lead").length;
+  const retornos = minhas.filter((p) => casa("comercial", p)).length; // o mesmo critério da lista que o cartão abre
   const atrasadas = minhas.filter((p) => p.prazo < HOJE).length;
   const docs = minhas.filter((p) => areaDaPendencia(p) === "Documentação").length;
   const abertos = state.fin.recebiveis.filter((r) => !r.substituidoPor && !r.cancelado && abertoRecebivel(r) > 0 && (!unidade || r.unidade === unidade));
@@ -51,7 +53,7 @@ export function DashAtendente() {
     ...aulasHoje.map((a) => ({ k: `a${a.id}`, hora: a.hora, tipo: a.status === "realizada" ? "Aula feita" : a.status === "falta" ? "Falta" : "Aula", aluno: a.alunoId, det: `${nomeFunc(a.instrutorId)} · ${a.cidade}` })),
     ...examesHoje.map((e) => ({ k: `e${e.id}`, hora: e.hora, tipo: "Exame", aluno: e.alunoId, det: `${e.tipo} · ${e.cidade}` })),
   ].sort((a, b) => a.hora.localeCompare(b.hora));
-  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "negociacao" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade));
+  const orcAbertos = state.orcamentos.filter((o) => state.leads.some((l) => l.id === o.leadId && podeVer(state, u.id, l)) && (o.status === "rascunho" || o.status === "enviado" || o.status === "negociacao" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade));
   const valorOrc = (o: (typeof orcAbertos)[number]) => { const v = o.versoes[o.versoes.length - 1]; return calcularOrcamento(state, v.itens, v.descontoCents, v.entradaCents, v.parcelas, state.funcionarios.find((x) => x.id === o.responsavelId)?.cargo ?? "atendente").total; };
   const semPagamento = state.vendas.filter((v) => v.pagamentoPendente && (!unidade || v.unidade === unidade));
   const bancas = resumoBancas(state, { hoje: HOJE, dias: 14, unidade });
@@ -65,7 +67,7 @@ export function DashAtendente() {
   const nome = eu?.nome.split(" ")[0] ?? "";
   const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const irLista = (f: Filtro) => () => { setFiltro(f); document.getElementById("a-trabalho")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const abrirTarefa = (p: Pendencia) => (p.alunoId ? abrirFicha(p.alunoId, p.tipo === "cobranca" ? "lancamentos" : undefined) : p.leadId ? irPara("orcamentos", `orcamentos:lead:${p.leadId}`) : irPara(p.modulo ?? "pendencias"));
+  const abrirTarefa = useAbrirPendencia().abrir;
 
   return (
     <div className="space-y-6">
@@ -73,7 +75,7 @@ export function DashAtendente() {
 
       <Secao id="a-atividades" titulo="Minhas atividades" solta>
         <FaixaMetricas colunas="lg:grid-cols-3 xl:grid-cols-5">
-          <Metrica rotulo="Retornos comerciais" cor="laranja" icone="users" valor={String(retornos)} nota={retornos ? "interessados para chamar" : "nenhum agora"} onAbrir={irLista("comercial")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Retornos comerciais" cor="laranja" icone="users" valor={String(retornos)} nota={retornos ? "tarefas comerciais suas" : "nenhum agora"} onAbrir={irLista("comercial")} rotuloAbrir="Ver a lista" />
           <Metrica rotulo="Cobranças de hoje" cor="vermelho" icone="banknote" valor={String(cobrar.length)} anel={{ pct: cobrar.length ? (cobrar.filter((r) => r.vencimento < HOJE).length / cobrar.length) * 100 : null, legenda: "já em atraso" }} nota="vencidas ou vencendo hoje" tom={cobrar.some((r) => r.vencimento < HOJE) ? "alerta" : undefined} onAbrir={() => document.getElementById("a-cobrancas")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
           <Metrica rotulo="Alunos para agendar" cor="azul" icone="calendar" valor={String(paraAgendar.length)} nota="com aula a usar e nada marcado" onAbrir={() => document.getElementById("a-agendar")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
           <Metrica rotulo="Tarefas atrasadas" cor="ambar" icone="bell" valor={String(atrasadas)} anel={{ pct: minhas.length ? (atrasadas / minhas.length) * 100 : null, legenda: "das minhas tarefas" }} nota={`${minhas.length} no total`} tom={atrasadas ? "alerta" : undefined} onAbrir={irLista("atrasadas")} rotuloAbrir="Ver a lista" />
@@ -179,7 +181,7 @@ export function DashAtendente() {
         <Secao id="a-compras" titulo={`Compras aguardando pagamento (${semPagamento.length})`}>
           <Superficie>
             <ListaCurta itens={semPagamento} inicial={3} vazio="Nenhuma compra esperando a forma de pagamento." render={(v) => (
-              <LinhaItem key={v.id} rotulo={`Compra de ${nomeAluno(v.alunoId)}. Definir o pagamento`} onClick={() => abrirFicha(v.alunoId, "lancamentos")} principal={nomeAluno(v.alunoId)} secundario={`compra ${v.id} · defina no Caixa do aluno`} direita={<span className="font-semibold tabular-nums">{brl(v.comercialCents + v.taxasCents)}</span>} />
+              <LinhaItem key={v.id} rotulo={`Compra de ${nomeAluno(v.alunoId)}. Definir o pagamento`} onClick={() => abrirFicha(v.alunoId, "financeiro")} principal={nomeAluno(v.alunoId)} secundario={`compra ${v.id} · defina no Caixa do aluno`} direita={<span className="font-semibold tabular-nums">{brl(v.comercialCents + v.taxasCents)}</span>} />
             )} />
           </Superficie>
         </Secao>

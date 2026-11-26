@@ -351,6 +351,9 @@ export function renegociar(s: State, d: { recebiveisIds: string[]; entradaCents:
 }
 
 // ---------------- Créditos ----------------
+/** Parcelas vencidas que ainda faltam cobrar: o que já tem pagamento aguardando confirmação fica de fora. */
+export const vencidasParaCobrar = (s: State, hoje: string, unidade?: string) =>
+  s.fin.recebiveis.filter((r) => !r.substituidoPor && !r.cancelado && r.vencimento < hoje && (!unidade || r.unidade === unidade) && abertoRecebivel(r) - pendenteDe(s, r.id) > 0);
 export const cobrancaExtra = (r: { extra?: boolean; descricao: string }) => !!r.extra || r.descricao.startsWith("Prorrogação do contrato");
 export function percentualPago(s: State, vendaId: string): number {
   const rs = s.fin.recebiveis.filter((r) => r.vendaId === vendaId && !cobrancaExtra(r));

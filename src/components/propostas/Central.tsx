@@ -1,4 +1,5 @@
 "use client";
+import { usePodeAbrir } from "@/components/navegacao";
 // Central de Propostas e Oportunidades: a área comercial num lugar só. Orçamento, acompanhamento e relatórios usam a mesma base.
 import { useState } from "react";
 import { Abas, Card, PageHeader } from "@/components/ui";
@@ -7,8 +8,8 @@ import { useUsuarioAtual } from "@/components/fase3/shared";
 import { unidadesLista } from "@/domain/cadastro";
 import { PERIODOS, periodo, type PeriodoId } from "@/domain/indicadores";
 import {
-  NOME_ATENCAO, NOME_ETAPA, casaAtencao, definirRegrasComerciais, metricasComerciais, filtrarOportunidades, oportunidadesVisiveis, possiveisDuplicadas, regrasComerciais,
-  type Atencao, type Oportunidade,
+  NOME_ATENCAO, NOME_ETAPA, aberta, casaAtencao, definirRegrasComerciais, metricasComerciais, filtrarOportunidades, oportunidadesVisiveis, possiveisDuplicadas, regrasComerciais,
+  type Atencao, type EtapaOp, type Oportunidade,
 } from "@/domain/propostas";
 import { unidadesPermitidas } from "@/domain/permissoes";
 import { HOJE } from "@/domain/relogio";
@@ -58,21 +59,30 @@ export function CentralPropostas() {
   const { state, intencao } = useStore();
   const u = useUsuarioAtual();
   const irPara = useIrPara();
+  const podeAbrir = usePodeAbrir();
   const partes = intencao?.startsWith("orcamentos:") ? intencao.split(":") : [];
-  const [aba, setAba] = useState<Aba>(partes[1] === "atencao" || partes[1] === "acompanhamento" ? "acompanhamento" : partes[1] === "lista" ? "orcamentos" : partes[1] === "relatorios" ? "relatorios" : "geral");
+  const [aba, setAba] = useState<Aba>(["atencao", "acompanhamento", "abertas", "etapa"].includes(partes[1]) ? "acompanhamento" : partes[1] === "lista" ? "orcamentos" : partes[1] === "relatorios" ? "relatorios" : "geral");
   const [tela, setTela] = useState<Tela>(partes[1] === "novo" ? { tipo: "form" } : partes[1] === "lead" ? { tipo: "form", leadId: partes[2] } : { tipo: "abas" });
   const [ficha, setFicha] = useState<{ leadId: string; acao?: AcaoFicha; orcId?: string } | null>(partes[1] === "ver" || partes[1] === "encerrar" ? { leadId: partes[2], acao: partes[1] === "encerrar" ? "encerrar" : undefined } : null);
   const todas = oportunidadesVisiveis(state, u.id, HOJE);
+  // pedido vindo de um painel: orcamentos:atencao:<qual>:<unidade>:<pessoa> | abertas:<unidade>:<pessoa> | etapa:<etapa>:<unidade>:<pessoa> | relatorios:<unidade>:<pessoa>
+  const semQual = partes[1] === "abertas" || partes[1] === "relatorios";
+  const pedidoUnidade = ["atencao", "etapa", "abertas", "relatorios"].includes(partes[1]) ? partes[semQual ? 2 : 3] ?? "" : "";
+  const pedidoPessoa = ["atencao", "etapa", "abertas", "relatorios"].includes(partes[1]) ? partes[semQual ? 3 : 4] ?? "" : "";
   const [recorte, setRecorte] = useState<Recorte | null>(() => {
+    const base = todas.filter((o) => (!pedidoUnidade || o.lead.unidade === pedidoUnidade) && (!pedidoPessoa || o.responsavelId === pedidoPessoa || o.acompanhaId === pedidoPessoa));
+    const de = (titulo: string, l: Oportunidade[]) => ({ titulo, leadIds: l.map((o) => o.lead.id) });
+    if (partes[1] === "abertas") return de("Em aberto", base.filter((o) => aberta(o.etapa)));
+    if (partes[1] === "etapa") return de(NOME_ETAPA[partes[2] as EtapaOp] ?? "Etapa", base.filter((o) => o.etapa === partes[2]));
     if (partes[1] !== "atencao") return null;
     const a = partes[2] as Atencao;
-    return a in NOME_ATENCAO ? { titulo: NOME_ATENCAO[a], leadIds: todas.filter((o) => casaAtencao(o, a) && (!partes[3] || o.lead.unidade === partes[3])).map((o) => o.lead.id) } : null;
+    return a in NOME_ATENCAO ? de(NOME_ATENCAO[a], base.filter((o) => casaAtencao(o, a))) : null;
   });
   const [msg, setMsg] = useState("");
   const [per, setPer] = useState<PeriodoId>("mes");
   const [datas, setDatas] = useState({ de: addDays(HOJE, -30), ate: HOJE });
-  const [unidade, setUnidade] = useState(partes[1] === "atencao" ? partes[3] ?? "" : "");
-  const [responsavelId, setResponsavel] = useState("");
+  const [unidade, setUnidade] = useState(pedidoUnidade);
+  const [responsavelId, setResponsavel] = useState(u.gerencia ? pedidoPessoa : "");
   const [categoria, setCategoria] = useState("");
   const [origem, setOrigem] = useState("");
 
@@ -106,7 +116,7 @@ export function CentralPropostas() {
   return (
     <div className="space-y-4">
       <PageHeader titulo="Central de Propostas" subtitulo="Crie propostas, acompanhe negociações e transforme oportunidades em vendas." acoes={<>
-        {u.pode("comercial") && <button type="button" className={btn2Cls} onClick={() => irPara("comercial")}>Descontos, CAC e funil do período</button>}
+        {u.pode("comercial") && podeAbrir("comercial") && <button type="button" className={btn2Cls} onClick={() => irPara("comercial")}>Descontos, CAC e funil do período</button>}
         <button type="button" className={btnCls} onClick={() => (tela.tipo === "form" ? setTela({ tipo: "abas" }) : form({}))}>{tela.tipo === "form" ? "Voltar à Central" : "+ Novo orçamento"}</button>
       </>} />
       {msg && <Aviso msg={msg} ok />}

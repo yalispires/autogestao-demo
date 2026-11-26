@@ -1,7 +1,10 @@
 "use client";
+import { useAbrirPendencia } from "@/components/navegacao";
+import { aberta, filtrarOportunidades, oportunidadesVisiveis } from "@/domain/propostas";
+import { vencidasParaCobrar } from "@/domain/finance";
 import { useState } from "react";
 import { BotaoEncaixe, GavetaEncaixe } from "./Encaixe";
-import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
+import { useIrPara, useStore } from "@/components/fase2/store";
 import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
 import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -30,7 +33,6 @@ const FUNCAO: Record<string, string> = { gestor: "Gestor", gerente: "Gerente", a
 export function DashGerente() {
   const { state } = useStore();
   const irPara = useIrPara();
-  const abrirFicha = useAbrirFicha();
   const saudacao = useSaudacao();
   const u = useUsuarioAtual();
   const eu = state.funcionarios.find((f) => f.id === u.id);
@@ -51,10 +53,11 @@ export function DashGerente() {
   const unidades = (unidade ? [unidade] : undefined);
   const solicitacoes = decisoesPendentes(state, { hoje: HOJE, unidades }).filter((d) => d.destino.slug !== "conferencia" || u.pode("conferir_envelopes"));
   const meta = progressoMeta(state, { hoje: HOJE, unidade });
-  const orcAbertos = state.orcamentos.filter((o) => (o.status === "rascunho" || o.status === "enviado" || o.status === "negociacao" || o.status === "aprovado") && (!unidade || state.leads.find((l) => l.id === o.leadId)?.unidade === unidade)).length;
   const pend = areas.flatMap((a) => a.itens);
   const urgentes = pend.filter((x) => x.prioridade === "alta").length;
-  const cobrancas = state.fin.recebiveis.filter((x) => !x.cancelado && !x.substituidoPor && x.vencimento < HOJE && x.valorCents - x.pagoCents > 0 && (!unidade || x.unidade === unidade)).length;
+  const cobrancas = vencidasParaCobrar(state, HOJE, unidade).length;
+  const abrirPendencia = useAbrirPendencia();
+  const negociacoes = filtrarOportunidades(oportunidadesVisiveis(state, u.id, HOJE), { unidade }).filter((x) => aberta(x.etapa)).length;
   const nome = eu?.nome.split(" ")[0] ?? "";
   const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const prop = proporcoesFinanceiras(state, p, HOJE, unidade);
@@ -76,14 +79,14 @@ export function DashGerente() {
           {ind("vendas", "laranja", "shopping-bag", { pct: meta?.pct ?? null, legenda: "da meta deste mês" })}
           {ind("recebimentos", "azul", "wallet", { pct: prop.parcelasPagasPct, legenda: "das parcelas vencidas no período já pagas" })}
           {ind("matriculas", "verde", "users")}
-          <Metrica rotulo="Orçamentos em aberto" cor="violeta" icone="receipt" valor={String(orcAbertos)} nota="aguardando o cliente" onAbrir={() => irPara("orcamentos")} rotuloAbrir="Abrir orçamentos" />
+          <Metrica rotulo="Negociações em aberto" cor="violeta" icone="receipt" valor={String(negociacoes)} nota="com ou sem orçamento" onAbrir={() => irPara("orcamentos", `orcamentos:abertas:${unidade ?? ""}`)} rotuloAbrir="Ver a lista" />
           <Metrica rotulo="Aulas de hoje" cor="ciano" icone="calendar" valor={String(agenda.aulas)} anel={{ pct: parte(agenda.realizadas, agenda.aulas), legenda: "já feitas" }} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
-          <Metrica rotulo="Pendências urgentes" cor="vermelho" icone="bell" valor={String(urgentes)} anel={{ pct: parte(urgentes, pend.length), legenda: "das pendências abertas" }} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias")} rotuloAbrir="Abrir as pendências" />
+          <Metrica rotulo="Pendências urgentes" cor="vermelho" icone="bell" valor={String(urgentes)} anel={{ pct: parte(urgentes, pend.length), legenda: "das pendências abertas" }} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias", "pendencias:urgentes")} rotuloAbrir="Abrir as urgentes" />
         </FaixaMetricas>
         <div className="mt-3"><FaixaMetricas colunas={podeEnvelopes ? "lg:grid-cols-4" : "lg:grid-cols-3"}>
           <Metrica rotulo="Horários vagos hoje" cor="verde" icone="calendar" valor={String(agenda.horariosLivres)} anel={{ pct: parte(agenda.horariosLivres, horariosDoDia), legenda: "da grade de hoje" }} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
-          <Metrica rotulo="Exames a registrar" cor="ambar" icone="clipboard-check" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames")} rotuloAbrir="Abrir exames" />
-          <Metrica rotulo="Cobranças em atraso" cor="vermelho" icone="banknote" valor={String(cobrancas)} anel={{ pct: prop.vencidoPct, legenda: "do valor em aberto já venceu" }} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro")} rotuloAbrir="Abrir o financeiro" />
+          <Metrica rotulo="Exames a registrar" cor="ambar" icone="clipboard-check" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames", `exames:resultados:${unidade ?? ""}`)} rotuloAbrir="Ver os resultados a lançar" />
+          <Metrica rotulo="Cobranças em atraso" cor="vermelho" icone="banknote" valor={String(cobrancas)} anel={{ pct: prop.vencidoPct, legenda: "do valor em aberto já venceu" }} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro", `financeiro:receber:vencida:${unidade ?? ""}`)} rotuloAbrir="Abrir as parcelas vencidas" />
           {podeEnvelopes && <Metrica rotulo="Envelopes a conferir" cor="laranja" icone="clipboard-check" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />}
         </FaixaMetricas></div>
       </Secao>
@@ -155,7 +158,7 @@ export function DashGerente() {
               <div key={a.area} className={CARTAO}>
                 <h3 className="mb-1 flex items-baseline justify-between text-sm font-semibold text-slate-900"><span>{a.area}</span><span className="tabular-nums text-slate-600">{a.total}{a.atrasadas ? <span className="ml-1 text-xs font-semibold text-red-700"> · {a.atrasadas} atrasada(s)</span> : null}</span></h3>
                 <ListaCurta itens={a.itens} inicial={2} passo={4} vazio="" render={(x) => (
-                  <LinhaItem key={x.id} rotulo={`${x.titulo}. Abrir`} principal={x.titulo} secundario={`${state.funcionarios.find((f) => f.id === x.responsavelId)?.nome.split(" ")[0] ?? "—"} · prazo ${dm(x.prazo)}`} onClick={() => (x.alunoId ? abrirFicha(x.alunoId) : irPara("pendencias"))} direita={x.prazo < HOJE ? <span className="text-xs font-semibold text-red-700">atrasada</span> : undefined} />
+                  <LinhaItem key={x.id} rotulo={`${x.titulo}. Abrir`} principal={x.titulo} secundario={`${state.funcionarios.find((f) => f.id === x.responsavelId)?.nome.split(" ")[0] ?? "—"} · prazo ${dm(x.prazo)}`} onClick={() => abrirPendencia.abrir(x)} direita={x.prazo < HOJE ? <span className="text-xs font-semibold text-red-700">atrasada</span> : undefined} />
                 )} />
               </div>
             ))}
@@ -202,7 +205,7 @@ export function DashGerente() {
       </div>
 
       {vaga && <GavetaEncaixe inicial={vaga} onFechar={() => setVaga(null)} />}
-      {sel && <Detalhe r={sel} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
+      {sel && <Detalhe r={sel} unidade={unidade} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>
   );
 }

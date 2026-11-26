@@ -1,4 +1,6 @@
 "use client";
+import { parteDe } from "@/lib/destinos";
+import { addDays } from "@/lib/money";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, PageHeader, Abas } from "@/components/ui";
@@ -21,7 +23,8 @@ import { ImpedimentosModal, type GrupoAlternativas } from "./ImpedimentosModal";
 const TOM = { marcado: "info", aprovado: "ok", reprovado: "alta", ausente: "media", desmarcado: "baixa" } as const;
 
 export function ExamesView() {
-  const [aba, setAba] = useState<"cadastro" | "resultados" | "relatorio">("cadastro");
+  const { intencao: intencaoExames } = useStore();
+  const [aba, setAba] = useState<"cadastro" | "resultados" | "relatorio">(() => (parteDe(intencaoExames, "exames", 0) === "resultados" ? "resultados" : "cadastro"));
   return (
     <div className="space-y-4">
       <PageHeader titulo="Exames" />
@@ -164,8 +167,8 @@ function Marcar({ titulo, itens, marcados, onChange }: { titulo: string; itens: 
 
 /** Período, tipo, unidade e (no relatório) resultado, aviso e, no prático, categoria e instrutores/veículos. */
 function useFiltro(relatorio = false) {
-  const { state } = useStore();
-  const [f, setF] = useState<FiltroUI>(FILTRO_INICIAL);
+  const { state, intencao } = useStore();
+  const [f, setF] = useState<FiltroUI>(() => { return !relatorio && parteDe(intencao, "exames", 0) === "resultados" ? { ...FILTRO_INICIAL, de: addDays(HOJE, -90), resultado: "marcado", unidade: parteDe(intencao, "exames", 1) } : FILTRO_INICIAL; });
   const unidades = unidadesLista(state);
   const instrutores = state.funcionarios.filter((x) => x.ativo && x.cargo === "instrutor");
   const veiculos = state.frota.veiculos.filter((v) => v.ativo && v.tipo !== "simulador");
