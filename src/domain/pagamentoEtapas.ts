@@ -1,7 +1,11 @@
 // Pagamento em etapas: a pessoa vai respondendo (entrada? valor? como paga? o que falta?) até fechar o total.
 // Usado na matrícula completa, na venda rápida e no Caixa do aluno. Nada vem preenchido por padrão.
 import { brl, parseBrl } from "../lib/money";
-import type { FormaPagamento, LinhaPagamento, Pagamento } from "./types";
+import { ehFormaDePagar, errosDeParcelamento } from "./meiosPagamento";
+import type { FormaPagamento, LinhaPagamento, Pagamento, RegraParcelamento } from "./types";
+
+/** Limites que dependem de quem registra e do que está sendo comprado. */
+export interface RegrasDoPagamento { regra?: RegraParcelamento & { nome: string }; /** Menor vencimento aceito (ausente = aceita data passada). */ minVenc?: string }
 
 /** Uma parte do restante a pagar (a forma só é escolhida pela pessoa). */
 export interface LinhaRascunho { id: number; forma: FormaPagamento | ""; valor: string; parcelas: string; venc: string }
@@ -27,7 +31,7 @@ export function planoDoPagamento(total: number, e: EstadoPagamento) {
 }
 
 /** O que ainda impede de avançar. Vazio = pagamento completo. */
-export function errosDoPagamento(total: number, e: EstadoPagamento): string[] {
+export function errosDoPagamento(total: number, e: EstadoPagamento, o: RegrasDoPagamento = {}): string[] {
   const erros: string[] = [];
   const p = planoDoPagamento(total, e);
   if (p.total <= 0) return ["Total zerado: revise os itens."];
@@ -36,6 +40,7 @@ export function errosDoPagamento(total: number, e: EstadoPagamento): string[] {
     if (p.entrada <= 0) erros.push("Informe o valor da entrada.");
     else if (p.entrada > p.total) erros.push("A entrada não pode ser maior que o total.");
     if (!e.entradaForma) erros.push("Escolha como a entrada será paga.");
+    else if (!ehFormaDePagar(e.entradaForma)) erros.push("A entrada é em dinheiro, Pix ou cartão.");
   }
   e.restante.forEach((l, i) => {
     const n = `Pagamento ${i + 1}`;
@@ -44,6 +49,8 @@ export function errosDoPagamento(total: number, e: EstadoPagamento): string[] {
     if (!Number.isInteger(Number(l.parcelas)) || Number(l.parcelas) < 1 || Number(l.parcelas) > 36) erros.push(`${n}: parcelas de 1 a 36.`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.venc)) erros.push(`${n}: informe a data do vencimento.`);
   });
+  if (o.minVenc && e.restante.some((l) => /^\d{4}-\d{2}-\d{2}$/.test(l.venc) && l.venc < o.minVenc!)) erros.push("Vencimento em data que já passou: só com a permissão de lançar em datas passadas.");
+  if (o.regra) erros.push(...errosDeParcelamento(o.regra, linhasDoPagamento(e, "")));
   if (p.falta > 0) erros.push(`Falta distribuir ${brl(p.falta)} do total.`);
   else if (p.falta < 0) erros.push(`As formas de pagamento passam do total em ${brl(-p.falta)}.`);
   return erros;

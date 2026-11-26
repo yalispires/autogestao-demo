@@ -93,7 +93,6 @@ export function RegrasView() {
 
       <Card title="Chaves da empresa">
         <div className="divide-y divide-slate-100">
-          <Linha titulo="Atendente pode lançar e alterar aulas retroativas" ajuda="Desligado (padrão): aula em data que já passou — marcar, desmarcar, remarcar ou desfazer presença — só gerente/gestor fazem. Ligado: as atendentes também fazem, e fica registrado quem fez."><Chave nome="Atendente retroativo" v={d.atendentePodeRetroativo === true} set={(b) => set({ atendentePodeRetroativo: b })} /></Linha>
           <Linha titulo="Marcar aulas só com exame teórico aprovado" ajuda="Vale para primeira habilitação. Desligado: dá para marcar aulas antes do teórico (útil para testes)."><Chave nome="Aulas só com teórico aprovado" v={d.exigirTeoricoParaAula !== false} set={(b) => set({ exigirTeoricoParaAula: b })} /></Linha>
           <Linha titulo="Exame teórico só com médico e psicológico apto" ajuda="Desligado: dá para marcar o teórico sem o exame médico e psicológico antes."><Chave nome="Teórico só com médico e psicológico" v={d.exigirMedicoParaTeorico !== false} set={(b) => set({ exigirMedicoParaTeorico: b })} /></Linha>
           <Linha titulo="Exame só com protocolo / nº do processo" ajuda="Desligado: o campo de protocolo some da tela de exames. Ligue quando for usar o número do Detran."><Chave nome="Exame só com protocolo" v={d.exigirProcessoNoExame} set={(b) => set({ exigirProcessoNoExame: b })} /></Linha>

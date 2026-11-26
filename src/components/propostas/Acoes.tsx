@@ -46,7 +46,7 @@ export function ContatoForm({ lead, feito, onPerda, onAprovar }: { lead: Lead; f
       </div>
       <label className="block"><span className={rotulo}>Observação</span><textarea className={`${inputCls} h-16 resize-none`} maxLength={300} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} /></label>
       <div className="grid gap-3 sm:grid-cols-4">
-        <label className="block"><span className={rotulo}>Data do contato</span><input type="date" className={inputCls} max={HOJE} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></label>
+        <label className="block"><span className={rotulo}>Data do contato</span><input type="date" className={inputCls} min={u.pode("retroativo") ? undefined : HOJE} max={HOJE} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></label>
         <label className="block"><span className={rotulo}>Horário</span><input type="time" className={inputCls} value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} /></label>
         <label className="block"><span className={rotulo}>Próximo contato</span><input type="date" className={inputCls} min={HOJE} value={f.proximo} disabled={f.naoContatar} onChange={(e) => setF({ ...f, proximo: e.target.value })} /></label>
         <label className="block"><span className={rotulo}>Próximo passo</span><input className={inputCls} maxLength={80} placeholder="Retornar contato" value={f.acao} onChange={(e) => setF({ ...f, acao: e.target.value })} /></label>

@@ -6,7 +6,7 @@ import { NOME_GRUPO, NOME_SERVICO, ativarItem, resumoInclui, salvarItem } from "
 import type { GrupoCatalogo, ItemCatalogo, ServicoCredito } from "@/domain/types";
 import { NOME_CATEGORIA, rotuloCategoria } from "@/lib/categorias";
 import { brl, parseBrl, toInput } from "@/lib/money";
-import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 
 type Cred = { servico: ServicoCredito; qtd: number; categoria?: string; cambio?: "manual" | "automatico" };
@@ -36,7 +36,7 @@ export function Catalogo({ grupo: grupoFixo }: { grupo: GrupoCatalogo }) {
   return (
     <div className="space-y-4">
       <PageHeader titulo={NOME_GRUPO[grupo]} subtitulo={SUB[grupo]} />
-      {msg && <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
+      {msg && <Aviso msg={msg.t} ok={msg.ok} />}
 
       <div className="flex justify-end"><button className={btn2Cls} onClick={() => { setF(VAZIO); setAberto(!aberto); }}>{aberto ? "Fechar" : `+ ${rotuloNovo}`}</button></div>
 

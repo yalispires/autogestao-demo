@@ -138,18 +138,21 @@ describe("horário corrido e aluno sem saldo", () => {
 
 describe("aula retroativa (data que já passou)", () => {
   const passada = { ...aula, data: "2026-11-12", hora: "09:00" }; // hoje é 15/11
-  const comConfig = (patch: Record<string, boolean>): State => ({ ...seed, config: { ...seed.config, ...patch } });
-  it("atendente não lança sem autorização; gerente/gestor sim; autorização de gerente vale para a atendente", () => {
-    expect(falha(agendarAula(seed, passada))).toMatch(/passado.*autorização/);
+  /** O gestor libera a permissão para uma pessoa. */
+  const liberado = (id: string): State => ({ ...seed, permissoes: { cargos: {}, pessoas: { [id]: { conceder: ["retroativo"], negar: [] } } } });
+  it("só o gestor lança no passado por padrão; a autorização dele vale para a atendente, a de gerente sem permissão não", () => {
+    expect(falha(agendarAula(seed, passada))).toMatch(/passado.*permissão/);
+    expect(falha(agendarAula(seed, { ...passada, usuarioId: "F2" }))).toMatch(/passado/);
+    expect(falha(agendarAula(seed, { ...passada, autorizadoPorId: "F2" }))).toMatch(/passado/);
     const g = must(agendarAula(seed, { ...passada, usuarioId: "F1" }));
     expect(g.agenda.aulas.at(-1)!.retroativo).toEqual({ porId: "F1" });
     const a = must(agendarAula(seed, { ...passada, autorizadoPorId: "F1" }));
     expect(a.agenda.aulas.at(-1)!.retroativo).toEqual({ porId: "F3", autorizadoPorId: "F1" });
   });
-  it("a chave em Regras libera a atendente (e só ela, não o instrutor)", () => {
-    const s = comConfig({ atendentePodeRetroativo: true });
-    expect(agendarAula(s, passada).ok).toBe(true);
-    expect(falha(agendarAula(s, { ...passada, usuarioId: "F4" }))).toMatch(/passado/);
+  it("gerente liberado pelo gestor lança; a antiga chave das Regras não libera mais ninguém", () => {
+    expect(agendarAula(liberado("F2"), { ...passada, usuarioId: "F2" }).ok).toBe(true);
+    const antiga: State = { ...seed, config: { ...seed.config, atendentePodeRetroativo: true } };
+    expect(falha(agendarAula(antiga, passada))).toMatch(/passado/);
   });
   it("desmarcar, remarcar e desfazer presença de aula passada seguem a mesma regra", () => {
     const base = must(agendarAula(seed, { ...passada, usuarioId: "F1" }));
@@ -162,7 +165,7 @@ describe("aula retroativa (data que já passou)", () => {
     const feita = must(registrarPresenca(base, id, "realizada")); // registrar presença continua livre
     expect(falha(desfazerPresenca(feita, id, { porId: "F3", hoje: HOJE }))).toMatch(/passou/);
     expect(desfazerPresenca(feita, id, { porId: "F3", hoje: HOJE, autorizadoPorId: "F1" }).ok).toBe(true);
-    expect(desfazerPresenca({ ...feita, config: { ...feita.config, atendentePodeRetroativo: true } }, id, { porId: "F3", hoje: HOJE }).ok).toBe(true);
+    expect(desfazerPresenca({ ...feita, permissoes: liberado("F3").permissoes }, id, { porId: "F3", hoje: HOJE }).ok).toBe(true);
   });
   it("a grade mostra o dia passado só para quem pode lançar", () => {
     const c = (permitir: boolean) => celulaGrade(seed, { veiculoId: "VE2", instrutorId: "F7", data: "2026-11-12", hora: "09:00", hoje: HOJE, permitirPassado: permitir }).tipo;

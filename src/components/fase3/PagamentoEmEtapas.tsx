@@ -1,7 +1,7 @@
 "use client";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Chips, Secao } from "@/components/ui";
-import { errosDoPagamento, linhasDoPagamento, planoDoPagamento, type EstadoPagamento, type LinhaRascunho } from "@/domain/pagamentoEtapas";
+import { errosDoPagamento, linhasDoPagamento, planoDoPagamento, type EstadoPagamento, type RegrasDoPagamento, type LinhaRascunho } from "@/domain/pagamentoEtapas";
 import { FORMAS } from "@/domain/wizard";
 import type { FormaPagamento } from "@/domain/types";
 import { addDays, brl, parseBrl, toInput } from "@/lib/money";
@@ -16,9 +16,10 @@ const opcoes = (l: { id: FormaPagamento; nome: string }[]) => l.map((f) => ({ id
  * Pagamento em etapas, com listas suspensas: pergunta da entrada → valor → como paga → o que falta (quantas partes forem precisas).
  * Nada vem preenchido. Quem usa só libera o "avançar/confirmar" quando `errosDoPagamento` volta vazio.
  */
-export function PagamentoEmEtapas({ total, value, onChange, hoje }: { total: number; value: EstadoPagamento; onChange: (patch: Partial<EstadoPagamento>) => void; hoje: string }) {
+export function PagamentoEmEtapas({ total, value, onChange, hoje, regras }: { total: number; value: EstadoPagamento; onChange: (patch: Partial<EstadoPagamento>) => void; hoje: string; regras?: RegrasDoPagamento }) {
   const pl = planoDoPagamento(total, value);
-  const erros = errosDoPagamento(total, value);
+  const erros = errosDoPagamento(total, value, regras);
+  const aviso = regras?.regra && erros.find((x) => x.startsWith(regras.regra!.nome) || x.startsWith("Vencimento em data"));
   const entradaOk = value.temEntrada === "nao" || (value.temEntrada === "sim" && pl.entrada > 0 && pl.entrada <= pl.total && !!value.entradaForma);
   const mostrarRestante = entradaOk && pl.restanteTotal > 0;
   const modo = value.entradaModo ?? "";
@@ -76,7 +77,7 @@ export function PagamentoEmEtapas({ total, value, onChange, hoje }: { total: num
                     </select>
                   </label>
                   <label className="block text-xs text-slate-500">{Number(l.parcelas) > 1 ? "Vencimento da 1ª parcela" : "Vencimento"}
-                    <input type="date" className={`${inputCls} !w-44`} value={l.venc} onChange={(e) => setLinha(l.id, { venc: e.target.value })} />
+                    <input type="date" min={regras?.minVenc} className={`${inputCls} !w-44`} value={l.venc} onChange={(e) => setLinha(l.id, { venc: e.target.value })} />
                   </label>
                   {pl.falta !== 0 && <button type="button" className={`${btn2Cls} !py-2`} onClick={() => setLinha(l.id, { valor: toInput(Math.max(0, parseBrl(l.valor) + pl.falta)) })}>Usar o que falta</button>}
                 </div>
@@ -87,6 +88,8 @@ export function PagamentoEmEtapas({ total, value, onChange, hoje }: { total: num
           {pl.falta > 0 && <button type="button" className={btn2Cls} onClick={adicionar}>{value.restante.length === 0 ? "+ Escolher a forma de pagamento" : `+ Adicionar mais (falta ${brl(pl.falta)})`}</button>}
         </Secao>
       )}
+
+      {aviso && <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{aviso}</p>}
 
       {erros.length === 0 && (
         <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">

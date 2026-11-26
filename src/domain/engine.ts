@@ -1,4 +1,6 @@
 import { gerarContrato, gerarFinanceiro } from "./finance";
+import { barraDataPassada } from "./permissoes";
+import { errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
 import type {
   Aluno, Cargo, NovoAluno, EtapaFunil, Lead, LinhaItem, Orcamento, OrcVersao, Pagamento, Resultado, State, TipoVenda, Venda,
 } from "./types";
@@ -192,6 +194,9 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
     if (!ap || !ap.ativo || (ap.cargo !== "gerente" && ap.cargo !== "gestor") || c.desconto > Math.floor((c.comercial * ALCADA_DESCONTO_PCT[ap.cargo]) / 100)) return erro("Desconto fora da alçada: exige aprovação.");
   }
   if (d.tipo === "matricula_completa" && (!d.categoria || !d.tipoProcesso)) return erro("Matrícula completa exige categoria e tipo de processo.");
+  const limite = errosDeParcelamento(regraDeParcelamento(s, d.tipo === "matricula_completa" ? d.tipoProcesso : undefined), d.pagamento?.linhas ?? []);
+  if (limite.length) return erro(limite[0]);
+  for (const l of d.pagamento?.linhas ?? []) { const passado = barraDataPassada(s, d.operadorId, l.vencimento, d.hoje); if (passado) return erro(passado); }
 
   const r = acharOuCriarAluno(s, d.aluno);
   if ("erro" in r) return erro(r.erro);

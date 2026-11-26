@@ -90,7 +90,7 @@ function Cadastro() {
             <Card title="Novo exame">
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <div>{rot("Data do exame", true)}<input type="date" className={inputCls} aria-label="Data do exame" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></div>
+                  <div>{rot("Data do exame", true)}<input type="date" className={inputCls} min={u.pode("retroativo") ? undefined : HOJE} aria-label="Data do exame" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></div>
                   <div>{rot("Horário", true)}<input type="time" className={inputCls} aria-label="Horário do exame" value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} /></div>
                 </div>
                 <div>

@@ -1,6 +1,7 @@
 // Metas individuais por mês, com até 3 níveis, para vendedoras e instrutores. O progresso é sempre calculado dos registros reais
 // (vendas por quem negociou, dinheiro confirmado, aulas dadas) — nada é digitado à mão.
 import { temPermissao, unidadesPermitidas } from "./permissoes";
+import { recebidoComissionavel } from "./comissoes";
 import type { BasePremio, MetaPessoal, MetricaMeta, NivelMeta, Resultado, State } from "./types";
 
 export const MAX_NIVEIS = 3;
@@ -25,7 +26,9 @@ export function valorDaMetrica(s: State, funcionarioId: string, mes: string, met
   if (metrica === "aulas_vendidas") return soma(minhas, (v) => soma(v.itens, (li) => soma(s.catalogo.find((c) => c.id === li.itemId)?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [], (c) => c.qtd * li.qtd)));
   if (metrica === "aulas_dadas") return s.agenda.aulas.filter((a) => a.instrutorId === funcionarioId && a.status === "realizada" && noMes(a.data, mes)).length;
   const meus = new Set(s.fin.recebiveis.filter((r) => s.vendas.some((v) => v.id === r.vendaId && v.negociadorId === funcionarioId)).map((r) => r.id));
-  return Math.max(0, soma(s.fin.movimentos.filter((m) => m.recebivelId && meus.has(m.recebivelId) && m.confirmado && !m.rejeitado && noMes(m.data, mes) && m.categoria === "recebimento"), (m) => (m.tipo === "estorno" ? -1 : 1) * m.valorCents));
+  // mesma base da comissão: sem taxas oficiais; reembolso só desconta no mês do recebimento
+  const recebido = recebidoComissionavel(s, (d) => noMes(d, mes), new Set(["recebimento"]));
+  return Math.max(0, Math.round(soma([...meus], (id) => recebido.get(id) ?? 0)));
 }
 
 export const BASES_PREMIO: { id: BasePremio; nome: string; frase: string }[] = [

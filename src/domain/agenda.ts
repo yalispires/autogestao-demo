@@ -1,6 +1,7 @@
 // Agenda por VEÍCULO (como no sistema atual), com regras configuráveis, sugestão de horários, exames e pré-lista.
 // Regras marcadas como ILUSTRATIVAS dependem de decisões pendentes (cap. 17) e de validação normativa por Detran.
 import { temPermissao } from "./permissoes";
+import { barraDataPassada } from "./permissoes";
 import { HOJE } from "./relogio";
 import { rotuloCategoria, rotuloModalidade } from "../lib/categorias";
 import { cambioDo, creditoServe } from "./cambio";
@@ -20,12 +21,12 @@ export const DURACAO_EXAME_PRATICO_MIN = 60;
 const ok = (state: State, id?: string): Resultado => ({ ok: true, state, id });
 const erro = (e: string): Resultado => ({ ok: false, erro: e });
 const nid = (s: State, p: string): [State, string] => [{ ...s, seq: s.seq + 1 }, `${p}${s.seq + 1}`];
-/** Lançar ou alterar aula em data que já passou: gerente/gestor sempre; atendente só com a chave ligada em Regras ou com autorização de gerente/gestor. */
+/** Lançar ou alterar aula em data que já passou: só com a permissão "Lançar em datas passadas" (própria ou de quem autoriza). */
 export function podeRetroativo(s: State, usuarioId: string, autorizadoPorId?: string): boolean {
   // Pela permissão "Aulas em datas passadas" (gestor/gerente por padrão; atendente pela chave de Regras ou por ajuste do gestor) ou com autorização.
-  return temPermissao(s, usuarioId, "retroativo") || !!(autorizadoPorId && gerencia(s, autorizadoPorId));
+  return temPermissao(s, usuarioId, "retroativo") || !!(autorizadoPorId && temPermissao(s, autorizadoPorId, "retroativo"));
 }
-const MSG_RETRO = "Aula em data que já passou: só com autorização de gerente/gestor.";
+const MSG_RETRO = "Aula em data que já passou: só quem tem a permissão “Lançar em datas passadas” (o gestor, ou quem ele liberar).";
 const gerencia = (s: State, id: string) => { const f = s.funcionarios.find((x) => x.id === id && x.ativo); return !!f && (f.cargo === "gestor" || f.cargo === "gerente"); };
 
 /** Padrão: 50 min de aula + 10 de intervalo (07:00, 08:00...). Corrido: 50 em 50 (07:00, 07:50, 08:40...). */
@@ -120,7 +121,7 @@ export function conferirAula(s: State, d: DadosAula): string[] {
   if (!HORA_RE.test(d.hora)) return ["Horário inválido."];
   const m: string[] = [];
   const nome = ins.nome.split(" ")[0];
-  if (d.data < d.hoje && !podeRetroativo(s, d.usuarioId, d.autorizadoPorId)) m.push(`Data no passado. ${MSG_RETRO.replace("Aula em data que já passou: ", "")}`);
+  if (d.data < d.hoje && !podeRetroativo(s, d.usuarioId, d.autorizadoPorId)) m.push("Data no passado: só quem tem a permissão “Lançar em datas passadas” (o gestor, ou quem ele liberar).");
   if (diaSemana(d.data) === 0 && !s.config.mostrarDomingo) m.push("Domingo não está habilitado na agenda (ajuste em Regras).");
   // ---- aluno
   const regra = podeAgendarAula(s, d.alunoId);
@@ -453,7 +454,8 @@ export function conferirExame(s: State, d: DadosExame): string[] {
   if (!s.alunos.some((a) => a.id === d.alunoId)) return ["Aluno não encontrado."];
   if (!HORA_RE.test(d.hora)) return ["Horário inválido."];
   const m: string[] = [];
-  if (d.data < d.hoje) m.push("Data no passado.");
+  const passado = barraDataPassada(s, d.usuarioId, d.data, d.hoje);
+  if (passado) m.push(passado);
   if (!d.cidade.trim() || !d.local.trim()) m.push("Informe cidade e local do exame.");
   if (s.config.exigirProcessoNoExame && !d.protocolo.trim()) m.push("Informe o protocolo/nº do processo: a marcação oficial precisa estar registrada no sistema do Detran.");
   if (s.agenda.exames.some((e) => e.alunoId === d.alunoId && e.tipo === d.tipo && e.status === "marcado")) m.push("Já existe exame deste tipo marcado para o aluno.");

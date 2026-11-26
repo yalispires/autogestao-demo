@@ -1,4 +1,5 @@
 // Fase 6, bloco 6 — Comissões configuráveis. Regras decididas em 21/11/2026:
+// • Taxas oficiais não entram; reembolso só desconta no mesmo mês do recebimento (decidido em 26/11/2026).
 // • Atendente/vendedora: percentual sobre o RECEBIDO (confirmado) das vendas que ela negociou, acumulando conforme o dinheiro entra; base de 1% ao mês, com faixas de bônus por meta.
 // • Instrutor: valor fixo por pacote vendido e por aula vendida (os valores são do gestor; começam em zero).
 // O crédito vai para quem conduziu a negociação (negociadorId). Quem cadastrou, recebeu ou apoiou o fechamento não recebe por isso.
@@ -43,13 +44,27 @@ const soma = <T,>(l: T[], fn: (x: T) => number) => l.reduce((a, x) => a + fn(x),
 const dentro = (d: string, f: FiltroComissao) => d.slice(0, 10) >= f.de && d.slice(0, 10) <= f.ate;
 const ENTRADA = new Set(["recebimento", "outra_entrada"]);
 
-/** Dinheiro confirmado no período, de cada recebível (estorno desconta). Acréscimo de cartão não é faturamento. */
-function recebidoNoPeriodo(s: State, f: FiltroComissao) {
+/**
+ * Dinheiro confirmado no período que vale para comissão e prêmio, de cada recebível. Regras da empresa:
+ * • taxas oficiais (Detran) ficam de fora: de cada recebimento conta só a parte comercial da compra;
+ * • reembolso (estorno) só desconta quando é feito no MESMO MÊS do recebimento; passado o mês, a comissão não volta;
+ * • acréscimo de cartão não conta.
+ * Os valores saem sem arredondar: arredonde só a soma.
+ */
+export function recebidoComissionavel(s: State, vale: (data: string) => boolean, categorias: ReadonlySet<string> = ENTRADA) {
   const porRecebivel = new Map<string, number>();
+  const porId = new Map(s.fin.movimentos.map((m) => [m.id, m]));
+  const parte = new Map(s.fin.recebiveis.map((r) => {
+    const v = s.vendas.find((x) => x.id === r.vendaId);
+    const total = v ? v.comercialCents + v.taxasCents : 0;
+    return [r.id, !v || cobrancaExtra(r) || total <= 0 ? 1 : v.comercialCents / total];
+  }));
   for (const m of s.fin.movimentos) {
-    if (!m.recebivelId || !m.confirmado || m.rejeitado || !dentro(m.data, f)) continue;
-    if (!ENTRADA.has(m.categoria)) continue; // o estorno guarda a categoria do original: acréscimo estornado não desconta comissão
-    porRecebivel.set(m.recebivelId, (porRecebivel.get(m.recebivelId) ?? 0) + (m.tipo === "estorno" ? -1 : 1) * m.valorCents);
+    if (!m.recebivelId || !m.confirmado || m.rejeitado || !vale(m.data)) continue;
+    if (!categorias.has(m.categoria)) continue; // o estorno guarda a categoria do original: acréscimo estornado não desconta comissão
+    const original = m.estornoDe ? porId.get(m.estornoDe) : undefined;
+    if (m.tipo === "estorno" && original && original.data.slice(0, 7) !== m.data.slice(0, 7)) continue;
+    porRecebivel.set(m.recebivelId, (porRecebivel.get(m.recebivelId) ?? 0) + (m.tipo === "estorno" ? -1 : 1) * m.valorCents * (parte.get(m.recebivelId) ?? 1));
   }
   return porRecebivel;
 }
@@ -65,7 +80,7 @@ const quitada = (s: State, v: Venda) => { const r = s.fin.recebiveis.filter((x) 
 export function calcularComissoes(s: State, f: FiltroComissao): LinhaComissao[] {
   const cfg = configComissao(s);
   const faixas = [...cfg.faixas].sort((a, b) => a.metaCents - b.metaCents);
-  const recebido = recebidoNoPeriodo(s, f);
+  const recebido = recebidoComissionavel(s, (d) => dentro(d, f));
   const vendasPer = s.vendas.filter((v) => dentro(v.criadaEm, f) && (!f.unidade || v.unidade === f.unidade));
   const recebidoDe = (negociadorId?: string, unidade?: string, semFiltroDaTela = false) => {
     let t = 0;
@@ -76,7 +91,7 @@ export function calcularComissoes(s: State, f: FiltroComissao): LinhaComissao[] 
       if (unidade && v.unidade !== unidade) continue;
       t += recebido.get(r.id) ?? 0;
     }
-    return t;
+    return Math.round(t);
   };
   return s.funcionarios.map((fu): LinhaComissao => {
     const minhas = vendasPer.filter((v) => v.negociadorId === fu.id);

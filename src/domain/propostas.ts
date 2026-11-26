@@ -3,6 +3,7 @@
 // A etapa da oportunidade é CALCULADA a partir das propostas, da venda vinculada e do desfecho; não existe um segundo status solto.
 // Tarefas de retorno são calculadas a partir de `proximoContato` (central de pendências), por isso nunca se duplicam.
 import { addDays } from "../lib/money";
+import { barraDataPassada } from "./permissoes";
 import { diaSemana } from "../lib/tempo";
 import { addLead, aprovarOrcamento, calcularOrcamento, marcarEnviado, revisarOrcamento, type DadosOrc } from "./engine";
 import { percentual, type Periodo } from "./indicadores";
@@ -266,6 +267,8 @@ export function registrarContato(s: State, d: DadosContato): Resultado {
   if (!res || !CANAIS.includes(d.canal)) return erro("Escolha o canal e o resultado.");
   const em = d.data ?? d.hoje;
   if (em > d.hoje) return erro("O contato não pode estar no futuro.");
+  const passado = barraDataPassada(s, d.usuarioId, em, d.hoje);
+  if (passado) return erro(passado);
   if (d.proximoContato && d.proximoContato < d.hoje) return erro("O próximo contato não pode estar no passado.");
   const parar = d.naoContatar || d.semProximo;
   const proximo = parar ? undefined : d.proximoContato ?? (etapa === "aprovada" ? d.hoje : sugerirRetorno(s, l, d.hoje));

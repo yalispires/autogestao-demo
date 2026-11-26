@@ -642,3 +642,7 @@ Orçamentos, acompanhamento e CRM viraram uma jornada só. Detalhes, metodologia
 ## Consolidação e qualidade (26/11/2026)
 
 Auditoria do sistema com correção de integridade dos dados e do dinheiro, destinos dos painéis, agenda, exames, frota e permissões. Detalhes e pendências em `docs/system-consolidation-audit.md`.
+
+## Meios de pagamento, datas, balões e horários do aluno (26/11/2026)
+
+Ver `docs/meios-de-pagamento-e-datas.md`.

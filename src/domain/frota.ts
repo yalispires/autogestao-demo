@@ -1,6 +1,7 @@
 // Frota, grades e viagens. Cidade de cada veículo = cidade-base + viagens (planejadas ou concluídas).
 // Valores/regras marcados como ILUSTRATIVOS dependem de decisões pendentes.
 import { addMin, hhmmDe, minDoDia, partes, ts, tsDe } from "../lib/tempo";
+import { barraDataPassada } from "./permissoes";
 import { HOJE } from "./relogio";
 import type { Aula, Cidade, Frota, MeioRetorno, Resultado, State, Veiculo, Viagem } from "./types";
 
@@ -98,6 +99,8 @@ export interface DadosViagem {
 }
 
 export function criarViagem(s: State, d: DadosViagem): Resultado {
+  const passado = barraDataPassada(s, d.usuarioId, d.saida, HOJE);
+  if (passado) return erro(passado);
   const p = prepararViagem(s, d);
   if (!p.ok) return p;
   const c = cadeiaValida(p.state, d.veiculoId) ?? conflitoComMarcacoes(p.state, d.veiculoId);
@@ -181,7 +184,10 @@ export function conflitosViagem(s: State, d: DadosPrograma): ConflitoViagem[] {
 
 /** Programa a viagem inteira de uma vez. Ex.: sai 07:30 de João Pinheiro, chega 09:10 em Paracatu, prova até 10:30, volta e chega 12:10.
  *  O veículo fica fora da agenda da cidade de origem durante todo o período. */
-export function programarViagem(s: State, d: DadosPrograma): Resultado {
+export function programarViagem(s: State, d: DadosPrograma, saidaJaLancada?: string): Resultado {
+  // alterar uma viagem sem mexer na saída não é lançar no passado
+  const passado = d.saida !== saidaJaLancada ? barraDataPassada(s, d.usuarioId, d.saida, HOJE) : null;
+  if (passado) return erro(passado);
   const v = s.frota.veiculos.find((x) => x.id === d.veiculoId);
   if (!v || !v.ativo) return erro("Escolha o veículo.");
   const a = partes(d.saida);
@@ -264,7 +270,7 @@ export function alterarPrograma(s: State, programaId: string, patch: Partial<Omi
   if (!f || f.cargo === "instrutor") return erro("Sem permissão para alterar viagens.");
   const atual = dadosDoPrograma(s, programaId);
   if (!atual) return erro("Só viagens planejadas podem ser alteradas.");
-  return programarViagem(semPrograma(s, programaId), { ...atual, ...patch, usuarioId }); // recusa se a nova versão tiver impedimento; o estado original não muda
+  return programarViagem(semPrograma(s, programaId), { ...atual, ...patch, usuarioId }, atual.saida); // recusa se a nova versão tiver impedimento; o estado original não muda
 }
 
 /** Períodos em que o veículo fica em outra cidade (da chegada da ida até a saída da volta). */

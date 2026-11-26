@@ -1,5 +1,5 @@
 "use client";
-import { X } from "lucide-react";
+
 import { Icone } from "@/components/Icone";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Card, Chips, Mais, Secao, Simulado, PageHeader, Abas } from "@/components/ui";
@@ -9,7 +9,7 @@ import { cidadesComUnidade, definirDistancia, todasCidades } from "@/domain/cada
 import type { Cidade, MeioRetorno, TipoVeiculo, Viagem } from "@/domain/types";
 import { addMin, tsDe } from "@/lib/tempo";
 import type { ReactNode } from "react";
-import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { CombustivelGerencia, ManutencaoGerencia } from "./FrotaPortal";
 import { ResolverViagem } from "./ResolverViagem";
@@ -90,11 +90,7 @@ export function FrotaView() {
     <div className="space-y-4">
       <PageHeader titulo="Frota e viagens" />
       <Abas label="Seção" value={aba} onChange={setAba} options={[{ id: "veiculos", label: <><Icone nome="car" className="h-4 w-4 shrink-0" /> Veículos</> }, { id: "viagens", label: <><Icone nome="truck" className="h-4 w-4" /> Viagens ({new Set(state.frota.viagens.filter((v) => v.status === "planejada").map((v) => v.programaId ?? v.id)).size})</> }, { id: "nova", label: <><Icone nome="send" className="h-4 w-4 shrink-0" /> Nova viagem</> }, { id: "combustivel", label: <><Icone nome="gauge" className="h-4 w-4 shrink-0" /> Combustível</> }, { id: "manutencao", label: <><Icone nome="settings" className="h-4 w-4 shrink-0" /> Manutenção{(state.frota.manutencoes ?? []).filter((m) => m.status !== "resolvida").length ? ` (${(state.frota.manutencoes ?? []).filter((m) => m.status !== "resolvida").length})` : ""}</> }]} />
-      {toast && (
-        <div role="status" className={`fixed bottom-24 left-1/2 z-[70] flex max-w-[92vw] -translate-x-1/2 items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-xl ${toast.ok ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
-          <span>{toast.t}</span><button type="button" aria-label="Fechar aviso" onClick={() => setToast(null)}><X className="h-4 w-4" /></button>
-        </div>
-      )}
+      {toast && <Aviso msg={toast.t} ok={toast.ok} />}
 
       {aba === "veiculos" && (<>
         {u.gerencia && <div className="flex justify-end"><button className={btn2Cls} onClick={() => { setEditId(null); setNovoV(!novoV); }}>{novoV ? "Fechar" : "+ Novo veículo"}</button></div>}
@@ -217,7 +213,7 @@ export function FrotaView() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Campo rotulo="Dia da saída"><input type="date" className={inputCls} value={vg.data} min={HOJE} onChange={(e) => setVg({ ...vg, data: e.target.value, origem: "" })} /></Campo>
+                <Campo rotulo="Dia da saída"><input type="date" className={inputCls} value={vg.data} min={u.pode("retroativo") ? undefined : HOJE} onChange={(e) => setVg({ ...vg, data: e.target.value, origem: "" })} /></Campo>
                 <Campo rotulo="Hora da saída"><input type="time" className={inputCls} value={vg.hora} onChange={(e) => setVg({ ...vg, hora: e.target.value, origem: "" })} /></Campo>
                 <Campo rotulo="Sai de">
                   <select className={inputCls} value={origem} disabled={!veic || loc?.emTransito} onChange={(e) => { setVg({ ...vg, origem: e.target.value }); escolherDestino(e.target.value, vg.destino); }}>

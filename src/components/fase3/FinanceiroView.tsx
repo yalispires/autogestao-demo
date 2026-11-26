@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { parteDe } from "@/lib/destinos";
 import { veUnidade } from "@/domain/permissoes";
 import { Dinheiro } from "@/components/Dinheiro";
@@ -7,9 +8,9 @@ import { Badge, Card, Chips, Mais, Secao, Simulado, StatCard, PageHeader, Abas }
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import {
   NOME_SITUACAO, NOME_TIPO_CONTA, abertoPagar, abertoRecebivel, alterarConta, criarConta,
-  definirTaxasCartao, estornar, fluxoCaixa, pendenteDe, renegociar, saldoConsolidado, saldoConta, situacaoParcela, transferir, vencidasParaCobrar, type SituacaoParcela,
+  estornar, fluxoCaixa, pendenteDe, renegociar, saldoConsolidado, saldoConta, situacaoParcela, transferir, vencidasParaCobrar, type SituacaoParcela,
 } from "@/domain/finance";
-import type { Conta } from "@/domain/types";
+import type { Conta, FormaPagamento } from "@/domain/types";
 import { HOJE } from "@/domain/relogio";
 import { addDays, brl, parseBrl, toInput } from "@/lib/money";
 import { unidadesLista } from "@/domain/cadastro";
@@ -30,8 +31,6 @@ const lbl = "mb-1 block text-xs font-medium text-slate-600";
 const GRUPOS_CONTA: { nome: string; total: "caixas" | "cofre" | "bancos"; tipos: Conta["tipo"][] }[] = [
   { nome: "Caixas físicos", total: "caixas", tipos: ["caixa"] }, { nome: "Cofre", total: "cofre", tipos: ["cofre"] }, { nome: "Bancos", total: "bancos", tipos: ["banco", "pix", "cartao"] },
 ];
-const pctDe = (bp?: number) => (bp ? (bp / 100).toString().replace(".", ",") : "");
-const bpDe = (txt: string) => Math.round((Number(txt.replace(",", ".")) || 0) * 100);
 
 function Barra({ rotulo, valor, max, cor }: { rotulo: string; valor: number; max: number; cor: string }) {
   return (
@@ -64,13 +63,11 @@ export function FinanceiroView() {
 
   // ---- estado de painéis ----
   const [receber, setReceber] = useState<string | null>(null);
-  const [reneg, setReneg] = useState<{ alunoId: string; vendaId: string; entrada: string; parcelas: string; venc: string; acordo: boolean } | null>(null);
+  const [reneg, setReneg] = useState<{ alunoId: string; vendaId: string; entrada: string; parcelas: string; venc: string; acordo: boolean; entradaMeio: FormaPagamento | null } | null>(null);
   const contasAtivas = state.fin.contas.filter((c) => c.ativa !== false);
   const [tr, setTr] = useState({ origem: contasAtivas[0]?.id ?? "", destino: contasAtivas[1]?.id ?? "", valor: "" });
   const [sitFiltro, setSitFiltro] = useState<(typeof SITUACOES)[number]["id"]>(() => (parteDe(intencao, "financeiro", 0) === "receber" && parteDe(intencao, "financeiro", 1) === "vencida" ? "vencida" : "abertas"));
   const [novaFin, setNovaFin] = useState({ nome: "", tipo: "pix" as Conta["tipo"], unidade: "", donoId: "", saldo: "" });
-  const tx = state.config.taxasCartao;
-  const [taxas, setTaxas] = useState({ debito: pctDe(tx?.debitoBp), vista: pctDe(tx?.creditoVistaBp), parc: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i + 2), pctDe(tx?.parceladoBp[String(i + 2)])])) as Record<string, string> });
   const [extFiltro, setExtFiltro] = useState("todos");
   const [estornoId, setEstornoId] = useState<string | null>(null);
   const [estornoJust, setEstornoJust] = useState("");
@@ -110,8 +107,10 @@ export function FinanceiroView() {
 
   const renegociarAluno = () => {
     if (!reneg) return;
+    const entradaMeio = reneg.entradaMeio;
+    if (!entradaMeio) { out({ ok: false, erro: "Selecione como a entrada será paga." }, ""); return; }
     const ids = vencidos.filter((r) => r.alunoId === reneg.alunoId && r.vendaId === reneg.vendaId).map((r) => r.id);
-    const r = run((s) => renegociar(s, { recebiveisIds: ids, entradaCents: parseBrl(reneg.entrada), entradaMeio: "dinheiro", parcelas: Number(reneg.parcelas), primeiroVencimento: addDays(HOJE, Number(reneg.venc)), meio: "promissoria", acordoFormalizado: reneg.acordo, usuarioId: u.id, hoje: HOJE }));
+    const r = run((s) => renegociar(s, { recebiveisIds: ids, entradaCents: parseBrl(reneg.entrada), entradaMeio, parcelas: Number(reneg.parcelas), primeiroVencimento: addDays(HOJE, Number(reneg.venc)), meio: "promissoria", acordoFormalizado: reneg.acordo, usuarioId: u.id, hoje: HOJE }));
     out(r, "Renegociado: as parcelas antigas foram substituídas e os pagamentos já feitos foram mantidos.");
     if (r.ok) setReneg(null);
   };
@@ -210,7 +209,7 @@ export function FinanceiroView() {
                 </div>
                 {receber === r.id && <ReceberPanel r={r} onDone={() => setReceber(null)} />}
                 {r.vencimento < HOJE && alunosVencidos.includes(r.alunoId) && (
-                  <div className="mt-1"><button className="text-xs font-medium text-orange-700 underline" onClick={() => setReneg({ alunoId: r.alunoId, vendaId: r.vendaId, entrada: "", parcelas: "3", venc: "30", acordo: false })}>Renegociar dívida de {nomeAluno(state, r.alunoId)} (compra {r.vendaId})</button></div>
+                  <div className="mt-1"><button className="text-xs font-medium text-orange-700 underline" onClick={() => setReneg({ alunoId: r.alunoId, vendaId: r.vendaId, entradaMeio: null, entrada: "", parcelas: "3", venc: "30", acordo: false })}>Renegociar dívida de {nomeAluno(state, r.alunoId)} (compra {r.vendaId})</button></div>
                 )}
                 {reneg?.alunoId === r.alunoId && reneg.vendaId === r.vendaId && r.vencimento < HOJE && vencidos.find((x) => x.alunoId === r.alunoId && x.vendaId === r.vendaId)?.id === r.id && (
                   <div className="mt-2 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -221,6 +220,7 @@ export function FinanceiroView() {
                         <Dinheiro className={`${inputCls} !w-28`} placeholder="R$" aria-label="Entrada" value={reneg.entrada} onChange={(e) => setReneg({ ...reneg, entrada: e.target.value })} />
                       </div>
                     </Secao>
+                    <Secao titulo="Como a entrada será paga?"><Chips small label="Forma da entrada" value={reneg.entradaMeio} onChange={(v) => setReneg({ ...reneg, entradaMeio: v })} options={[{ id: "dinheiro", label: "Dinheiro" }, { id: "pix", label: "Pix" }, { id: "cartao", label: "Cartão" }]} /></Secao>
                     <Secao titulo="Restante em quantas parcelas?"><Chips small label="Parcelas" value={reneg.parcelas} onChange={(v) => setReneg({ ...reneg, parcelas: v })} options={["2", "3", "6", "12"].map((p) => ({ id: p, label: `${p}x` }))} /></Secao>
                     <Secao titulo="1º vencimento"><Chips small label="Vencimento" value={reneg.venc} onChange={(v) => setReneg({ ...reneg, venc: v })} options={[{ id: "30", label: "Em 30 dias" }, { id: "45", label: "Em 45 dias" }, { id: "60", label: "Em 60 dias" }]} /></Secao>
                     <Chips small label="Acordo" value={reneg.acordo ? "sim" : null} onChange={() => setReneg({ ...reneg, acordo: !reneg.acordo })} options={[{ id: "sim", label: reneg.acordo ? "✓ Acordo assinado pelo aluno" : "Acordo assinado pelo aluno?" }]} />
@@ -282,7 +282,7 @@ export function FinanceiroView() {
         </Card>
         {u.gerencia && (
           <details className="rounded-2xl border border-slate-200/80 bg-slate-50/60 px-4 py-2.5">
-            <summary className="cursor-pointer text-xs font-semibold text-orange-700 hover:text-orange-900">Cadastrar conta e taxas da maquininha</summary>
+            <summary className="cursor-pointer text-xs font-semibold text-orange-700 hover:text-orange-900">Cadastrar conta e meios de pagamento</summary>
             <div className="mt-3">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Nova conta">
@@ -297,18 +297,9 @@ export function FinanceiroView() {
                 <button className={btnCls} onClick={() => { const r = run((s) => criarConta(s, { nome: novaFin.nome, tipo: novaFin.tipo, unidade: novaFin.unidade || undefined, donoId: novaFin.donoId || undefined, saldoInicialCents: parseBrl(novaFin.saldo || "0"), usuarioId: u.id })); out(r, "Conta criada."); if (r.ok) setNovaFin({ ...novaFin, nome: "", saldo: "" }); }}>Criar conta</button>
               </div>
             </Card>
-            <Card title="Taxas da maquininha">
-              <div className="space-y-3">
-                <p className="text-xs text-slate-500">Débito e crédito à vista: a empresa absorve a taxa (vira despesa “taxas de cartão” quando o recebimento é confirmado). Crédito parcelado: a taxa é repassada ao aluno (acréscimo na maquininha).</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block"><span className={lbl}>Débito (%)</span><input className={inputCls} inputMode="decimal" placeholder="0,00" value={taxas.debito} onChange={(e) => setTaxas({ ...taxas, debito: e.target.value })} /></label>
-                  <label className="block"><span className={lbl}>Crédito à vista (%)</span><input className={inputCls} inputMode="decimal" placeholder="0,00" value={taxas.vista} onChange={(e) => setTaxas({ ...taxas, vista: e.target.value })} /></label>
-                </div>
-                <div><span className={lbl}>Crédito parcelado (%) — repassado ao aluno</span>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Object.keys(taxas.parc).map((n) => <label key={n} className="flex items-center gap-1.5 text-xs text-slate-600"><span className="w-7 shrink-0 font-medium">{n}x</span><input className={`${inputCls} !py-1.5`} inputMode="decimal" placeholder="—" value={taxas.parc[n]} onChange={(e) => setTaxas({ ...taxas, parc: { ...taxas.parc, [n]: e.target.value } })} /></label>)}</div>
-                </div>
-                <button className={btnCls} onClick={() => out(run((s) => definirTaxasCartao(s, { debitoBp: bpDe(taxas.debito), creditoVistaBp: bpDe(taxas.vista), parceladoBp: Object.fromEntries(Object.entries(taxas.parc).map(([n, v]) => [n, bpDe(v)])), usuarioId: u.id, hoje: HOJE })), "Taxas salvas.")}>Salvar taxas</button>
-              </div>
+            <Card title="Taxas, baixa e parcelas">
+              <p className="text-sm text-slate-600">As taxas da maquininha, a baixa de Pix, cartão e boleto e os limites de parcelas ficam em um lugar só.</p>
+              <Link className={`${btnCls} mt-3 inline-block`} href={`/${u.perfil}/pagamentos`}>Abrir Meios de pagamento</Link>
             </Card>
           </div>
             </div>

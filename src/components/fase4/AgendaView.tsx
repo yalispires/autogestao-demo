@@ -1,6 +1,7 @@
 "use client";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { BotaoEncaixe } from "@/components/dash/Encaixe";
+import { DisponibilidadeDoAluno } from "@/components/dash/Disponibilidade";
 import { Icone } from "@/components/Icone";
 import { useMemo, useState } from "react";
 import { Badge, Card, Mais, PageHeader, Abas } from "@/components/ui";
@@ -57,6 +58,7 @@ export function AgendaView() {
       <Card title="1. Aluno">
         <div className="space-y-3">
           <SeletorAluno alunoId={alunoId} onChange={setAlunoId} />
+          {alunoId && <DisponibilidadeDoAluno key={alunoId} alunoId={alunoId} />}
           {alunoId ? <Saldo alunoId={alunoId} /> : <p className="text-xs text-slate-500">Sem aluno escolhido você só consulta a agenda. Alunos com <strong>***</strong> têm parcela em atraso.</p>}
         </div>
       </Card>

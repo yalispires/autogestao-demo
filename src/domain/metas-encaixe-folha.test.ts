@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { registrarConferencia } from "./conferencia";
-import { candidatosParaHorario, passouNaTeorica, periodoDaHora, salvarInteresse } from "./encaixe";
+import { cabeNoQuadro, candidatosParaHorario, passouNaTeorica, periodoDaHora, salvarInteresse } from "./encaixe";
 import { saldoConta } from "./finance";
 import { definirSalario, folhaDoMes, pagarFolha } from "./folha";
 import { copiarMetas, definirMeta, progressoPessoal, valorDaMetrica } from "./metas";
@@ -82,6 +82,19 @@ describe("encaixe: só quem disse que quer e realmente pode", () => {
   const resposta = { alunoId: aluno.id, dias: [3, 5], periodos: ["manha" as const], avisoCurto: false, outraCidade: false };
   const livre = { veiculoId: v.id, data: "2026-11-25", hora: "08:00" }; // quarta de manhã, daqui a 7 dias
   const nomes = (s: State, h = livre) => candidatosParaHorario(s, h, H).candidatos.map((c) => c.alunoId);
+  it("quadro de horários: só segunda a sexta, e só chama no horário marcado", () => {
+    const s = must(salvarInteresse(base(), { alunoId: aluno.id, horarios: { "3": ["07:00", "11:00"], "6": ["08:00"] }, avisoCurto: false, outraCidade: false, usuarioId: aluno.id, hoje: H }));
+    expect(s.interesses!.at(-1)).toMatchObject({ dias: [3], horarios: { "3": ["07:00", "11:00"] } }); // sábado fica de fora
+    expect(nomes(s, { ...livre, hora: "07:00" })).toEqual([aluno.id]);
+    expect(nomes(s, { ...livre, hora: "11:00" })).toEqual([aluno.id]);
+    expect(nomes(s, { ...livre, hora: "08:00" })).toEqual([]); // mesma manhã, mas ele não marcou
+    expect(falha(salvarInteresse(base(), { alunoId: aluno.id, horarios: { "6": ["08:00"] }, avisoCurto: false, outraCidade: false, usuarioId: aluno.id, hoje: H }))).toMatch(/pelo menos um horário/);
+  });
+  it("aula em horário quebrado precisa caber inteira no que foi marcado", () => {
+    expect(cabeNoQuadro(["07:00"], "07:50")).toBe(false);
+    expect(cabeNoQuadro(["07:00", "08:00"], "07:50")).toBe(true);
+    expect(cabeNoQuadro(["07:00"], "07:00")).toBe(true);
+  });
   it("o questionário só abre depois de passar na prova escrita; quem não respondeu é só contado", () => {
     expect(passouNaTeorica(base({ aprovado: false }), aluno.id)).toBe(false);
     expect(falha(salvarInteresse(base({ aprovado: false }), { ...resposta, usuarioId: aluno.id, hoje: H }))).toMatch(/prova escrita/);

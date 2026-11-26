@@ -6,7 +6,7 @@ import { conflitosViagem, programarViagem, semPrograma, type DadosPrograma } fro
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import type { Aula } from "@/domain/types";
 import { addDays } from "@/lib/money";
-import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { diaLabel, nomeInstrutor, nomeCurto } from "./shared";
 
@@ -69,7 +69,7 @@ export function ResolverViagem({ dados, semProgramaId, rotuloPronto = "Programar
         </div>
 
         <div className="max-h-[72vh] space-y-4 overflow-y-auto p-5">
-          {msg && <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
+          {msg && <Aviso msg={msg.t} ok={msg.ok} />}
 
           {conflitos.length === 0 && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Nenhuma aula atrapalha a viagem. Já pode programar.</p>}
 

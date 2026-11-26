@@ -21,7 +21,7 @@ function Pessoa({ c, vaga, onAgendar }: { c: Candidato; vaga: Vaga; onAgendar: (
     <li className="py-2">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm"><span className="font-medium text-slate-900">{c.nome}</span><span className="text-xs text-slate-500">{c.aulasDisponiveis} aula(s) a usar{c.ultimaAula ? ` · última em ${dm(c.ultimaAula)}` : " · ainda não fez aula"}</span></p>
       {c.avisoCurto && <p className="text-xs font-medium text-emerald-700">Aceita ser chamado em cima da hora</p>}
-      {c.observacao && <p className="text-xs text-slate-600 text-pretty">“{c.observacao}”</p>}
+      {c.observacao && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900 text-pretty"><strong>Recado do aluno:</strong> {c.observacao}</p>}
       <div className="mt-1.5 flex flex-wrap gap-2">
         {fone && <a className={`${btn2Cls} !px-3 !py-1.5 !text-xs`} href={`https://wa.me/55${fone}?text=${texto}`} target="_blank" rel="noreferrer"><Icone nome="message" className="h-3.5 w-3.5" /> Chamar no WhatsApp</a>}
         <button type="button" className={`${btnCls} !px-3 !py-1.5 !text-xs`} onClick={onAgendar}>Marcar na ficha</button>
@@ -70,7 +70,7 @@ function Gaveta({ unidade, inicial, onFechar }: { unidade?: string; inicial?: Ho
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${v.candidatos.length ? "bg-orange-100 text-orange-800" : "bg-slate-100 text-slate-500"}`}>{v.candidatos.length} interessado(s)</span>
                   </summary>
                   <div className="border-t border-slate-100 px-3 pb-2">
-                    {v.candidatos.length === 0 ? <p className="py-2 text-sm text-slate-500">Ninguém com esse dia e período.</p> : <ul className="divide-y divide-slate-100">{v.candidatos.map((c) => <Pessoa key={c.alunoId} c={c} vaga={v} onAgendar={() => { onFechar(); abrirFicha(c.alunoId, "pratica"); }} />)}</ul>}
+                    {v.candidatos.length === 0 ? <p className="py-2 text-sm text-slate-500">Ninguém marcou esse dia e horário.</p> : <ul className="divide-y divide-slate-100">{v.candidatos.map((c) => <Pessoa key={c.alunoId} c={c} vaga={v} onAgendar={() => { onFechar(); abrirFicha(c.alunoId, "pratica"); }} />)}</ul>}
                   </div>
                 </details>
               </li>

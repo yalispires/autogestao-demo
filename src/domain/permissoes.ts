@@ -17,7 +17,7 @@ export const PERMISSOES: DefinicaoPermissao[] = [
   { id: "metas", grupo: "Consultar", nome: "Metas individuais", descricao: "Definir e acompanhar as metas das vendedoras e dos instrutores.", padrao: ["gestor", "gerente"] },
   { id: "conferir_envelopes", grupo: "Dinheiro", nome: "Conferir envelopes do caixa", descricao: "Abrir a conferência de envelopes e registrar o resultado. Por padrão, só o gestor.", padrao: ["gestor"] },
   { id: "folha", grupo: "Dinheiro", nome: "Salários e pagamento de funcionários", descricao: "Definir salários, ver o pagamento do mês e dar baixa. Por padrão, só o gestor.", padrao: ["gestor"] },
-  { id: "retroativo", grupo: "Agenda", nome: "Aulas em datas passadas", descricao: "Lançar e alterar aulas retroativas (sem precisar de autorização).", padrao: ["gestor", "gerente"] },
+  { id: "retroativo", grupo: "Agenda", nome: "Lançar em datas passadas", descricao: "Agendar e lançar com data que já passou: aulas, exames, viagens, contas a pagar, vencimentos, abastecimentos e contatos. Por padrão, só o gestor.", padrao: ["gestor"] },
 ];
 export const permissao = (id: string) => PERMISSOES.find((p) => p.id === id);
 
@@ -31,9 +31,8 @@ export const NOME_CARGO: Record<string, string> = { gestor: "Gestor", gerente: "
 const erro = (e: string): Resultado => ({ ok: false, erro: e });
 const funcionario = (s: State, id: string) => s.funcionarios.find((f) => f.id === id && f.ativo);
 
-/** Padrão de um cargo para a permissão. A chave antiga "Atendente pode lançar aulas retroativas" (Regras) continua valendo como padrão do atendente. */
+/** Padrão de um cargo para a permissão. */
 export function padraoDoCargo(s: State, cargo: Cargo, p: PermissaoId): boolean {
-  if (p === "retroativo" && cargo === "atendente" && s.config.atendentePodeRetroativo === true) return true;
   return permissao(p)?.padrao.includes(cargo) ?? false;
 }
 /** O que vale para o cargo (padrão + ajuste do gestor). */
@@ -70,6 +69,11 @@ export function unidadesPermitidas(s: State, usuarioId: string): string[] | null
 
 /** A pessoa enxerga esta unidade? Sem restrição, enxerga todas. */
 export const veUnidade = (s: State, usuarioId: string, unidade?: string) => { const l = unidadesPermitidas(s, usuarioId); return !l || (!!unidade && l.includes(unidade)); };
+
+export const MSG_DATA_PASSADA = "Data que já passou: só quem tem a permissão “Lançar em datas passadas” (o gestor, ou quem ele liberar).";
+/** Mensagem de bloqueio quando a data é anterior a hoje e a pessoa não pode lançar no passado; senão, nulo. */
+export const barraDataPassada = (s: State, usuarioId: string, data: string, hoje: string): string | null =>
+  data.slice(0, 10) < hoje && !temPermissao(s, usuarioId, "retroativo") ? MSG_DATA_PASSADA : null;
 
 // ---------------- Alterações (só o gestor) ----------------
 const soGestor = (s: State, id: string) => funcionario(s, id)?.cargo === "gestor" ? null : erro("Só o gestor altera permissões.");

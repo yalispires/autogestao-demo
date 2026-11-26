@@ -59,7 +59,7 @@ test("jornada: novo orçamento entra no acompanhamento, aprovar não vende, e o 
   const nome = "Jornada Completa";
   const ficha = await novoOrcamento(page, nome, /SIMULADO/);
   await ficha.getByRole("button", { name: "Já enviei ao cliente" }).click();
-  await expect(ficha.getByText(/primeiro retorno já está agendado/)).toBeVisible();
+  await expect(page.locator("#baloes").getByText(/primeiro retorno já está agendado/)).toBeVisible();
   let d = await daPessoa(page, nome);
   expect(d.orcs[0].status).toBe("enviado");
   expect(d.lead.proximoContato).toBeTruthy();
@@ -103,7 +103,7 @@ test("contato, retorno e recusa: pendência única, motivo obrigatório e reaber
   await maisOpcoes(ficha, "Registrar contato");
   await ficha.getByLabel("Resultado *").selectOption({ label: "Não respondeu" });
   await ficha.getByRole("button", { name: "Salvar contato" }).click();
-  await expect(ficha.getByText("Contato registrado.")).toBeVisible();
+  await expect(page.locator("#baloes").getByText("Contato registrado.")).toBeVisible();
   let d = await daPessoa(page, nome);
   expect(d.orcs[0].status).toBe("rascunho"); // não respondeu nunca vira recusa
 

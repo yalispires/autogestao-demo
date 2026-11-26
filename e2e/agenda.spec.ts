@@ -70,13 +70,14 @@ test("exames: cadastro pede pesquisa do aluno antes de marcar", async ({ page })
   await expect(page.getByText(/Lista completa: 3 resultado/)).toBeVisible();
 });
 
-test("regras de agenda: ligar a chave de aulas retroativas da atendente fica salva e libera a permissão", async ({ page }) => {
+test("datas passadas: o gerente só lança quando o gestor libera; a antiga chave das Regras saiu", async ({ page }) => {
   await abrir(page, "/gestor/regras");
-  await page.locator("div.py-3", { hasText: "Atendente pode lançar e alterar aulas retroativas" }).getByRole("combobox").selectOption({ label: "Ligado" });
-  await page.getByRole("button", { name: "Salvar regras" }).click();
-  await expect.poll(async () => (await estado(page)).config.atendentePodeRetroativo).toBe(true);
+  await expect(page.getByText("Atendente pode lançar e alterar aulas retroativas")).toHaveCount(0);
   await abrir(page, "/gestor/configuracoes");
-  await expect(page.getByRole("checkbox", { name: "Atendente: Aulas em datas passadas" })).toBeChecked();
+  const doGerente = page.getByRole("checkbox", { name: "Gerente: Lançar em datas passadas" });
+  await expect(doGerente).not.toBeChecked();
+  await doGerente.check();
+  await expect.poll(async () => (await estado(page)).permissoes?.cargos?.gerente?.conceder).toContain("retroativo");
 });
 
 test("regras de agenda: atendente não altera regras", async ({ page }) => {

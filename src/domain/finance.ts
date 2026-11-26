@@ -1,7 +1,9 @@
 // Regras financeiras da Fase 3. Funções puras: recebem State, devolvem Resultado. Valores em centavos.
 // Políticas marcadas como ILUSTRATIVAS dependem de decisões pendentes (cap. 17) e não são regras reais.
 import { rotuloModalidade } from "../lib/categorias";
-import { temPermissao, veUnidade } from "./permissoes";
+import { HOJE } from "./relogio";
+import { ehFormaDePagar, meioDoCartao, meiosDe } from "./meiosPagamento";
+import { temPermissao, veUnidade, barraDataPassada } from "./permissoes";
 import { addDays } from "../lib/money";
 import type { Cambio, Contrato, Credito, Fechamento, FormaPagamento, Movimento, Pagamento, ProrrogacaoTipo, Recebivel, Resultado, ServicoCredito, State, Venda, AberturaCaixa, CartaoRecebimento, Conta, ContaPagar, Recorrencia } from "./types";
 
@@ -127,6 +129,7 @@ export function registrarRecebimento(s: State, d: { recebivelId: string; valorCe
   const r = s.fin.recebiveis.find((x) => x.id === d.recebivelId);
   if (!r) return erro("Recebível não encontrado.");
   if (!ativo(s, d.usuarioId)) return erro("Usuário inválido.");
+  if (!ehFormaDePagar(d.meio)) return erro("Promissória e boleto não são formas de pagamento: escolha dinheiro, Pix ou cartão.");
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe um valor maior que zero.");
   const livre = abertoRecebivel(r) - pendenteDe(s, r.id);
   if (d.valorCents > livre) return erro(livre <= 0 ? "Este recebível não tem saldo a receber (ou já há recebimento aguardando confirmação)." : "Valor maior que o saldo a receber.");
@@ -136,7 +139,10 @@ export function registrarRecebimento(s: State, d: { recebivelId: string; valorCe
   if (conta.tipo === "caixa" && statusCaixa(s, conta.id, d.hoje) === "fechado") return erro("Este caixa já foi fechado hoje. Para receber de novo, um gerente precisa reabrir o caixa.");
   const cartao = d.meio === "cartao" ? cartaoDoRecebimento(s, d.valorCents, d.cartao ?? { modo: "credito", parcelas: 1 }) : undefined;
   const confirmado = d.meio === "dinheiro"; // dinheiro em mãos; Pix/cartão/boleto/promissória só valem após confirmação
-  const [st] = novoMov(s, { data: d.hoje, tipo: "entrada", valorCents: d.valorCents, unidade: r.unidade, contaDestinoId: d.contaId, categoria: "recebimento", descricao: `${r.descricao} — ${d.meio}${cartao ? ` (${cartao.modo === "debito" ? "débito" : cartao.parcelas > 1 ? `crédito ${cartao.parcelas}x` : "crédito à vista"})` : ""}`, usuarioId: d.usuarioId, ...(cartao ? { cartao } : {}), confirmado, meio: d.meio, recebivelId: r.id });
+  const regra = confirmado ? undefined : meiosDe(s).baixa[cartao ? meioDoCartao(cartao) : "pix"];
+  const auto = regra?.modo === "automatica" ? regra : undefined;
+  const [st, mov] = novoMov(s, { ...(auto && auto.dias > 0 ? { baixaPrevista: addDays(d.hoje, auto.dias) } : {}), data: d.hoje, tipo: "entrada", valorCents: d.valorCents, unidade: r.unidade, contaDestinoId: d.contaId, categoria: "recebimento", descricao: `${r.descricao} — ${d.meio}${cartao ? ` (${cartao.modo === "debito" ? "débito" : cartao.parcelas > 1 ? `crédito ${cartao.parcelas}x` : "crédito à vista"})` : ""}`, usuarioId: d.usuarioId, ...(cartao ? { cartao } : {}), confirmado, meio: d.meio, recebivelId: r.id });
+  if (auto && auto.dias === 0) return ok(darBaixa(st, mov.id, d.usuarioId, true));
   return ok(confirmado ? withFin(st, { recebiveis: st.fin.recebiveis.map((x) => x.id === r.id ? { ...x, pagoCents: x.pagoCents + d.valorCents } : x) }) : st);
 }
 
@@ -149,7 +155,13 @@ export function confirmarMovimento(s: State, movId: string, usuarioId: string): 
   if (conta?.donoId !== usuarioId && !veUnidade(s, usuarioId, m.unidade)) return erro("Esse recebimento é de uma unidade que você não acompanha.");
   const alvo = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
   if (alvo?.substituidoPor || alvo?.cancelado) return erro("Essa parcela foi renegociada ou cancelada. Marque este lançamento como \"Não caiu\" ou fale com a gerência.");
-  const movimentos = s.fin.movimentos.map((x) => x.id === movId ? { ...x, confirmado: true } : x);
+  return ok(darBaixa(s, movId, usuarioId, false));
+}
+
+/** Efetiva um recebimento pendente: entra no caixa, abate a parcela e lança acréscimo e taxa do cartão. */
+function darBaixa(s: State, movId: string, usuarioId: string, automatica: boolean): State {
+  const m = s.fin.movimentos.find((x) => x.id === movId)!;
+  const movimentos = s.fin.movimentos.map((x) => x.id === movId ? { ...x, confirmado: true, ...(automatica ? { baixaAutomatica: true } : {}) } : x);
   const recebiveis = s.fin.recebiveis.map((r) => r.id === m.recebivelId ? { ...r, pagoCents: r.pagoCents + m.valorCents } : r);
   let st = withFin(s, { movimentos, recebiveis });
   // Cartão: o acréscimo cobrado do aluno (parcelado) entra junto; a taxa da maquininha sai como despesa "taxas de cartão".
@@ -158,6 +170,35 @@ export function confirmarMovimento(s: State, movId: string, usuarioId: string): 
     if (m.cartao.acrescimoCents > 0) [st] = novoMov(st, { data: m.data, tipo: "entrada", valorCents: m.cartao.acrescimoCents, unidade: m.unidade, contaDestinoId: m.contaDestinoId, categoria: "acrescimo_cartao", descricao: `Acréscimo do parcelamento no cartão (${m.cartao.parcelas}x) — repassa a taxa ao aluno`, usuarioId, confirmado: true, recebivelId: m.recebivelId, paiId: m.id });
     const taxa = Math.round((bruto * m.cartao.taxaBp) / 10000);
     if (taxa > 0) [st] = novoMov(st, { data: m.data, tipo: "saida", valorCents: taxa, unidade: m.unidade, contaOrigemId: m.contaDestinoId, categoria: "taxas_cartao", descricao: `Taxa da maquininha ${(m.cartao.taxaBp / 100).toString().replace(".", ",")}% sobre ${(bruto / 100).toFixed(2).replace(".", ",")}`, usuarioId, confirmado: true, paiId: m.id });
+  }
+  return st;
+}
+
+/** Baixa sozinha o que já chegou no prazo configurado. Parcela renegociada ou cancelada continua aguardando uma pessoa. */
+export function aplicarBaixasAutomaticas(s: State, hoje: string): State {
+  let st = s;
+  for (const m of s.fin.movimentos) {
+    if (m.confirmado || m.rejeitado || !m.baixaPrevista || m.baixaPrevista > hoje) continue;
+    const r = s.fin.recebiveis.find((x) => x.id === m.recebivelId);
+    if (r?.substituidoPor || r?.cancelado) continue;
+    st = darBaixa(st, m.id, m.usuarioId, true);
+  }
+  return st;
+}
+
+/** Quita várias parcelas do mesmo aluno de uma vez, com a mesma forma de pagamento. Ou entram todas, ou nenhuma. */
+export function quitarParcelas(s: State, d: { recebiveisIds: string[]; meio: FormaPagamento; contaId: string; hoje: string; usuarioId: string; cartao?: { modo: "debito" | "credito"; parcelas: number } }): Resultado {
+  const ids = [...new Set(d.recebiveisIds)];
+  const rs = ids.map((id) => s.fin.recebiveis.find((r) => r.id === id));
+  if (rs.length === 0 || rs.some((r) => !r)) return erro("Selecione as parcelas a quitar.");
+  if (new Set(rs.map((r) => r!.alunoId)).size > 1) return erro("Quite as parcelas de um aluno por vez.");
+  let st = s;
+  for (const r of rs as Recebivel[]) {
+    const valor = abertoRecebivel(r) - pendenteDe(st, r.id);
+    if (valor <= 0 || r.substituidoPor || r.cancelado) return erro(`${r.descricao}: não há saldo a receber.`);
+    const x = registrarRecebimento(st, { recebivelId: r.id, valorCents: valor, meio: d.meio, contaId: d.contaId, hoje: d.hoje, usuarioId: d.usuarioId, ...(d.cartao ? { cartao: d.cartao } : {}) });
+    if (!x.ok) return x;
+    st = x.state;
   }
   return ok(st);
 }
@@ -226,15 +267,18 @@ export function statusPagar(c: { valorCents: number; pagoCents: number; cancelad
   return c.pagoCents > 0 ? "parcial" : "previsto";
 }
 
-export function criarContaPagar(s: State, d: { fornecedor: string; categoria: string; unidade: string; descricao: string; vencimento: string; valorCents: number; recorrente: boolean; responsavelId: string; comprovante?: boolean; competencia?: string; formaPrevista?: FormaPagamento; contaPrevistaId?: string; recorrenciaId?: string }): Resultado {
+export function criarContaPagar(s: State, d: { fornecedor: string; categoria: string; unidade: string; descricao: string; vencimento: string; valorCents: number; recorrente: boolean; responsavelId: string; comprovante?: boolean; competencia?: string; formaPrevista?: FormaPagamento; contaPrevistaId?: string; recorrenciaId?: string; /** quem está lançando na tela (as contas geradas pelo sistema não informam) */ lancadoPorId?: string }): Resultado {
   if (!ativo(s, d.responsavelId)) return erro("Responsável inválido.");
+  const passado = d.lancadoPorId ? barraDataPassada(s, d.lancadoPorId, d.vencimento, HOJE) : null;
+  if (passado) return erro(passado);
   if (!d.fornecedor.trim()) return erro("Informe o fornecedor.");
   if (!d.categoria?.trim()) return erro("Escolha a categoria da despesa.");
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe um valor maior que zero.");
   if (d.competencia && !/^\d{4}-\d{2}$/.test(d.competencia)) return erro("Competência inválida (use mês/ano).");
   if (d.contaPrevistaId && !s.fin.contas.some((c) => c.id === d.contaPrevistaId)) return erro("Conta prevista inválida.");
   const [st, id] = nid(s, "CP");
-  const { competencia, ...resto } = d;
+  const { competencia, lancadoPorId: _quem, ...resto } = d;
+  void _quem;
   return ok(withFin(st, { contasPagar: [...st.fin.contasPagar, { ...resto, id, competencia: competencia || d.vencimento.slice(0, 7), pagoCents: 0 }] }), id);
 }
 
@@ -327,6 +371,7 @@ export function depositarBanco(s: State, d: { fechamentoId: string; bancoId: str
 /** Substitui obrigações antigas pelo acordo; pagamentos já feitos permanecem (não reinicia nem cobra em dobro). */
 export function renegociar(s: State, d: { recebiveisIds: string[]; entradaCents: number; entradaMeio: FormaPagamento; parcelas: number; primeiroVencimento: string; meio: FormaPagamento; acordoFormalizado: boolean; usuarioId: string; hoje: string }): Resultado {
   if (!gerencia(s, d.usuarioId)) return erro("Renegociação exige gerente/gestor.");
+  if (!ehFormaDePagar(d.entradaMeio)) return erro("A entrada é em dinheiro, Pix ou cartão.");
   if (!d.acordoFormalizado) return erro("Formalize o acordo (assinatura) antes de renegociar.");
   const olds = d.recebiveisIds.map((id) => s.fin.recebiveis.find((r) => r.id === id));
   if (olds.length === 0 || olds.some((r) => !r)) return erro("Selecione recebíveis válidos.");
@@ -334,6 +379,8 @@ export function renegociar(s: State, d: { recebiveisIds: string[]; entradaCents:
   if (rs.some((r) => abertoRecebivel(r) <= 0)) return erro("Há recebível sem saldo em aberto na seleção.");
   if (new Set(rs.map((r) => r.alunoId)).size > 1) return erro("Renegocie recebíveis de um único aluno por vez.");
   if (new Set(rs.map((r) => r.vendaId)).size > 1) return erro("Faça um acordo por compra: juntar compras diferentes mudaria o que já foi pago em cada uma.");
+  const passado = barraDataPassada(s, d.usuarioId, d.primeiroVencimento, d.hoje);
+  if (passado) return erro(passado);
   if (rs.some((r) => pendenteDe(s, r.id) > 0)) return erro("Há pagamento aguardando confirmação nestas parcelas. Confirme ou marque \"Não caiu\" antes de renegociar.");
   const saldo = rs.reduce((a, r) => a + abertoRecebivel(r), 0);
   if (!Number.isInteger(d.entradaCents) || d.entradaCents <= 0) return erro("A renegociação exige uma entrada.");
@@ -598,6 +645,8 @@ export function alterarContaPagar(s: State, id: string, d: { descricao?: string;
   if (d.valorCents !== undefined && (!Number.isInteger(d.valorCents) || d.valorCents <= 0)) return erro("Informe um valor maior que zero.");
   if (d.valorCents !== undefined && d.valorCents < c.pagoCents) return erro("O valor não pode ficar menor que o já pago.");
   if (d.categoria !== undefined && !d.categoria.trim()) return erro("Escolha a categoria da despesa.");
+  const passado = d.vencimento !== undefined && d.vencimento !== c.vencimento ? barraDataPassada(s, d.usuarioId, d.vencimento, HOJE) : null;
+  if (passado) return erro(passado);
   if (d.competencia && !/^\d{4}-\d{2}$/.test(d.competencia)) return erro("Competência inválida (use mês/ano).");
   const { usuarioId, ...patch } = d;
   void usuarioId;
@@ -641,6 +690,8 @@ export function criarRecorrencia(s: State, d: Omit<Recorrencia, "id" | "ativa"> 
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe um valor maior que zero.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.inicio)) return erro("Informe o primeiro vencimento.");
   if (d.fim && d.fim < d.inicio) return erro("O fim não pode ser antes do primeiro vencimento.");
+  const passado = barraDataPassada(s, d.usuarioId, d.inicio, d.hoje);
+  if (passado) return erro(passado);
   const { usuarioId, hoje, ...resto } = d;
   void usuarioId;
   const [st, id] = nid(s, "REC");
@@ -723,11 +774,11 @@ export function taxaCartaoBp(s: State, c: { modo: "debito" | "credito"; parcelas
   if (c.parcelas <= 1) return t.creditoVistaBp;
   return t.parceladoBp[String(c.parcelas)] ?? 0;
 }
-/** Débito e crédito à vista: a empresa absorve a taxa. Parcelado: a taxa é repassada ao aluno (acréscimo calculado para a empresa receber o valor cheio). */
+/** Quem paga a taxa (empresa ou aluno) vem dos Meios de pagamento. Quando é o aluno, o acréscimo é calculado para a empresa receber o valor cheio. */
 export function cartaoDoRecebimento(s: State, valorCents: number, c: { modo: "debito" | "credito"; parcelas: number }): CartaoRecebimento {
   const parcelas = c.modo === "debito" ? 1 : Math.max(1, Math.floor(c.parcelas));
   const taxaBp = taxaCartaoBp(s, { modo: c.modo, parcelas });
-  const repassa = c.modo === "credito" && parcelas > 1 && taxaBp > 0 && taxaBp < 10000;
+  const repassa = meiosDe(s).taxaDe[meioDoCartao({ modo: c.modo, parcelas })] === "aluno" && taxaBp > 0 && taxaBp < 10000;
   const acrescimoCents = repassa ? Math.ceil((valorCents * 10000) / (10000 - taxaBp)) - valorCents : 0;
   return { modo: c.modo, parcelas, taxaBp, acrescimoCents };
 }

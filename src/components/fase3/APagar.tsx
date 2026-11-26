@@ -77,7 +77,7 @@ export function APagar({ unidade, filtroInicial = "tudo", onMsg }: { unidade?: s
     const comum = { fornecedor: nc.fornecedor, categoria: nc.categoria, unidade: nc.unidade, descricao: nc.descricao, valorCents: parseBrl(nc.valor), ...(nc.forma ? { formaPrevista: nc.forma } : {}), ...(nc.contaPrevista ? { contaPrevistaId: nc.contaPrevista } : {}) };
     const r = nc.repetir
       ? run((s) => criarRecorrencia(s, { ...comum, frequencia: nc.repetir as "semanal" | "mensal" | "anual", inicio: nc.vencimento, ...(nc.ate ? { fim: nc.ate } : {}), responsavelId: u.id, usuarioId: u.id, hoje: HOJE }))
-      : run((s) => criarContaPagar(s, { ...comum, vencimento: nc.vencimento, competencia: nc.competencia || undefined, recorrente: false, responsavelId: u.id }));
+      : run((s) => criarContaPagar(s, { ...comum, vencimento: nc.vencimento, competencia: nc.competencia || undefined, recorrente: false, responsavelId: u.id, lancadoPorId: u.id }));
     out(r, nc.repetir ? `Despesa recorrente criada: as contas ${FREQ[nc.repetir]} já foram geradas para os próximos 60 dias.` : "Conta cadastrada.");
     if (r.ok) { setNovaConta(false); setNc({ ...nc, fornecedor: "", descricao: "", valor: "", competencia: "", repetir: "", ate: "" }); }
   };
@@ -99,7 +99,7 @@ export function APagar({ unidade, filtroInicial = "tudo", onMsg }: { unidade?: s
           {editPagar?.id === c.id && (
             <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <label className="block"><span className={lbl}>Valor</span><Dinheiro className={`${inputCls} !w-32`} value={editPagar.valor} onChange={(e) => setEditPagar({ ...editPagar, valor: e.target.value })} /></label>
-              <label className="block"><span className={lbl}>Vencimento</span><input type="date" className={`${inputCls} !w-40`} value={editPagar.vencimento} onChange={(e) => setEditPagar({ ...editPagar, vencimento: e.target.value })} /></label>
+              <label className="block"><span className={lbl}>Vencimento</span><input type="date" className={`${inputCls} !w-40`} min={u.pode("retroativo") ? undefined : HOJE} value={editPagar.vencimento} onChange={(e) => setEditPagar({ ...editPagar, vencimento: e.target.value })} /></label>
               <button type="button" className={btnCls} onClick={() => { const r = run((s) => alterarContaPagar(s, c.id, { valorCents: parseBrl(editPagar.valor), vencimento: editPagar.vencimento, usuarioId: u.id })); out(r, c.recorrenciaId ? "Só esta conta foi alterada (a série continua igual)." : "Conta alterada."); if (r.ok) setEditPagar(null); }}>Salvar</button>
               {c.recorrenciaId && <p className="w-full text-[11px] text-slate-500">Muda só esta ocorrência. Para mudar as próximas, use “Alterar série” em Despesas recorrentes.</p>}
             </div>
@@ -163,7 +163,7 @@ export function APagar({ unidade, filtroInicial = "tudo", onMsg }: { unidade?: s
               <label className="block"><span className={lbl}>Categoria *</span><select className={inputCls} value={nc.categoria} onChange={(e) => setNc({ ...nc, categoria: e.target.value })}>{gruposDespesa(state).map((g) => <optgroup key={g.id} label={g.nome}>{g.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</optgroup>)}</select></label>
               <label className="block"><span className={lbl}>Unidade / centro de custo *</span><select className={inputCls} value={nc.unidade} onChange={(e) => setNc({ ...nc, unidade: e.target.value })}>{unidades.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}<option value="Empresa">Empresa (geral)</option></select></label>
               <label className="block"><span className={lbl}>Valor (R$) *</span><Dinheiro className={inputCls} value={nc.valor} onChange={(e) => setNc({ ...nc, valor: e.target.value })} /></label>
-              <label className="block"><span className={lbl}>{nc.repetir ? "Primeiro vencimento *" : "Vencimento *"}</span><input type="date" className={inputCls} value={nc.vencimento} onChange={(e) => setNc({ ...nc, vencimento: e.target.value })} /></label>
+              <label className="block"><span className={lbl}>{nc.repetir ? "Primeiro vencimento *" : "Vencimento *"}</span><input type="date" className={inputCls} min={u.pode("retroativo") ? undefined : HOJE} value={nc.vencimento} onChange={(e) => setNc({ ...nc, vencimento: e.target.value })} /></label>
             </div>
             <label className="block max-w-xs"><span className={lbl}>Repetir</span><select className={inputCls} value={nc.repetir} onChange={(e) => setNc({ ...nc, repetir: e.target.value as typeof nc.repetir })}><option value="">Não repetir</option><option value="mensal">Todo mês</option><option value="semanal">Toda semana</option><option value="anual">Todo ano</option></select></label>
             <Mais resumo="Mais detalhes (competência, forma e conta previstas)">
@@ -205,7 +205,7 @@ export function APagar({ unidade, filtroInicial = "tudo", onMsg }: { unidade?: s
                   {editRec?.id === x.id && (
                     <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-white p-3">
                       <label className="block"><span className={lbl}>Novo valor</span><Dinheiro className={`${inputCls} !w-32`} value={editRec.valor} onChange={(e) => setEditRec({ ...editRec, valor: e.target.value })} /></label>
-                      <label className="block"><span className={lbl}>A partir de</span><input type="date" className={`${inputCls} !w-40`} value={editRec.aPartirDe} onChange={(e) => setEditRec({ ...editRec, aPartirDe: e.target.value })} /></label>
+                      <label className="block"><span className={lbl}>A partir de</span><input type="date" className={`${inputCls} !w-40`} min={u.pode("retroativo") ? undefined : HOJE} value={editRec.aPartirDe} onChange={(e) => setEditRec({ ...editRec, aPartirDe: e.target.value })} /></label>
                       <button type="button" className={btnCls} onClick={() => { const r = run((s) => alterarRecorrencia(s, x.id, { valorCents: parseBrl(editRec.valor), aPartirDe: editRec.aPartirDe, usuarioId: u.id, hoje: HOJE })); out(r, "Série alterada: as próximas contas em aberto já mudaram."); if (r.ok) setEditRec(null); }}>Aplicar às próximas</button>
                       <button type="button" className={btn2Cls} onClick={() => { const r = run((s) => alterarRecorrencia(s, x.id, { ativa: false, aPartirDe: editRec.aPartirDe, usuarioId: u.id, hoje: HOJE })); out(r, "Série encerrada: as próximas contas em aberto foram canceladas."); if (r.ok) setEditRec(null); }}>Encerrar a série</button>
                       <p className="w-full text-[11px] text-slate-500">Contas já pagas e as de antes da data não mudam. Para mudar só uma conta, use “Alterar” nela.</p>

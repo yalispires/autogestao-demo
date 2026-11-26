@@ -14,6 +14,8 @@ import { brl, parseBrl } from "@/lib/money";
 import { definirNegociacao, previaNegociacao, type LinhaNegociacao } from "@/domain/negociacao";
 import { errosDoPagamento, estadoVazio, linhasDoPagamento, type EstadoPagamento } from "@/domain/pagamentoEtapas";
 import { PagamentoEmEtapas } from "@/components/fase3/PagamentoEmEtapas";
+import { meiosDe, regraDeParcelamento } from "@/domain/meiosPagamento";
+import { QuitarParcelas } from "./QuitarParcelas";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 
@@ -161,7 +163,7 @@ const SUBABAS: { id: GrupoCatalogo; label: string; icone: string }[] = [
 
 /** Compra de serviços: escolhe pacotes, itens avulsos e/ou taxas; ao cadastrar, segue para o Caixa do aluno (onde se define como será pago). */
 export function TabComprar({ aluno, onComprado }: { aluno: Aluno; onComprado?: () => void }) {
-  const { state, run } = useStore();
+  const { state, run, avisar } = useStore();
   const u = useUsuarioAtual();
   const [sub, setSub] = useState<GrupoCatalogo>("pacote");
   const [cat, setCat] = useState("");
@@ -192,6 +194,7 @@ export function TabComprar({ aluno, onComprado }: { aluno: Aluno; onComprado?: (
     }));
     if (!r.ok) { setMsg({ t: r.erro, ok: false }); return; }
     setMsg({ t: "", ok: true }); setItens([]);
+    avisar("Compra cadastrada. Agora defina como será paga.");
     onComprado?.();
   };
 
@@ -252,7 +255,7 @@ const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wid
 const Faixa = ({ children }: { children: React.ReactNode }) => <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">{children}</p>;
 
 export function DefinirPagamento({ venda }: { venda: Venda }) {
-  const { state, run } = useStore();
+  const { state, run, avisar } = useStore();
   const u = useUsuarioAtual();
   const [ajustar, setAjustar] = useState(false);
   const [acrIt, setAcrIt] = useState<Record<number, string>>({});
@@ -266,15 +269,19 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
   const desconto = itensDaCompra.reduce((s, x) => s + (x.taxa ? 0 : parseBrl(descIt[x.i] ?? "")), 0);
   const comercial = venda.comercialCents + acrescimo - desconto;
   const total = comercial + venda.taxasCents;
-  const erros = errosDoPagamento(total, pag);
+  const regras = { regra: regraDeParcelamento(state, state.matriculas.find((m) => m.vendaId === venda.id)?.tipoProcesso), minVenc: u.pode("retroativo") ? undefined : HOJE };
+  const erros = errosDoPagamento(total, pag, regras);
   // A entrada é recebida agora no caixa; as demais partes viram cobranças futuras.
   const linhas: LinhaNegociacao[] = linhasDoPagamento(pag, HOJE).map((l) => ({ valorCents: l.valorCents, forma: l.forma, vencimento: l.vencimento, parcelas: l.parcelas > 1 ? l.parcelas : undefined, baixar: !!l.entrada }));
   const confirmar = () => {
     const r = run((s) => definirNegociacao(s, venda.id, { acrescimoCents: acrescimo, descontoCents: desconto, linhas, usuarioId: u.id, hoje: HOJE }));
     setMsg(r.ok ? "" : r.erro);
+    if (r.ok) avisar("Pagamento combinado. As cobranças estão na aba Financeiro.");
   };
   const temBaixa = linhas.some((l) => l.baixar);
-  const pixCartao = linhas.some((l) => l.baixar && (l.forma === "pix" || l.forma === "cartao"));
+  const regraPix = meiosDe(state).baixa.pix;
+  const pixNaHora = regraPix.modo === "automatica" && regraPix.dias === 0;
+  const aguarda = linhas.some((l) => l.baixar && (l.forma === "cartao" || (l.forma === "pix" && !pixNaHora)));
 
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-5">
@@ -307,7 +314,7 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
         </div>
       )}
 
-      <PagamentoEmEtapas total={total} value={pag} onChange={(p) => setPag({ ...pag, ...p })} hoje={HOJE} />
+      <PagamentoEmEtapas total={total} value={pag} onChange={(p) => setPag({ ...pag, ...p })} hoje={HOJE} regras={regras} />
 
       {erros.length === 0 && (
         <div className="space-y-2">
@@ -325,7 +332,7 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
         </div>
       )}
 
-      {temBaixa && erros.length === 0 && <p className="text-xs text-slate-600">A entrada é baixada no caixa ao confirmar. {pixCartao ? <span className="text-amber-800">Pix e cartão ficam <strong>aguardando confirmação</strong> e só entram no saldo depois de conferidos.</span> : null}</p>}
+      {temBaixa && erros.length === 0 && <p className="text-xs text-slate-600">A entrada é baixada no caixa ao confirmar. {aguarda ? <span className="text-amber-800">{pixNaHora ? "O cartão segue" : "Pix e cartão seguem"} a regra de baixa dos Meios de pagamento e podem ficar <strong>aguardando baixa</strong>.</span> : null}</p>}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
         <Aviso msg={msg} />
         {erros.length === 0
@@ -337,20 +344,21 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
 }
 
 // ---------------------------------------------------------------- Caixa do aluno
-export function TabFinanceiro({ aluno, onIr }: { aluno: Aluno; onIr: (aba: "lancamentos") => void }) {
+export function TabFinanceiro({ aluno, aQuitar, onSairDaQuitacao, onIr }: { aluno: Aluno; aQuitar: string[]; onSairDaQuitacao: () => void; onIr: (aba: "lancamentos") => void }) {
   const { state } = useStore();
   const pendentes = state.vendas.filter((v) => v.alunoId === aluno.id && v.pagamentoPendente);
   return (
     <div className="space-y-4">
+      {aQuitar.length > 0 && <QuitarParcelas ids={aQuitar} onFechar={onSairDaQuitacao} onVer={() => { onSairDaQuitacao(); onIr("lancamentos"); }} />}
       {pendentes.map((v) => <DefinirPagamento key={v.id} venda={v} />)}
-      {pendentes.length === 0 && (
+      {pendentes.length === 0 && aQuitar.length === 0 && (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
           <p className="text-sm font-semibold text-slate-700">Nenhuma compra aguardando negociação.</p>
           <p className="text-xs text-slate-500">Para vender, use “Comprar serviços”. As parcelas e recebimentos ficam na aba Financeiro.</p>
           <button className={btn2Cls} onClick={() => onIr("lancamentos")}>Ver financeiro</button>
         </div>
       )}
-      <p className="text-xs text-slate-500">Valores pendentes de confirmação não entram no caixa nem liberam créditos. Para renegociar dívidas vencidas, use Financeiro → A receber.</p>
+      <p className="text-xs text-slate-500">Valores pendentes de confirmação não entram no caixa nem liberam créditos. Para quitar várias parcelas ou renegociar, marque-as na aba Financeiro.</p>
     </div>
   );
 }

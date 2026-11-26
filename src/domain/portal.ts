@@ -1,6 +1,7 @@
 // Fase 5 — ações do portal do instrutor: presença, abastecimento, manutenção e indicação de alunos.
 // Funções puras sobre o State. Cada ação confere se quem faz é mesmo o dono do registro.
 import { addLead } from "./engine";
+import { barraDataPassada } from "./permissoes";
 import { criarPendencia } from "./pendencias";
 import { NOME_EXAME, registrarPresenca, registrarResultado } from "./agenda";
 import { addDays } from "../lib/money";
@@ -31,6 +32,7 @@ export function registrarAbastecimento(s: State, d: { instrutorId: string; veicu
   const v = s.frota.veiculos.find((x) => x.id === d.veiculoId && x.ativo);
   if (!v) return erro("Escolha um veículo ativo.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data) || d.data > d.hoje) return erro("A data do abastecimento não pode ser futura.");
+  if (barraDataPassada(s, d.instrutorId, d.data, d.hoje)) return erro("O abastecimento é lançado no mesmo dia. Data que já passou: fale com o gestor.");
   if (!(d.litros > 0 && d.litros <= 300)) return erro("Informe os litros (entre 1 e 300).");
   if (!Number.isInteger(d.valorCents) || d.valorCents <= 0) return erro("Informe o valor pago.");
   if (!Number.isInteger(d.km) || d.km < 0) return erro("Informe o KM do painel.");

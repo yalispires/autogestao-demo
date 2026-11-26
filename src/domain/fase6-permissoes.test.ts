@@ -19,18 +19,19 @@ describe("permissões: padrões", () => {
     expect([cargoDe("F1"), cargoDe("F2"), cargoDe("F3")]).toEqual(["gestor", "gerente", "atendente"]);
     for (const p of PERMISSOES) {
       expect(temPermissao(seed, "F1", p.id)).toBe(true);
-      expect(temPermissao(seed, "F2", p.id)).toBe(!["conferir_envelopes", "folha"].includes(p.id)); // por padrão, só o gestor
+      expect(temPermissao(seed, "F2", p.id)).toBe(!["conferir_envelopes", "folha", "retroativo"].includes(p.id)); // por padrão, só o gestor
       expect(temPermissao(seed, "F3", p.id)).toBe(false);
       expect(temPermissao(seed, "F4", p.id)).toBe(false);
     }
     expect(temPermissao(seed, "NAOEXISTE", "painel")).toBe(false);
   });
-  it("aulas retroativas: a chave de Regras continua valendo como padrão do atendente", () => {
-    expect(podeRetroativo(seed, "F3")).toBe(false);
-    const s = { ...seed, config: { ...seed.config, atendentePodeRetroativo: true } };
-    expect(temPermissao(s, "F3", "retroativo")).toBe(true);
-    expect(podeRetroativo(s, "F3")).toBe(true);
-    expect(podeRetroativo(seed, "F3", "F2")).toBe(true); // com autorização de gerente/gestor
+  it("datas passadas: só o gestor por padrão; gerente quando liberado; a autorização precisa vir de quem pode", () => {
+    expect([podeRetroativo(seed, "F1"), podeRetroativo(seed, "F2"), podeRetroativo(seed, "F3")]).toEqual([true, false, false]);
+    expect(podeRetroativo(seed, "F3", "F1")).toBe(true);
+    expect(podeRetroativo(seed, "F3", "F2")).toBe(false);
+    const s = { ...seed, permissoes: { cargos: {}, pessoas: { F2: { conceder: ["retroativo"], negar: [] } } } };
+    expect(podeRetroativo(s, "F2")).toBe(true);
+    expect(podeRetroativo(s, "F3", "F2")).toBe(true);
   });
 });
 

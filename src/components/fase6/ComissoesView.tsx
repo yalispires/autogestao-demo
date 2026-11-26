@@ -86,12 +86,13 @@ export function ComissoesView() {
       <PageHeader titulo="Comissões" subtitulo="Calculadas sobre o dinheiro já confirmado, para quem conduziu a negociação." />
       {pendente && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">A política ainda não foi definida: está valendo o padrão (atendente {pctTxt(cfg.atendentePct)} sobre o recebido, sem faixas de bônus, instrutor sem valor fixo). Ajuste em &quot;Política de comissão&quot;, abaixo.</p>}
       {barra}
+      <p className="text-xs text-slate-600">“Recebido que conta” é o dinheiro confirmado sem as taxas do Detran. Reembolso só desconta a comissão quando é feito no mesmo mês do recebimento.</p>
 
       <Card title="Por pessoa" action={<span className="text-sm font-semibold tabular-nums">Total: {brl(total)}</span>}>
         {linhas.length === 0 ? <p className="text-sm text-slate-500">Nenhuma venda ou recebimento neste período.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="text-xs text-slate-500"><tr><th className="py-1.5 font-semibold">Pessoa</th><th className="font-semibold">Vendas</th><th className="font-semibold">Valor vendido</th><th className="font-semibold">Recebido (confirmado)</th><th className="font-semibold">Regra aplicada</th><th className="text-right font-semibold">Comissão</th></tr></thead>
+              <thead className="text-xs text-slate-500"><tr><th className="py-1.5 font-semibold">Pessoa</th><th className="font-semibold">Vendas</th><th className="font-semibold">Valor vendido</th><th className="font-semibold">Recebido que conta</th><th className="font-semibold">Regra aplicada</th><th className="text-right font-semibold">Comissão</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {linhas.map((l) => (
                   <tr key={l.funcionarioId}>

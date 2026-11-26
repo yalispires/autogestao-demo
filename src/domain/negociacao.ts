@@ -1,7 +1,9 @@
 // Negociação do Caixa do aluno: acréscimo/desconto e VÁRIAS linhas de recebimento (pagamento misto).
 // Ex.: parte em dinheiro, parte no cartão, parte no Pix, parte em promissória. A soma das linhas precisa fechar o total.
 import { addDays } from "../lib/money";
+import { barraDataPassada } from "./permissoes";
 import { ALCADA_DESCONTO_PCT } from "./engine";
+import { errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
 import { registrarRecebimento } from "./finance";
 import type { FormaPagamento, Recebivel, Resultado, State } from "./types";
 
@@ -63,8 +65,14 @@ export function definirNegociacao(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.vencimento)) return erro("Informe a data de vencimento de cada linha.");
     if (!Number.isInteger(l.parcelas ?? 1) || (l.parcelas ?? 1) < 1 || (l.parcelas ?? 1) > 36) return erro("Parcelas: de 1 a 36.");
   }
+  for (const l of d.linhas) { const passado = barraDataPassada(s, d.usuarioId, l.vencimento, d.hoje); if (passado) return erro(passado); }
   const soma = totalLinhas(d.linhas);
   if (soma !== total) return erro(soma < total ? "Ainda falta distribuir parte do valor nas formas de pagamento." : "As formas de pagamento passam do valor total.");
+
+  const semEntrada = (l: LinhaNegociacao) => l.forma === "promissoria" || (l.parcelas ?? 1) > 1 || l.vencimento > d.hoje;
+  const tipo = s.matriculas.find((m) => m.vendaId === v.id)?.tipoProcesso;
+  const limite = errosDeParcelamento(regraDeParcelamento(s, tipo), d.linhas.map((l) => ({ forma: l.forma, parcelas: l.parcelas, entrada: !semEntrada(l) })));
+  if (limite.length) return erro(limite[0]);
 
   // gera as cobranças
   const previa = previaNegociacao(d.linhas);

@@ -42,29 +42,29 @@ test("financeiro: paga uma conta a pagar e o valor pago é registrado", async ({
   await expect.poll(async () => (await estado(page)).fin.contasPagar.find((c: { id: string }) => c.id === conta.id).pagoCents).toBeGreaterThan(0);
 });
 
-test("financeiro: cria conta Pix e salva as taxas da maquininha", async ({ page }) => {
+test("financeiro: cria conta Pix; as taxas da maquininha ficam em Meios de pagamento", async ({ page }) => {
   await abrir(page, "/gestor/financeiro");
   await aba(page, "Contas");
-  await page.getByText("Cadastrar conta e taxas da maquininha").click();
+  await page.getByText("Cadastrar conta e meios de pagamento").click();
   await page.getByLabel(/^Nome/).fill("Pix Sicoob");
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByText("Conta criada.")).toBeVisible();
-  await page.getByLabel("Débito (%)").fill("1,5");
-  await page.getByLabel("Crédito à vista (%)").fill("3");
-  await page.getByRole("button", { name: "Salvar taxas" }).click();
-  await expect(page.getByText("Taxas salvas.")).toBeVisible();
-  const s = await estado(page);
-  expect(s.fin.contas.some((c: { nome: string; tipo: string }) => c.nome === "Pix Sicoob" && c.tipo === "pix")).toBe(true);
-  expect(s.config.taxasCartao).toMatchObject({ debitoBp: 150, creditoVistaBp: 300 });
+  expect((await estado(page)).fin.contas.some((c: { nome: string; tipo: string }) => c.nome === "Pix Sicoob" && c.tipo === "pix")).toBe(true);
+  await page.getByRole("link", { name: "Abrir Meios de pagamento" }).click();
+  await page.getByLabel("Taxa: Cartão de débito", { exact: true }).fill("1,5");
+  await page.getByLabel("Taxa: Crédito à vista", { exact: true }).fill("3");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByText(/^Salvo\./)).toBeVisible();
+  expect((await estado(page)).config.taxasCartao).toMatchObject({ debitoBp: 150, creditoVistaBp: 300 });
 });
 
-test("financeiro: recebe uma parcela por Pix e ela fica aguardando confirmação", async ({ page }) => {
+test("financeiro: recebe uma parcela no cartão e ela fica aguardando baixa", async ({ page }) => {
   await abrir(page, "/gestor/financeiro");
   await aba(page, "A receber");
   const n0 = (await estado(page)).fin.movimentos.length;
   await page.getByPlaceholder(/Nome, CPF ou ID/).fill("*");
   await page.getByRole("button", { name: "Receber", exact: true }).first().click();
-  await page.getByLabel("Forma", { exact: true }).selectOption({ label: "Pix" });
+  await page.getByLabel("Forma", { exact: true }).selectOption({ label: "Cartão" });
   await page.getByRole("button", { name: "Registrar recebimento" }).click();
   await expect.poll(async () => (await estado(page)).fin.movimentos.length).toBe(n0 + 1);
   expect((await estado(page)).fin.movimentos.at(-1).confirmado).toBe(false);

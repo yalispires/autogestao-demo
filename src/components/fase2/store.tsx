@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Rascunho } from "@/domain/wizard";
 import type { Resultado, State } from "@/domain/types";
 import { seedInicial } from "@/domain/seed-inicial";
+import { Balao } from "@/components/Balao";
 import { CHAVE_SALVO, comPadroes, estadoValido, interpretar } from "@/lib/persistencia";
 import { auditar, registrarAuditoria } from "@/domain/auditoria";
 import { HOJE, agoraTexto } from "@/domain/relogio";
-import { gerarRecorrencias } from "@/domain/finance";
+import { aplicarBaixasAutomaticas, gerarRecorrencias } from "@/domain/finance";
 
 interface Ctx {
   state: State; run: (fn: (s: State) => Resultado) => Resultado;
@@ -17,6 +18,10 @@ interface Ctx {
   textoIlegivel: () => string;
   /** Muda a cada navegação feita pelo sistema: a tela é montada de novo, mesmo que o endereço seja o mesmo. */
   navegacao: number; /** Registra uma navegação, com a ação a abrir e a tela de destino. */ irCom: (intencao: string | null, destino: string) => void;
+  /** Mostra um balão flutuante que continua na tela mesmo se o formulário que o gerou fechar. */
+  avisar: (texto: string, ok?: boolean) => void;
+  /** A última gravação tentada: os balões usam para aparecer de novo quando a ação se repete. */
+  ultimaAcao: { n: number; erro: string; origem: Element | null };
   /** true depois de carregar o que estava salvo neste navegador. */
   pronto: boolean;
   /** Volta à base inicial (cidades, funcionários e locais informados + 5 alunos fictícios). */
@@ -38,15 +43,20 @@ interface Ctx {
 }
 const StoreCtx = createContext<Ctx | null>(null);
 
+/** A base de partida já com os padrões do aplicativo (os mesmos dos dados salvos). */
+const BASE = comPadroes(seedInicial);
+/** O que o sistema faz sozinho: contas recorrentes e baixas automáticas que venceram. */
+const rotinas = (s: State) => aplicarBaixasAutomaticas(s, HOJE);
+
 export { usuarioDoPerfil } from "@/domain/usuarios";
 import { usuarioDoPerfil } from "@/domain/usuarios";
 
 /** Estado salvo automaticamente neste navegador (localStorage). Sem servidor ainda: o banco de dados real vem na Fase 7. */
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>(seedInicial);
+  const [state, setState] = useState<State>(BASE);
   const [pronto, setPronto] = useState(false);
   // Sempre a versão mais nova dos dados (uma resposta que chega atrasada não pode desfazer o que veio depois).
-  const atualRef = useRef<State>(seedInicial);
+  const atualRef = useRef<State>(BASE);
   const gravadoRef = useRef<string | null>(null); // o último texto que esta aba leu ou gravou
   const ilegivelRef = useRef("");
   const [falhaDados, setFalha] = useState<"ilegivel" | "sem_salvar" | null>(null);
@@ -96,7 +106,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     gravadoRef.current = texto;
     lerEndereco(); // abrir direto, atualizar a página ou abrir em outra aba mantém o filtro do endereço
     // Gera as despesas recorrentes dos próximos 60 dias (sem duplicar) e registra na auditoria como "sistema".
-    if (salvo) aplicar(auditar(salvo, gerarRecorrencias(salvo, HOJE), { porId: "sistema", em: agoraTexto() }));
+    // e dá as baixas automáticas que chegaram no prazo.
+    if (salvo) aplicar(auditar(salvo, rotinas(gerarRecorrencias(salvo, HOJE)), { porId: "sistema", em: agoraTexto() }));
     else if (!texto) gravar(atualRef.current);
     try { const a = localStorage.getItem("autogestao:ator:v1"); if (a) setAtores(JSON.parse(a)); } catch { /* sem ator salvo */ }
     setPronto(true);
@@ -136,15 +147,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const eu = state.funcionarios.find((f) => f.id === porId && f.ativo && f.cargo !== "instrutor");
     setRascunho(r && eu ? { ...r, operadorId: eu.id, caixaId: eu.id, ...(r.orcamentoId ? {} : { negociadorId: eu.id }) } : r);
   };
+  const [recado, setRecado] = useState<{ t: string; ok: boolean; n: number } | null>(null);
+  const avisar = useCallback((t: string, ok = true) => setRecado((r) => ({ t, ok, n: (r?.n ?? 0) + 1 })), []);
+  const fecharRecado = useCallback(() => setRecado(null), []);
+  const [ultimaAcao, setUltimaAcao] = useState<Ctx["ultimaAcao"]>({ n: 0, erro: "", origem: null });
   // Caminho único de gravação: aplica a operação sobre os dados mais novos, registra na auditoria e já salva.
   const run = useCallback((fn: (s: State) => Resultado) => {
-    const base = sincronizar();
+    const lida = sincronizar();
+    const comBaixas = rotinas(lida);
+    const base = comBaixas === lida ? lida : auditar(lida, comBaixas, { porId: "sistema", em: agoraTexto() });
     const r = fn(base);
     if (r.ok) aplicar(auditar(base, r.state, { porId, em: agoraTexto() }));
+    const origem = typeof document === "undefined" ? null : document.activeElement;
+    setUltimaAcao((u) => ({ n: u.n + 1, erro: r.ok ? "" : r.erro, origem }));
     return r;
   }, [porId, sincronizar, aplicar]);
   const recomecar = (s: State) => { ilegivelRef.current = ""; aplicar(s); };
-  return <StoreCtx.Provider value={{ state, run, pronto, falhaDados, textoIlegivel: () => ilegivelRef.current, navegacao, irCom, atores, setAtor: (perfil, id) => setAtores((a) => ({ ...a, [perfil]: id })), reset: () => recomecar(seedInicial), carregarDemo: () => { void import("@/domain/seed").then((m) => recomecar(m.seed)).catch(() => undefined); },
+  return <StoreCtx.Provider value={{ state, run, avisar, ultimaAcao, pronto, falhaDados, textoIlegivel: () => ilegivelRef.current, navegacao, irCom, atores, setAtor: (perfil, id) => setAtores((a) => ({ ...a, [perfil]: id })), reset: () => recomecar(BASE), carregarDemo: () => { void import("@/domain/seed").then((m) => recomecar(comPadroes(m.seed))).catch(() => undefined); },
     exportar: () => JSON.stringify({ app: "autogestao", versao: 1, salvoEm: new Date().toISOString(), dados: state }, null, 1),
     importar: (json: string) => {
       try {
@@ -154,7 +173,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         recomecar(registrarAuditoria(comPadroes(d), { area: "dados", acao: "Backup restaurado", refId: "backup", resumo: `Arquivo salvo em ${typeof o?.salvoEm === "string" ? o.salvoEm.slice(0, 16).replace("T", " ") : "data desconhecida"}` }, { porId, em: agoraTexto() }));
         return null;
       } catch { return "Não consegui ler o arquivo (JSON inválido)."; }
-    }, rascunho, setRascunho: definirRascunho, fichaAlunoId, setFichaAlunoId, intencao, setIntencao }}>{children}</StoreCtx.Provider>;
+    }, rascunho, setRascunho: definirRascunho, fichaAlunoId, setFichaAlunoId, intencao, setIntencao }}>{children}{recado && <Balao key={recado.n} texto={recado.t} ok={recado.ok} onFechar={fecharRecado} />}</StoreCtx.Provider>;
 }
 
 /** Abre o assistente de matrícula (já pré-preenchido) na tela "Nova matrícula" do perfil atual. */
@@ -193,9 +212,26 @@ export const nomeFunc = (s: State, id: string) => {
   return f ? `${f.nome}${f.ativo ? "" : " (inativa)"}` : "—";
 };
 
+/**
+ * Resultado de uma ação, em balão flutuante. Fechado (no X ou pelo tempo), volta a aparecer se a mesma ação for tentada de novo
+ * com o mesmo resultado: o mesmo erro, ou o mesmo sucesso disparado deste mesmo bloco da tela.
+ */
 export function Aviso({ msg, ok }: { msg: string; ok?: boolean }) {
-  if (!msg) return null;
-  return <p role="status" className={`rounded-lg px-3 py-2 text-sm ${ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg}</p>;
+  const { ultimaAcao } = useStore();
+  const ancora = useRef<HTMLSpanElement>(null);
+  const chave = `${ok ? 1 : 0}|${msg}`;
+  const [visto, setVisto] = useState({ chave, fechado: false });
+  if (visto.chave !== chave) setVisto({ chave, fechado: false });
+  const fechar = useCallback(() => setVisto((v) => ({ ...v, fechado: true })), []);
+  const acaoVista = useRef(ultimaAcao.n);
+  useEffect(() => {
+    if (acaoVista.current === ultimaAcao.n) return;
+    acaoVista.current = ultimaAcao.n;
+    const mesmoErro = !ok && ultimaAcao.erro === msg;
+    const mesmoSucesso = !!ok && !ultimaAcao.erro && !!ultimaAcao.origem && !!ancora.current?.parentElement?.contains(ultimaAcao.origem);
+    if (mesmoErro || mesmoSucesso) setVisto((v) => ({ ...v, fechado: false }));
+  }, [ultimaAcao, msg, ok]);
+  return (<><span ref={ancora} hidden />{msg && !visto.fechado && <Balao key={chave} texto={msg} ok={ok} onFechar={fechar} />}</>);
 }
 
 export const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400";

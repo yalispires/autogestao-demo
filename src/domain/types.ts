@@ -186,6 +186,8 @@ export interface Movimento {
   /** Lançamento que acompanha outro (acréscimo e taxa do cartão): são estornados junto. */ paiId?: string;
   estornoDe?: string; justificativa?: string; rejeitado?: boolean; // rejeitado = Pix/comprovante que não foi confirmado
   cartao?: CartaoRecebimento;
+  /** Dia em que a baixa sai sozinha (meios com baixa automática com prazo). */ baixaPrevista?: string;
+  /** A baixa saiu pela regra do meio de pagamento, sem conferência de uma pessoa. */ baixaAutomatica?: boolean;
   /** Despesa paga do caixa: a funcionária guardou o recibo/comprovante no envelope. */
   comprovante?: boolean;
 }
@@ -313,6 +315,16 @@ export interface Preferencias { veiculosExibidos: Record<string, string[]> }
 /** Pré-lista: aluno aguardando marcação oficial. NÃO consome crédito (só a marcação oficial consome). */
 export interface PreItem { id: string; alunoId: string; tipo: "teorico" | "pratico"; criadoEm: string; criadoPorId: string; dataPrevista?: string; status: "aguardando" | "marcado" | "removido" }
 
+export type MeioBaixa = "pix" | "debito" | "credito_vista" | "credito_parcelado";
+/** Como o recebimento deixa de ficar "aguardando baixa": sozinho (após "dias"; 0 = na hora) ou só quando alguém autorizado confere. "dias" também é a previsão mostrada. */
+export interface RegraBaixa { modo: "automatica" | "autorizacao"; dias: number }
+export interface RegraParcelamento { maxBoleto: number; maxPromissoria: number; promissoriaExigeEntrada: boolean }
+export interface MeiosPagamento {
+  baixa: Record<MeioBaixa, RegraBaixa>;
+  taxaDe: Record<"debito" | "credito_vista" | "credito_parcelado", "empresa" | "aluno">;
+  /** Por tipo de processo da matrícula (e "Outras compras"). */ parcelamento: Record<string, RegraParcelamento>;
+}
+
 /** Regras configuráveis por empresa. Valores iniciais ILUSTRATIVOS (decisões pendentes: política de cancelamento etc.). */
 export interface Regras {
   /** Regras da Central de Propostas. Ausente = padrões. */
@@ -343,6 +355,8 @@ export interface Regras {
   gruposDespesa?: GrupoDespesa[];
   /** Política de comissão definida pelo gestor. Ausente = padrão (1% base, sem faixas, instrutor sem valor fixo). */
   comissao?: ConfigComissao;
+  /** Baixa, taxas do cartão e parcelamento. Ausente = tudo aguarda conferência. */
+  meiosPagamento?: MeiosPagamento;
   /** Meta mensal de vendas (valor comercial): da empresa toda e/ou de cada unidade. Ausente = sem meta. */
   metasVendas?: { empresaCents?: number; porUnidade?: Record<string, number> };
   /** Dias sem movimento para considerar o aluno parado, por etapa. Ausente = 15 / 10 / 20. */
@@ -390,6 +404,8 @@ export type PeriodoDia = "manha" | "tarde" | "noite";
 /** Questionário do aluno aprovado na prova teórica: quando ele quer fazer aula (base para encaixar em horário que ficar livre). */
 export interface InteresseAula {
   alunoId: string; dias: number[]; periodos: PeriodoDia[];
+  /** Quadro de horários: dia da semana ("1" = segunda) → horários de início em que o aluno pode. Respostas antigas não têm. */
+  horarios?: Record<string, string[]>;
   /** Topa ser chamado em cima da hora (hoje ou amanhã). */
   avisoCurto: boolean;
   /** Topa fazer aula em outra cidade/unidade. */

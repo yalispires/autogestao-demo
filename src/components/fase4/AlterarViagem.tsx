@@ -1,9 +1,10 @@
 "use client";
+import { HOJE } from "@/domain/relogio";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { alterarPrograma, conflitosViagem, dadosDoPrograma, programarViagem, resumoDeslocamento, semPrograma } from "@/domain/frota";
 import { addMin } from "@/lib/tempo";
-import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { ResolverViagem } from "./ResolverViagem";
 import { diaLabel, nomeCurto } from "./shared";
@@ -48,7 +49,7 @@ export function AlterarViagem({ programaId, onFechar, onSalvo }: { programaId: s
         </div>
         <div className="max-h-[72vh] space-y-4 overflow-y-auto p-5">
           <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Dia da saída"><input type="date" className={inputCls} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></Campo>
+            <Campo rotulo="Dia da saída"><input type="date" className={inputCls} min={u.pode("retroativo") ? undefined : HOJE} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></Campo>
             <Campo rotulo="Hora da saída"><input type="time" className={inputCls} value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} /></Campo>
           </div>
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
@@ -76,7 +77,7 @@ export function AlterarViagem({ programaId, onFechar, onSalvo }: { programaId: s
           </div>
 
           {chega && f.hora && <p className="text-xs text-slate-500">Sai {diaLabel(f.data)} às {f.hora} e chega por volta das {chega.hora}.</p>}
-          {erroSalvar && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{erroSalvar}</p>}
+          <Aviso msg={erroSalvar ?? ""} />
           {conferencia && !conferencia.ok && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{conferencia.erro}</p>}
           {conferencia?.ok && conflitos.length > 0 && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{conflitos.length} aula(s) atrapalham o novo horário. Clique em “Ver impedimentos” para resolver.</p>}
           {conferencia?.ok && conflitos.length === 0 && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">✓ Tudo certo para alterar.</p>}

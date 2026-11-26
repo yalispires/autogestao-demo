@@ -6,7 +6,7 @@ import { adicionarCidade, adicionarFuncionario, adicionarLocal, adicionarTipoBlo
 import { distanciaKm, fmtDuracao, duracaoViagemMin } from "@/domain/frota";
 import { prepararLogo } from "@/lib/logo";
 import type { Cargo, Cidade, TipoBloqueio, TipoLocal } from "@/domain/types";
-import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 
 type Aba = "locais" | "cidades" | "equipe" | "bloqueios" | "empresa" | "dados";
@@ -34,7 +34,7 @@ export function CadastrosView() {
 function useAviso() {
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg({ t: r.ok ? t : (r as { erro: string }).erro, ok: r.ok });
-  const el = msg && <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.t}</p>;
+  const el = msg && <Aviso msg={msg.t} ok={msg.ok} />;
   return { out, el };
 }
 
@@ -219,7 +219,7 @@ function Dados() {
   };
   return (
     <div className="space-y-4">
-      {msg && <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.t}</p>}
+      {msg && <Aviso msg={msg.t} ok={msg.ok} />}
       <Card title="Onde ficam os dados">
         <p className="text-sm text-slate-700">Tudo que você cadastra é <strong>salvo automaticamente neste navegador</strong>, neste computador. Se limpar os dados do navegador ou trocar de computador, perde. Por isso baixe um backup de vez em quando. O banco de dados na nuvem (acesso de qualquer lugar) vem na Fase 7. Os arquivos enviados na aba Documentos da ficha ficam à parte (também neste navegador) e <strong>não entram</strong> no backup.</p>
         <p className="mt-2 text-xs text-slate-500">Hoje: {state.alunos.length} alunos · {state.funcionarios.length} funcionários · {state.cadastro.cidades.length} cidades · {state.cadastro.locais.length} locais de prova.</p>

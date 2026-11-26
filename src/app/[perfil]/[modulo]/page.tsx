@@ -16,6 +16,7 @@ import { CaixaView } from "@/components/fase3/CaixaView";
 import { ContratosView } from "@/components/fase3/ContratosView";
 import { CreditosView } from "@/components/fase3/CreditosView";
 import { FinanceiroView } from "@/components/fase3/FinanceiroView";
+import { MeiosPagamentoView } from "@/components/fase3/MeiosPagamentoView";
 import { CadastrosView } from "@/components/fase4/CadastrosView";
 import { AlunoAulasExames, AlunoDocumentos, AlunoEstudos, AlunoFinanceiro } from "@/components/fase5/PortalAluno";
 import { InstrutorAulas, InstrutorPropostas, InstrutorVeiculo } from "@/components/fase5/PortalInstrutor";
@@ -35,7 +36,7 @@ const PacotesView = () => <Catalogo grupo="pacote" />;
 const ItensView = () => <Catalogo grupo="avulso" />;
 const TaxasView = () => <Catalogo grupo="taxa" />;
 
-const fase2 = { metas: MetasView, pedagogico: PedagogicoView, conferencia: ConferenciaView, comercial: ComercialView, configuracoes: ConfiguracoesView, relatorios: RelatoriosView, indicadores: PainelGestorView, auditoria: AuditoriaView, "venda-rapida": VendaRapidaView, pacotes: PacotesView, itens: ItensView, taxas: TaxasView, cadastros: CadastrosView, agenda: AgendaView, exames: ExamesView, frota: FrotaView, pendencias: PendenciasView, regras: RegrasView, caixa: CaixaView, contratos: ContratosView, creditos: CreditosView, financeiro: FinanceiroView, matricula: MatriculaWizard, orcamentos: CentralPropostas, alunos: AlunosView, vendas: VendasView, comissoes: ComissoesView } as const;
+const fase2 = { pagamentos: MeiosPagamentoView, metas: MetasView, pedagogico: PedagogicoView, conferencia: ConferenciaView, comercial: ComercialView, configuracoes: ConfiguracoesView, relatorios: RelatoriosView, indicadores: PainelGestorView, auditoria: AuditoriaView, "venda-rapida": VendaRapidaView, pacotes: PacotesView, itens: ItensView, taxas: TaxasView, cadastros: CadastrosView, agenda: AgendaView, exames: ExamesView, frota: FrotaView, pendencias: PendenciasView, regras: RegrasView, caixa: CaixaView, contratos: ContratosView, creditos: CreditosView, financeiro: FinanceiroView, matricula: MatriculaWizard, orcamentos: CentralPropostas, alunos: AlunosView, vendas: VendasView, comissoes: ComissoesView } as const;
 
 const portalAluno = { aulas: AlunoAulasExames, documentos: AlunoDocumentos, financeiro: AlunoFinanceiro, estudos: AlunoEstudos } as const;
 const portalInstrutor = { aulas: InstrutorAulas, veiculo: InstrutorVeiculo, propostas: InstrutorPropostas } as const;

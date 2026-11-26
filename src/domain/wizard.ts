@@ -1,5 +1,7 @@
 import { formatCpf, parseBrl } from "../lib/money";
 import { ALCADA_DESCONTO_PCT, calcularOrcamento, converterOrcamento, registrarVenda, temMatriculaAtiva } from "./engine";
+import { regraDeParcelamento } from "./meiosPagamento";
+import { temPermissao } from "./permissoes";
 import { errosDoPagamento, linhasDoPagamento, pagamentoDeLinhas, planoDoPagamento, type EstadoPagamento } from "./pagamentoEtapas";
 import type { FormaPagamento, LinhaItem, Pagamento, Resultado, State } from "./types";
 export type { LinhaRascunho } from "./pagamentoEtapas";
@@ -94,6 +96,9 @@ export const planoPagamento = (s: State, r: Rascunho) => planoDoPagamento(totais
 export const pagamentoDoRascunho = (r: Rascunho, hoje: string): Pagamento => pagamentoDeLinhas(linhasDoPagamento(r, hoje));
 
 /** Lista de pendências do passo; vazio = pode avançar. */
+/** Limites do pagamento deste rascunho (parcelas pelo tipo de processo; data passada só com permissão). */
+export const regrasDoRascunho = (s: State, r: Rascunho, hoje: string) => ({ regra: regraDeParcelamento(s, r.tipoProcesso), minVenc: temPermissao(s, r.operadorId, "retroativo") ? undefined : hoje });
+
 export function validarPasso(s: State, passo: PassoId, r: Rascunho, hoje: string): string[] {
   const e: string[] = [];
   const dig = (v: string) => v.replace(/\D/g, "");
@@ -136,7 +141,7 @@ export function validarPasso(s: State, passo: PassoId, r: Rascunho, hoje: string
       break;
     }
     case "pagamento":
-      e.push(...errosDoPagamento(totais(s, r).total, r));
+      e.push(...errosDoPagamento(totais(s, r).total, r, regrasDoRascunho(s, r, hoje)));
       break;
     case "responsaveis":
       for (const [k, nome] of [["negociadorId", "negociador"], ["operadorId", "operador"], ["caixaId", "caixa"]] as const) {

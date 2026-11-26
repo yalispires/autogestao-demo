@@ -1,5 +1,6 @@
 "use client";
 import { Dinheiro } from "@/components/Dinheiro";
+import { Aviso } from "@/components/fase2/store";
 import { useState } from "react";
 import { Card, Chips, ItemTile, Secao, Simulado, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
@@ -7,8 +8,7 @@ import { filtrarPorBusca } from "@/lib/busca";
 import { HOJE } from "@/domain/relogio";
 import {
   FORMAS, PASSOS, finalizarMatricula, novoRascunho, pagamentoDoRascunho, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
-  type PassoId, type Rascunho,
-} from "@/domain/wizard";
+  type PassoId, type Rascunho, regrasDoRascunho } from "@/domain/wizard";
 import type { FormaPagamento } from "@/domain/types";
 import { brl, parseBrl, primeiroNome, toInput } from "@/lib/money";
 import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
@@ -188,7 +188,7 @@ export function MatriculaWizard() {
         )}
         {id === "pagamento" && (
           <div className="space-y-4">
-            <PagamentoEmEtapas total={c.total} value={r} onChange={set} hoje={HOJE} />
+            <PagamentoEmEtapas total={c.total} value={r} onChange={set} hoje={HOJE} regras={regrasDoRascunho(state, r, HOJE)} />
             <p className="text-xs text-slate-500">Aqui se registra a condição combinada. O recebimento só é confirmado pelo caixa — Pix ou comprovante não equivalem a confirmação.</p>
           </div>
         )}
@@ -220,7 +220,7 @@ export function MatriculaWizard() {
         {(mostrarErros || id === "revisao") && erros.length > 0 && (
           <ul role="alert" className="mt-3 list-disc rounded-lg bg-red-50 py-2 pl-7 pr-3 text-sm text-red-700">{erros.map((e) => <li key={e}>{e}</li>)}</ul>
         )}
-        {erroFinal && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erroFinal}</p>}
+        <Aviso msg={erroFinal ?? ""} />
 
         <div className="mt-4 flex justify-between gap-2">
           <button className={btn2Cls} disabled={passo === 0} onClick={() => { setPasso(passo - 1); setMostrarErros(false); }}>← Voltar</button>

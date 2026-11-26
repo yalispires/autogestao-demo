@@ -11,7 +11,7 @@ import type { Aula, Resultado, Veiculo } from "@/domain/types";
 import { rotuloModalidade } from "@/lib/categorias";
 import { addDays } from "@/lib/money";
 import { diaSemana, hhmmDe, minDoDia } from "@/lib/tempo";
-import { btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { AGORA, nomeVeiculo } from "./shared";
 import { ImpedimentosModal, type GrupoAlternativas } from "./ImpedimentosModal";
@@ -319,7 +319,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
         ? <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-900">Marcando para <strong>{nomeAluno(alunoId)}</strong>: clique num horário livre (✔). Para remarcar, <strong>arraste</strong> o nome do aluno para outro horário livre.</p>
         : <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Escolha o aluno na barra acima para marcar. Sem aluno dá para consultar, arrastar aulas e lançar presença.</p>)}
       {modo === "bloquear" && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">Clique num horário para bloquear como <strong>{tipo?.nome ?? "bloqueado"}</strong> ({alvo === "veiculo" ? "este veículo" : nomeIns(instrutor)}). Clique de novo para liberar.{alvo === "veiculo" ? " Clique no nome do dia para bloquear o dia inteiro." : ""}</p>}
-      {semanaPassada && <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">Esta semana já passou: só consulta. Lançar ou alterar aula retroativa exige autorização de gerente/gestor.</p>}
+      {semanaPassada && <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">Esta semana já passou: só consulta. Lançar ou alterar em data passada exige a permissão “Lançar em datas passadas”.</p>}
       {retro && dias.some((d) => d < HOJE) && <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">Dias que já passaram: você pode lançar e alterar aulas (retroativo). Fica registrado quem fez.</p>}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -376,11 +376,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
       </div>
       <p className="text-[11px] text-slate-400">✔ livre · nome = aula (arraste para remarcar; a caixinha marca presença quando chega o horário) · roxo = aluno ocupado em outro veículo · vermelho = bloqueio ou instrutor em outra cidade · cinza = categoria não cadastrada para o aluno</p>
 
-      {toast && (
-        <div role="status" className={`fixed bottom-24 left-1/2 z-[70] flex max-w-[92vw] -translate-x-1/2 items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-xl ${toast.ok ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
-          <span>{toast.t}</span><button type="button" aria-label="Fechar aviso" onClick={() => setToast(null)}><X className="h-4 w-4" /></button>
-        </div>
-      )}
+      {toast && <Aviso msg={toast.t} ok={toast.ok} />}
 
       {impedimentos && (
         <ImpedimentosModal titulo={impedimentos.titulo} lista={impedimentos.lista} grupos={impedimentos.grupos} onFechar={() => setImpedimentos(null)} />
