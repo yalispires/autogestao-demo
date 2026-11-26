@@ -93,6 +93,7 @@ test("instrutor: indica um aluno novo e a indicação vira proposta", async ({ p
 });
 
 test("instrutor: o dia mostra o resumo e permite navegar entre dias", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-21T09:00:00")); // a data dos dados de demonstração
   await abrir(page, "/instrutor/painel");
   await expect(page.getByText(/Seu dia/)).toBeVisible();
   await page.getByRole("button", { name: "Próximo dia" }).click();

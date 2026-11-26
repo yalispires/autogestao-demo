@@ -72,3 +72,16 @@ test("gerente não recebe botão para a conferência que não pode abrir", async
   await expect(cartoes.first().getByRole("button", { name: "Resolver" })).toHaveCount(0);
   expect((await estado(page)).pendencias).toBeDefined();
 });
+
+test("endereço antigo do CRM leva à Central de Propostas", async ({ page }) => {
+  await abrir(page, "/gestor/crm");
+  await expect(page).toHaveURL(/gestor\/orcamentos/);
+  await expect(page.getByRole("heading", { name: "Central de Propostas" })).toBeVisible();
+});
+
+test("endereço digitado não abre tela fora do perfil", async ({ page }) => {
+  for (const rota of ["/aluno/financeiro-geral", "/instrutor/caixa", "/atendente/comissoes"]) {
+    const r = await page.goto(rota);
+    expect(r!.status(), rota).toBe(404);
+  }
+});

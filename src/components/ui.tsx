@@ -108,8 +108,8 @@ export function Chips<T extends string>({ options, value, onChange, label, small
   // Valor que não está entre as opções (ex.: um prazo digitado à mão) aparece como "Selecione…", nunca como a 1ª opção.
   const escolhido = value !== null && options.some((o) => o.id === value) ? value : null;
   return (
-    <label className="inline-flex max-w-full items-center gap-2">
-      {label && <span className="shrink-0 text-xs font-medium text-slate-500">{label}</span>}
+    <label className="inline-flex max-w-full flex-wrap items-center gap-2">
+      {label && <span className="text-xs font-medium text-slate-500">{label}</span>}
       <select
         aria-label={label} value={escolhido ?? NENHUM}
         onChange={(e) => { if (e.target.value !== NENHUM) onChange(e.target.value as T); }}
@@ -139,7 +139,7 @@ export function Stepper({ nome, value, onChange }: { nome: string; value: number
   const b = "flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg leading-none hover:bg-slate-50";
   return (
     <div className="mt-2 flex items-center gap-3">
-      <button type="button" className={b} aria-label={`Diminuir ${nome}`} onClick={() => onChange(value - 1)}>−</button>
+      <button type="button" className={`${b} disabled:opacity-40`} aria-label={`Diminuir ${nome}`} disabled={value <= 0} onClick={() => onChange(value - 1)}>−</button>
       <span className="w-5 text-center text-sm font-semibold" aria-live="polite">{value}</span>
       <button type="button" className={b} aria-label={`Aumentar ${nome}`} onClick={() => onChange(value + 1)}>+</button>
     </div>

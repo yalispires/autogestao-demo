@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { conferirAula, conferirExame, definirResultadoExame, estadoSlot, registrarPresenca, type DadosExame } from "./agenda";
-import { ativarVeiculo, bloquearGrade } from "./frota";
+import { ativarVeiculo, bloquearGrade, criarViagem } from "./frota";
 import { adicionarFuncionario, atualizarFuncionario } from "./cadastro";
-import { confirmarMovimento } from "./finance";
+import { confirmarMovimento, registrarRecebimento } from "./finance";
+import { aguardarRetorno, todasPendencias } from "./pendencias";
 import { seed } from "./seed";
-import type { Aula, Exame, Resultado, State } from "./types";
+import type { Aula, Exame, Recebivel, Resultado, State } from "./types";
 
 const H = "2026-11-18";
 const falha = (r: Resultado) => (r.ok ? "" : r.erro);
@@ -60,5 +61,31 @@ describe("permissões da equipe", () => {
     const s: State = { ...seed, permissoes: { cargos: {}, pessoas: { [gerente.id]: { conceder: [], negar: [], unidades: ["Unidade Centro"] } } }, fin: { ...seed.fin, movimentos: [{ id: "M1", data: H, tipo: "entrada", valorCents: 1000, unidade: "Unidade Norte", contaDestinoId: "BANCO", categoria: "recebimento", descricao: "x", usuarioId: "F3", confirmado: false, meio: "pix" }] } };
     expect(falha(confirmarMovimento(s, "M1", gerente.id))).toContain("unidade que você não acompanha");
     expect(confirmarMovimento(s, "M1", gestor.id).ok).toBe(true);
+  });
+});
+
+describe("cenários de ponta a ponta no domínio", () => {
+  it("parcela vencida gera uma cobrança só, o contato não quita e o pagamento confirmado resolve", () => {
+    const r: Recebivel = { id: "R1", vendaId: "V9", alunoId: seed.alunos[0].id, unidade: "Unidade Centro", descricao: "Parcela", valorCents: 50000, vencimento: "2026-11-01", meio: "pix", pagoCents: 0 };
+    let s: State = { ...seed, tratativas: [], fin: { ...seed.fin, recebiveis: [r], movimentos: [] } };
+    const cobrancas = (x: State) => todasPendencias(x, H).filter((p) => p.tipo === "cobranca");
+    expect(cobrancas(s)).toHaveLength(1);
+    const aguarda = aguardarRetorno(s, cobrancas(s)[0], { hoje: H, usuarioId: "F3", dias: 2 });
+    expect(aguarda.ok && aguarda.state.fin.recebiveis[0].pagoCents).toBe(0);
+    const pago = registrarRecebimento(s, { recebivelId: "R1", valorCents: 50000, meio: "pix", contaId: seed.fin.contas.find((c) => c.tipo === "banco")!.id, hoje: H, usuarioId: "F3" });
+    if (!pago.ok) throw new Error(pago.erro);
+    expect(cobrancas(pago.state)).toHaveLength(0); // com o Pix lançado não há o que cobrar...
+    expect(pago.state.fin.recebiveis[0].pagoCents).toBe(0); // ...mas só vale depois de confirmado
+    const ok = confirmarMovimento(pago.state, pago.state.fin.movimentos[0].id, "F1");
+    expect(ok.ok && ok.state.fin.recebiveis[0].pagoCents).toBe(50000);
+    s = ok.ok ? ok.state : s;
+    expect(falha(confirmarMovimento(s, s.fin.movimentos[0].id, "F1"))).toContain("já foi resolvido");
+  });
+  it("veículo compartilhado não pode sair de novo antes de voltar", () => {
+    const vg = { id: "VGA", veiculoId: carro.id, origem: carro.cidadeBase, destino: "Paracatu", saida: "2026-11-24 10:00", chegada: "2026-11-24 12:00", motoristaIdaId: instrutor.id, meioRetorno: "mesmo_veiculo" as never, motivo: "exame" as never, status: "planejada" as const };
+    const s = { ...base(), frota: { ...seed.frota, viagens: [vg] } };
+    const outro = seed.funcionarios.filter((f) => f.ativo && f.cargo === "instrutor")[1];
+    const r = criarViagem(s, { veiculoId: carro.id, destino: "Paracatu", saida: "2026-11-24 07:00", chegada: "2026-11-24 11:00", motoristaIdaId: outro.id, meioRetorno: "mesmo_veiculo" as never, motivo: "exame" as never, usuarioId: "F1" });
+    expect(r.ok).toBe(false);
   });
 });

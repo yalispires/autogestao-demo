@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { isPerfil, perfis } from "@/lib/profiles";
 import { Card } from "@/components/ui";
 import { Dashboard } from "@/components/dashboards";
@@ -50,6 +50,8 @@ export function generateStaticParams() {
 export default async function ModuloPage({ params }: PageProps<"/[perfil]/[modulo]">) {
   const { perfil, modulo } = await params;
   if (!isPerfil(perfil)) notFound();
+  // endereços antigos continuam funcionando: o CRM separado virou parte da Central de Propostas
+  if (modulo === "crm" && perfis[perfil].nav.some((n) => n.slug === "orcamentos")) redirect(`/${perfil}/orcamentos`);
   const item = perfis[perfil].nav.find((n) => n.slug === modulo);
   if (!item) notFound();
   if (modulo === "painel") return <Dashboard perfil={perfis[perfil]} />;

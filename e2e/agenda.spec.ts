@@ -43,6 +43,7 @@ test("agenda: horário já ocupado não aceita outra aula do mesmo instrutor", a
 });
 
 test("agenda: presença só é liberada no horário da aula", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-21T09:00:00")); // a data dos dados de demonstração
   await abrirGrade(page, "Caio Ribeiro");
   await page.getByRole("button", { name: "✔" }).first().click();
   await expect.poll(async () => (await estado(page)).agenda.aulas.filter((a: { status: string }) => a.status === "agendada").length).toBeGreaterThan(0);

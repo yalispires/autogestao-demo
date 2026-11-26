@@ -638,3 +638,7 @@ Substitui o fundo escuro do registro anterior, a pedido do dono. O desenho dos b
 ## Central de Propostas e CRM integrado (25/11/2026)
 
 Orçamentos, acompanhamento e CRM viraram uma jornada só. Detalhes, metodologias, testes e pendências em `docs/central-propostas-crm.md`.
+
+## Consolidação e qualidade (26/11/2026)
+
+Auditoria do sistema com correção de integridade dos dados e do dinheiro, destinos dos painéis, agenda, exames, frota e permissões. Detalhes e pendências em `docs/system-consolidation-audit.md`.

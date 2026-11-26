@@ -16,7 +16,7 @@ export function GuardaTela({ slug, children }: { slug: string; children: ReactNo
   return (
     <div className="space-y-4">
       <Card>
-        <p className="text-base font-semibold text-slate-900">Você não tem permissão para abrir esta tela.</p>
+        <h1 className="text-lg font-bold text-[#c2410c]">Você não tem permissão para abrir esta tela.</h1>
         <p className="mt-1 text-sm text-slate-600">Permissão necessária: <strong>{permissao(perm)?.nome}</strong>. Peça ao gestor para liberar em Configurações e permissões.</p>
       </Card>
     </div>
