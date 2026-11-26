@@ -146,15 +146,17 @@ export function confirmarMovimento(s: State, movId: string, usuarioId: string): 
   if (m.confirmado || m.rejeitado) return erro("Este movimento já foi resolvido.");
   const conta = s.fin.contas.find((c) => c.id === m.contaDestinoId);
   if (!temPermissao(s, usuarioId, "confirmar_recebimentos") && !(conta?.donoId === usuarioId && ativo(s, usuarioId))) return erro("Sem permissão para confirmar recebimentos (peça ao gestor).");
+  const alvo = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
+  if (alvo?.substituidoPor || alvo?.cancelado) return erro("Essa parcela foi renegociada ou cancelada. Marque este lançamento como \"Não caiu\" ou fale com a gerência.");
   const movimentos = s.fin.movimentos.map((x) => x.id === movId ? { ...x, confirmado: true } : x);
   const recebiveis = s.fin.recebiveis.map((r) => r.id === m.recebivelId ? { ...r, pagoCents: r.pagoCents + m.valorCents } : r);
   let st = withFin(s, { movimentos, recebiveis });
   // Cartão: o acréscimo cobrado do aluno (parcelado) entra junto; a taxa da maquininha sai como despesa "taxas de cartão".
   if (m.cartao && m.cartao.taxaBp > 0 && m.contaDestinoId) {
     const bruto = m.valorCents + m.cartao.acrescimoCents;
-    if (m.cartao.acrescimoCents > 0) [st] = novoMov(st, { data: m.data, tipo: "entrada", valorCents: m.cartao.acrescimoCents, unidade: m.unidade, contaDestinoId: m.contaDestinoId, categoria: "acrescimo_cartao", descricao: `Acréscimo do parcelamento no cartão (${m.cartao.parcelas}x) — repassa a taxa ao aluno`, usuarioId, confirmado: true, recebivelId: m.recebivelId });
+    if (m.cartao.acrescimoCents > 0) [st] = novoMov(st, { data: m.data, tipo: "entrada", valorCents: m.cartao.acrescimoCents, unidade: m.unidade, contaDestinoId: m.contaDestinoId, categoria: "acrescimo_cartao", descricao: `Acréscimo do parcelamento no cartão (${m.cartao.parcelas}x) — repassa a taxa ao aluno`, usuarioId, confirmado: true, recebivelId: m.recebivelId, paiId: m.id });
     const taxa = Math.round((bruto * m.cartao.taxaBp) / 10000);
-    if (taxa > 0) [st] = novoMov(st, { data: m.data, tipo: "saida", valorCents: taxa, unidade: m.unidade, contaOrigemId: m.contaDestinoId, categoria: "taxas_cartao", descricao: `Taxa da maquininha ${(m.cartao.taxaBp / 100).toString().replace(".", ",")}% sobre ${(bruto / 100).toFixed(2).replace(".", ",")}`, usuarioId, confirmado: true });
+    if (taxa > 0) [st] = novoMov(st, { data: m.data, tipo: "saida", valorCents: taxa, unidade: m.unidade, contaOrigemId: m.contaDestinoId, categoria: "taxas_cartao", descricao: `Taxa da maquininha ${(m.cartao.taxaBp / 100).toString().replace(".", ",")}% sobre ${(bruto / 100).toFixed(2).replace(".", ",")}`, usuarioId, confirmado: true, paiId: m.id });
   }
   return ok(st);
 }
@@ -174,7 +176,24 @@ export function estornar(s: State, movId: string, justificativa: string, usuario
   if (s.fin.movimentos.some((x) => x.estornoDe === movId)) return erro("Lançamento já estornado.");
   if (!justificativa.trim()) return erro("Justificativa obrigatória.");
   if (!gerencia(s, usuarioId)) return erro("Estorno exige gerente/gestor.");
-  const [st] = novoMov(s, { data: hoje, tipo: "estorno", valorCents: m.valorCents, unidade: m.unidade, contaOrigemId: m.contaDestinoId, contaDestinoId: m.contaOrigemId, categoria: m.categoria, descricao: `Estorno de ${m.id}`, usuarioId, confirmado: true, estornoDe: m.id, justificativa, recebivelId: m.recebivelId, repasseId: m.repasseId, contaPagarId: m.contaPagarId });
+  if (m.categoria === "acrescimo_cartao" || m.paiId) return erro("Este lançamento acompanha um recebimento no cartão: estorne o recebimento, que o acréscimo e a taxa saem junto.");
+  const parcela = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
+  if (parcela?.substituidoPor) return erro("Esta parcela foi renegociada: o estorno apagaria parte da dívida. Resolva com um novo acordo.");
+  const folha = (s.pagamentosFolha ?? []).find((p) => p.movimentoIds?.includes(m.id));
+  const juntos = [m, ...s.fin.movimentos.filter((x) => (x.paiId === m.id || (x.id !== m.id && folha?.movimentoIds?.includes(x.id))) && x.confirmado && !s.fin.movimentos.some((y) => y.estornoDe === x.id))];
+  // estornar o pagamento da folha reabre o mês da pessoa
+  if (folha) s = { ...s, pagamentosFolha: (s.pagamentosFolha ?? []).filter((p) => p.id !== folha.id) };
+  // o dinheiro precisa estar na conta de onde vai sair (num caixa, na gaveta: o que já foi em sangria não está mais lá)
+  const sai = new Map<string, number>();
+  for (const x of juntos) { if (x.contaDestinoId) sai.set(x.contaDestinoId, (sai.get(x.contaDestinoId) ?? 0) + x.valorCents); if (x.contaOrigemId) sai.set(x.contaOrigemId, (sai.get(x.contaOrigemId) ?? 0) - x.valorCents); }
+  for (const [contaId, valor] of sai) {
+    const conta = s.fin.contas.find((c) => c.id === contaId);
+    if (!conta || valor <= 0) continue;
+    const tem = conta.tipo === "caixa" ? gavetaDoCaixa(s, contaId) : saldoConta(s, contaId);
+    if (tem < valor) return erro(`Não há saldo em ${conta.nome} para devolver este valor. Traga o dinheiro de volta (transferência) antes de estornar.`);
+  }
+  let st = s;
+  for (const x of juntos) [st] = novoMov(st, { data: hoje, tipo: "estorno", valorCents: x.valorCents, unidade: x.unidade, contaOrigemId: x.contaDestinoId, contaDestinoId: x.contaOrigemId, categoria: x.categoria, descricao: `Estorno de ${x.id}`, usuarioId, confirmado: true, estornoDe: x.id, justificativa, recebivelId: x.recebivelId, repasseId: x.repasseId, contaPagarId: x.contaPagarId, ...(x.meio ? { meio: x.meio } : {}) });
   return ok(withFin(st, {
     recebiveis: st.fin.recebiveis.map((r) => r.id === m.recebivelId ? { ...r, pagoCents: Math.max(0, r.pagoCents - m.valorCents) } : r),
     contasPagar: st.fin.contasPagar.map((c) => c.id === m.contaPagarId ? { ...c, pagoCents: Math.max(0, c.pagoCents - m.valorCents) } : c),
@@ -312,6 +331,8 @@ export function renegociar(s: State, d: { recebiveisIds: string[]; entradaCents:
   const rs = olds as Recebivel[];
   if (rs.some((r) => abertoRecebivel(r) <= 0)) return erro("Há recebível sem saldo em aberto na seleção.");
   if (new Set(rs.map((r) => r.alunoId)).size > 1) return erro("Renegocie recebíveis de um único aluno por vez.");
+  if (new Set(rs.map((r) => r.vendaId)).size > 1) return erro("Faça um acordo por compra: juntar compras diferentes mudaria o que já foi pago em cada uma.");
+  if (rs.some((r) => pendenteDe(s, r.id) > 0)) return erro("Há pagamento aguardando confirmação nestas parcelas. Confirme ou marque \"Não caiu\" antes de renegociar.");
   const saldo = rs.reduce((a, r) => a + abertoRecebivel(r), 0);
   if (!Number.isInteger(d.entradaCents) || d.entradaCents <= 0) return erro("A renegociação exige uma entrada.");
   if (d.entradaCents > saldo) return erro("A entrada não pode superar o saldo renegociado.");
@@ -330,8 +351,9 @@ export function renegociar(s: State, d: { recebiveisIds: string[]; entradaCents:
 }
 
 // ---------------- Créditos ----------------
+export const cobrancaExtra = (r: { extra?: boolean; descricao: string }) => !!r.extra || r.descricao.startsWith("Prorrogação do contrato");
 export function percentualPago(s: State, vendaId: string): number {
-  const rs = s.fin.recebiveis.filter((r) => r.vendaId === vendaId);
+  const rs = s.fin.recebiveis.filter((r) => r.vendaId === vendaId && !cobrancaExtra(r));
   const pago = rs.reduce((a, r) => a + r.pagoCents, 0);
   const aberto = rs.reduce((a, r) => a + abertoRecebivel(r), 0);
   return pago + aberto === 0 ? 0 : pago / (pago + aberto);
@@ -458,7 +480,7 @@ export function prorrogar(s: State, d: { contratoId: string; meses: number; tipo
   let st = s;
   if (d.tipo === "paga") {
     let id: string; [st, id] = nid(st, "R");
-    const rec: Recebivel = { id, vendaId: m.vendaId, alunoId: c.alunoId, unidade: s.vendas.find((v) => v.id === m.vendaId)?.unidade ?? "Empresa", descricao: `Prorrogação do contrato ${c.id}`, valorCents: d.valorCents, vencimento: d.hoje, meio: "dinheiro", pagoCents: 0 };
+    const rec: Recebivel = { id, vendaId: m.vendaId, alunoId: c.alunoId, unidade: s.vendas.find((v) => v.id === m.vendaId)?.unidade ?? "Empresa", descricao: `Prorrogação do contrato ${c.id}`, valorCents: d.valorCents, vencimento: d.hoje, meio: "dinheiro", pagoCents: 0, extra: true };
     st = withFin(st, { recebiveis: [...st.fin.recebiveis, rec] });
   }
   const contratos = st.fin.contratos.map((x) => x.id === c.id ? { ...x, fim: addMonths(base, d.meses), prorrogacoes: [...x.prorrogacoes, { em: d.hoje, meses: d.meses, tipo: d.tipo, valorCents: d.valorCents, aprovadorId: d.aprovadorId }] } : x);
@@ -574,7 +596,8 @@ export function alterarContaPagar(s: State, id: string, d: { descricao?: string;
   if (d.competencia && !/^\d{4}-\d{2}$/.test(d.competencia)) return erro("Competência inválida (use mês/ano).");
   const { usuarioId, ...patch } = d;
   void usuarioId;
-  const limpo = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+  const limpo = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as Partial<ContaPagar>;
+  if (c.recorrenciaId && !c.ocorrencia && limpo.vencimento && limpo.vencimento !== c.vencimento) limpo.ocorrencia = c.vencimento;
   return ok(withFin(s, { contasPagar: s.fin.contasPagar.map((x) => (x.id === id ? { ...x, ...limpo } : x)) }));
 }
 
@@ -598,7 +621,7 @@ export function gerarRecorrencias(s: State, hoje: string, horizonteDias = 60): S
   for (const rec of s.fin.recorrencias ?? []) {
     if (!rec.ativa) continue;
     for (const v of vencimentosRecorrencia(rec, ate)) {
-      if (st.fin.contasPagar.some((c) => c.recorrenciaId === rec.id && c.vencimento === v)) continue;
+      if (st.fin.contasPagar.some((c) => c.recorrenciaId === rec.id && (c.ocorrencia ?? c.vencimento) === v)) continue;
       const r = criarContaPagar(st, { fornecedor: rec.fornecedor, categoria: rec.categoria, unidade: rec.unidade, descricao: rec.descricao, vencimento: v, valorCents: rec.valorCents, recorrente: false, responsavelId: rec.responsavelId, formaPrevista: rec.formaPrevista, contaPrevistaId: rec.contaPrevistaId, recorrenciaId: rec.id });
       if (r.ok) st = r.state;
     }

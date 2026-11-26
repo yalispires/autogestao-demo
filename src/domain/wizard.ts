@@ -82,7 +82,9 @@ export function cpfValido(cpf: string): boolean {
 export function totais(s: State, r: Rascunho) {
   const cargo = s.funcionarios.find((f) => f.id === r.negociadorId)?.cargo ?? "atendente";
   const o = r.orcamentoId ? s.orcamentos.find((x) => x.id === r.orcamentoId) : undefined;
-  return calcularOrcamento(s, r.itens, parseBrl(r.desconto), 0, 1, cargo, o?.versoes[o.versoes.length - 1]?.precos);
+  const calc = calcularOrcamento(s, r.itens, parseBrl(r.desconto), 0, 1, cargo, o?.versoes[o.versoes.length - 1]?.precos);
+  const operador = s.funcionarios.find((f) => f.id === r.operadorId)?.cargo ?? "atendente";
+  return { ...calc, precisaAprovacao: calc.precisaAprovacao || (!r.orcamentoId && calc.desconto > Math.floor((calc.comercial * ALCADA_DESCONTO_PCT[operador]) / 100)) };
 }
 
 /** Quanto falta distribuir no pagamento (negativo = passou do total). */

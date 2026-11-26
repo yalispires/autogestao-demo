@@ -1,6 +1,5 @@
 "use client";
 import { Search } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { filtrarPorBusca, MIN_BUSCA, parseBusca } from "@/lib/busca";
 import { acoesDoPerfil, iconeDe } from "@/lib/menu";
@@ -14,7 +13,6 @@ interface Item { id: string; grupo: string; titulo: string; detalhe?: string; ic
 /** Pesquisa global: abre a ficha de um aluno, vai a uma tela ou dispara uma ação rápida. Atalho: Ctrl+K. */
 export function CommandPalette({ perfil, aberto, onFechar }: { perfil: Perfil; aberto: boolean; onFechar: () => void }) {
   const { state } = useStore();
-  const router = useRouter();
   const irPara = useIrPara();
   const abrirFicha = useAbrirFicha();
   const [q, setQ] = useState("");
@@ -37,7 +35,7 @@ export function CommandPalette({ perfil, aberto, onFechar }: { perfil: Perfil; a
     }
   }
   for (const n of perfil.nav) {
-    if (!termo || norm(n.label).includes(termo)) itens.push({ id: `n-${n.slug}`, grupo: "Ir para", titulo: n.label, icone: iconeDe(n.slug), executar: () => { router.push(`/${perfil.id}/${n.slug}`); fechar(); } });
+    if (!termo || norm(n.label).includes(termo)) itens.push({ id: `n-${n.slug}`, grupo: "Ir para", titulo: n.label, icone: iconeDe(n.slug), executar: () => { irPara(n.slug); fechar(); } });
   }
   const lista = itens.slice(0, 14);
   const atual = Math.min(idx, Math.max(0, lista.length - 1));

@@ -103,7 +103,7 @@ export type Cac = { tipo: "ok"; cents: number; marketingCents: number; matricula
 export function calcularCac(s: State, f: FiltroComercial): Cac {
   const pagas = s.fin.movimentos.filter((m) => m.tipo === "saida" && m.confirmado && !m.rejeitado && !!m.contaPagarId && dentro(m.data, f) && (!f.unidade || m.unidade === f.unidade)
     && s.fin.contasPagar.find((c) => c.id === m.contaPagarId)?.categoria === "marketing");
-  const marketing = soma(pagas, (m) => m.valorCents);
+  const marketing = soma(pagas, (m) => m.valorCents - soma(s.fin.movimentos.filter((x) => x.estornoDe === m.id), (x) => x.valorCents));
   const matriculas = vendasDoPeriodo(s, f).filter((v) => v.tipo === "matricula_completa").length;
   if (matriculas === 0) return { tipo: "sem_dado", motivo: "Nenhuma matrícula no período.", marketingCents: marketing, matriculas };
   if (marketing === 0) return { tipo: "sem_dado", motivo: "Nenhum gasto de marketing pago no período. Lance as despesas na categoria Marketing para calcular.", marketingCents: 0, matriculas };

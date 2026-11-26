@@ -51,8 +51,9 @@ export function definirNegociacao(
   if (!user) return erro("Usuário inválido.");
   if (d.acrescimoCents < 0 || d.descontoCents < 0) return erro("Acréscimo e desconto não podem ser negativos.");
   if (d.descontoCents > v.comercialCents + d.acrescimoCents) return erro("O desconto não pode ser maior que o valor da compra.");
-  const alcada = Math.floor((v.comercialCents * ALCADA_DESCONTO_PCT[user.cargo]) / 100);
-  if (d.descontoCents > alcada) return erro(`Desconto acima da sua alçada (${ALCADA_DESCONTO_PCT[user.cargo]}%): peça a um gerente/gestor.`);
+  // vale o total: o desconto já dado na venda mais o de agora, sobre o valor sem desconto
+  const alcada = Math.floor(((v.comercialCents + v.descontoCents) * ALCADA_DESCONTO_PCT[user.cargo]) / 100);
+  if (d.descontoCents > 0 && v.descontoCents + d.descontoCents > alcada) return erro(`Desconto acima da sua alçada (${ALCADA_DESCONTO_PCT[user.cargo]}%): peça a um gerente/gestor.`);
 
   const comercial = v.comercialCents + d.acrescimoCents - d.descontoCents;
   const total = comercial + v.taxasCents;
@@ -74,8 +75,8 @@ export function definirNegociacao(
     novos.push({ id: `R${st.seq}`, vendaId, alunoId: v.alunoId, unidade: v.unidade, descricao: p.descricao, valorCents: p.valorCents, vencimento: p.vencimento, meio: p.forma, pagoCents: 0 });
   }
   const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || (l.parcelas ?? 1) > 1;
-  const aVista = d.linhas.filter((l) => !parcelado(l));
-  const proms = d.linhas.filter(parcelado);
+  const aVista = d.linhas.filter((l) => !parcelado(l) && l.vencimento <= d.hoje);
+  const proms = d.linhas.filter((l) => !aVista.includes(l));
   const pagamento = {
     entradaCents: totalLinhas(aVista), entradaForma: aVista[0]?.forma ?? "dinheiro", parcelas: proms.reduce((a, l) => a + Math.max(1, l.parcelas ?? 1), 0) || 1, restanteForma: (proms[0]?.forma ?? "promissoria") as FormaPagamento,
     linhas: d.linhas.map((l) => ({ forma: l.forma, valorCents: l.valorCents, parcelas: Math.max(1, l.parcelas ?? 1), vencimento: l.vencimento, ...(!parcelado(l) && l.baixar && l.vencimento <= d.hoje ? { entrada: true } : {}) })),

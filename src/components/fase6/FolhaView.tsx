@@ -111,6 +111,8 @@ export function FolhaView() {
                   <span className="text-sm font-semibold tabular-nums"><span className="mr-2 text-xs font-normal text-slate-500 sm:block">{l.pago ? "Pago" : "A pagar"}</span>{brl(l.totalCents)}</span>
                   {l.pago ? <Badge tom="ok">pago em {dm(l.pago.data)}</Badge> : <button type="button" className={btnCls} aria-expanded={aberto === l.funcionarioId} onClick={() => setAberto(aberto === l.funcionarioId ? null : l.funcionarioId)}>Dar baixa</button>}
                 </div>
+                {l.retidaCents > 0 && !l.pago && <p className="mt-1 text-xs text-amber-800">{brl(l.retidaCents)} de comissão ainda não liberada (venda sem quitação): fica fora deste pagamento.</p>}
+                {l.complemento && <p className="mt-1 text-xs text-slate-600">Complemento: comissão liberada depois do pagamento do mês.</p>}
                 {l.pago?.observacao && <p className="mt-1 text-xs text-slate-500">Ajuste de {brl(l.pago.ajusteCents)}: {l.pago.observacao}</p>}
                 {aberto === l.funcionarioId && !l.pago && <div className="mt-2"><Baixa l={l} mes={mes} contaPadrao={conta} onContaPadrao={setConta} onFeito={feito} /></div>}
               </li>

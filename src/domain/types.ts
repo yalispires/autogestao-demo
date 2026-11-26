@@ -173,6 +173,8 @@ export interface Recebivel {
   id: string; vendaId: string; alunoId: string; unidade: string; descricao: string;
   valorCents: number; vencimento: string; meio: FormaPagamento; pagoCents: number;
   cancelado?: boolean; substituidoPor?: string; // renegociado: deixa de ser cobrado, pagamentos feitos permanecem
+  /** Cobrança à parte (prorrogação de contrato): não conta no quanto da compra já foi pago. */
+  extra?: boolean;
 }
 
 export type TipoMov = "entrada" | "saida" | "transferencia" | "estorno";
@@ -181,6 +183,7 @@ export interface Movimento {
   contaOrigemId?: string; contaDestinoId?: string; categoria: string; descricao: string; usuarioId: string;
   confirmado: boolean;         // Pix/comprovante NÃO é confirmação: nasce pendente (exceto dinheiro em mãos)
   meio?: FormaPagamento; recebivelId?: string; repasseId?: string; contaPagarId?: string;
+  /** Lançamento que acompanha outro (acréscimo e taxa do cartão): são estornados junto. */ paiId?: string;
   estornoDe?: string; justificativa?: string; rejeitado?: boolean; // rejeitado = Pix/comprovante que não foi confirmado
   cartao?: CartaoRecebimento;
   /** Despesa paga do caixa: a funcionária guardou o recibo/comprovante no envelope. */
@@ -197,6 +200,8 @@ export interface ContaPagar {
   formaPrevista?: FormaPagamento; contaPrevistaId?: string;
   /** Gerada por uma despesa recorrente. */
   recorrenciaId?: string;
+  /** Data da série que esta conta representa (guardada quando o vencimento é mudado, para a série não recriá-la). */
+  ocorrencia?: string;
 }
 
 /** Despesa recorrente (aluguel, internet...): o sistema gera as contas a pagar com antecedência, sem duplicar. */
@@ -396,6 +401,7 @@ export interface Salario { funcionarioId: string; baseCents: number; atualizadoE
 export interface PagamentoFolha {
   id: string; funcionarioId: string; mes: string; baseCents: number; comissaoCents: number; premioCents: number; ajusteCents: number; totalCents: number;
   observacao?: string; contaId: string; data: string; porId: string;
+  /** Saídas deste pagamento (salário e comissão): estornam juntas. */ movimentoIds?: string[];
 }
 
 export interface CategoriaDespesa { id: string; nome: string }

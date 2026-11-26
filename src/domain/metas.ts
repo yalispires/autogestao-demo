@@ -25,7 +25,7 @@ export function valorDaMetrica(s: State, funcionarioId: string, mes: string, met
   if (metrica === "aulas_vendidas") return soma(minhas, (v) => soma(v.itens, (li) => soma(s.catalogo.find((c) => c.id === li.itemId)?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [], (c) => c.qtd * li.qtd)));
   if (metrica === "aulas_dadas") return s.agenda.aulas.filter((a) => a.instrutorId === funcionarioId && a.status === "realizada" && noMes(a.data, mes)).length;
   const meus = new Set(s.fin.recebiveis.filter((r) => s.vendas.some((v) => v.id === r.vendaId && v.negociadorId === funcionarioId)).map((r) => r.id));
-  return Math.max(0, soma(s.fin.movimentos.filter((m) => m.recebivelId && meus.has(m.recebivelId) && m.confirmado && !m.rejeitado && noMes(m.data, mes) && (m.categoria === "recebimento" || m.tipo === "estorno")), (m) => (m.tipo === "estorno" ? -1 : 1) * m.valorCents));
+  return Math.max(0, soma(s.fin.movimentos.filter((m) => m.recebivelId && meus.has(m.recebivelId) && m.confirmado && !m.rejeitado && noMes(m.data, mes) && m.categoria === "recebimento"), (m) => (m.tipo === "estorno" ? -1 : 1) * m.valorCents));
 }
 
 export const BASES_PREMIO: { id: BasePremio; nome: string; frase: string }[] = [

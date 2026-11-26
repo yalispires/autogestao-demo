@@ -246,7 +246,7 @@ export function alunosParaAgendar(s: State, o: { hoje: string; unidade?: string 
   return ativos.flatMap((id) => {
     const a = s.alunos.find((x) => x.id === id);
     if (!a || (o.unidade && a.unidade !== o.unidade)) return [];
-    const creditos = soma(s.fin.creditos.filter((c) => c.alunoId === id && c.servico === "aula_pratica"), (c) => c.contratado - c.utilizado - c.estornado);
+    const creditos = soma(s.fin.creditos.filter((c) => c.alunoId === id && c.servico === "aula_pratica"), (c) => c.contratado - c.utilizado);
     if (creditos <= 0 || s.agenda.aulas.some((x) => x.alunoId === id && x.status === "agendada" && x.data >= o.hoje)) return [];
     return [{ alunoId: id, nome: a.nome, creditos }];
   }).sort((a, b) => a.nome.localeCompare(b.nome));

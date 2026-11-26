@@ -20,11 +20,16 @@ const STATUS_CONHECIDOS = ["rascunho", "enviado", "negociacao", "aprovado", "con
 const comSituacao = (d: State): State => ({ ...d, orcamentos: (d.orcamentos ?? []).map((o) => (STATUS_CONHECIDOS.includes(o.status) ? o : { ...o, status: o.vendaId ? "convertido" as const : "indefinido" as const })) });
 export const comPadroes = (d: State): State => garantirCaixas(comNomesReais(comSituacao({ ...d, config: { ...regrasPadrao, ...d.config } })));
 
+/** Converte o texto salvo em dados; null quando o texto não é uma base legível. */
+export function interpretar(txt: string): State | null {
+  try {
+    const d = JSON.parse(txt);
+    return estadoValido(d) ? comPadroes(d) : null;
+  } catch { return null; }
+}
 export function lerSalvo(): State | null {
   try {
     const txt = localStorage.getItem(CHAVE_SALVO);
-    if (!txt) return null;
-    const d = JSON.parse(txt);
-    return estadoValido(d) ? comPadroes(d) : null;
+    return txt ? interpretar(txt) : null;
   } catch { return null; }
 }

@@ -16,7 +16,7 @@ export function AlunosView() {
       <PageHeader titulo="Alunos e matrículas" />
       <CampoBusca b={busca} placeholder="Nome, CPF ou ID do aluno" />
       {aluno ? (
-        <FichaAluno aluno={aluno} onFechar={() => setSel(null)} />
+        <FichaAluno key={aluno.id} aluno={aluno} onFechar={() => setSel(null)} />
       ) : b.modo !== "curto" && (
         <Card title={`Alunos (${b.achados})`}>
           {b.achados === 0 && <p className="text-sm text-slate-500">Ninguém encontrado.</p>}

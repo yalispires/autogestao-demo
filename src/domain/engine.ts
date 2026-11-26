@@ -185,9 +185,11 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
   if (d.itens.length === 0) return erro("Selecione ao menos um item.");
   const neg = s.funcionarios.find((f) => f.id === d.negociadorId)!;
   const c = calcularOrcamento(s, d.itens, d.descontoCents, 0, 1, neg.cargo, d.precos);
-  if (c.precisaAprovacao) {
+  // venda sem orçamento: escolher um gestor como vendedor não libera desconto para quem está registrando
+  const passaDoOperador = !d.orcamentoId && c.desconto > Math.floor((c.comercial * ALCADA_DESCONTO_PCT[s.funcionarios.find((f) => f.id === d.operadorId)!.cargo]) / 100);
+  if (c.precisaAprovacao || passaDoOperador) {
     const ap = s.funcionarios.find((f) => f.id === d.aprovadorId);
-    if (!ap || (ap.cargo !== "gerente" && ap.cargo !== "gestor") || c.desconto > Math.floor((c.comercial * ALCADA_DESCONTO_PCT[ap.cargo]) / 100)) return erro("Desconto fora da alçada: exige aprovação.");
+    if (!ap || !ap.ativo || (ap.cargo !== "gerente" && ap.cargo !== "gestor") || c.desconto > Math.floor((c.comercial * ALCADA_DESCONTO_PCT[ap.cargo]) / 100)) return erro("Desconto fora da alçada: exige aprovação.");
   }
   if (d.tipo === "matricula_completa" && (!d.categoria || !d.tipoProcesso)) return erro("Matrícula completa exige categoria e tipo de processo.");
 

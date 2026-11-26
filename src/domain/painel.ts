@@ -50,7 +50,7 @@ const grupo = (categoria: string) => categoria === "repasse_detran" ? "repasse" 
 
 /** Quanto de uma parcela estava pago (confirmado) até uma data, pelas movimentações. */
 export function pagoAte(s: State, r: Recebivel, data: string): number {
-  return soma(s.fin.movimentos.filter((m) => m.recebivelId === r.id && m.confirmado && m.data <= data && grupo(m.categoria) === "entrada"), (m) => (m.contaDestinoId ? 1 : -1) * m.valorCents);
+  return soma(s.fin.movimentos.filter((m) => m.recebivelId === r.id && m.confirmado && m.data <= data && grupo(m.categoria) === "entrada" && m.categoria !== "acrescimo_cartao"), (m) => (m.contaDestinoId ? 1 : -1) * m.valorCents);
 }
 
 // ---------------- Financeiro ----------------

@@ -2,7 +2,7 @@
 // • Atendente/vendedora: percentual sobre o RECEBIDO (confirmado) das vendas que ela negociou, acumulando conforme o dinheiro entra; base de 1% ao mês, com faixas de bônus por meta.
 // • Instrutor: valor fixo por pacote vendido e por aula vendida (os valores são do gestor; começam em zero).
 // O crédito vai para quem conduziu a negociação (negociadorId). Quem cadastrou, recebeu ou apoiou o fechamento não recebe por isso.
-import { abertoRecebivel } from "./finance";
+import { abertoRecebivel , cobrancaExtra } from "./finance";
 import { percentual } from "./indicadores";
 import type { ConfigComissao, Resultado, State, Venda } from "./types";
 
@@ -48,7 +48,7 @@ function recebidoNoPeriodo(s: State, f: FiltroComissao) {
   const porRecebivel = new Map<string, number>();
   for (const m of s.fin.movimentos) {
     if (!m.recebivelId || !m.confirmado || m.rejeitado || !dentro(m.data, f)) continue;
-    if (!ENTRADA.has(m.categoria) && m.tipo !== "estorno") continue;
+    if (!ENTRADA.has(m.categoria)) continue; // o estorno guarda a categoria do original: acréscimo estornado não desconta comissão
     porRecebivel.set(m.recebivelId, (porRecebivel.get(m.recebivelId) ?? 0) + (m.tipo === "estorno" ? -1 : 1) * m.valorCents);
   }
   return porRecebivel;
@@ -60,18 +60,18 @@ const pagoAVista = (v: Venda) => {
   if (p.entradaCents >= total) return true;
   return !!p.linhas?.length && p.linhas.every((l) => l.parcelas <= 1 && l.vencimento <= v.criadaEm.slice(0, 10));
 };
-const quitada = (s: State, v: Venda) => { const r = s.fin.recebiveis.filter((x) => x.vendaId === v.id && !x.cancelado && !x.substituidoPor); return r.length > 0 && r.every((x) => abertoRecebivel(x) === 0); };
+const quitada = (s: State, v: Venda) => { const r = s.fin.recebiveis.filter((x) => x.vendaId === v.id && !x.cancelado && !x.substituidoPor && !cobrancaExtra(x)); return r.length > 0 && r.every((x) => abertoRecebivel(x) === 0); };
 
 export function calcularComissoes(s: State, f: FiltroComissao): LinhaComissao[] {
   const cfg = configComissao(s);
   const faixas = [...cfg.faixas].sort((a, b) => a.metaCents - b.metaCents);
   const recebido = recebidoNoPeriodo(s, f);
   const vendasPer = s.vendas.filter((v) => dentro(v.criadaEm, f) && (!f.unidade || v.unidade === f.unidade));
-  const recebidoDe = (negociadorId?: string, unidade?: string) => {
+  const recebidoDe = (negociadorId?: string, unidade?: string, semFiltroDaTela = false) => {
     let t = 0;
     for (const r of s.fin.recebiveis) {
       const v = s.vendas.find((x) => x.id === r.vendaId); if (!v) continue;
-      if (f.unidade && v.unidade !== f.unidade) continue;
+      if (!semFiltroDaTela && f.unidade && v.unidade !== f.unidade) continue;
       if (negociadorId && v.negociadorId !== negociadorId) continue;
       if (unidade && v.unidade !== unidade) continue;
       t += recebido.get(r.id) ?? 0;
@@ -83,7 +83,7 @@ export function calcularComissoes(s: State, f: FiltroComissao): LinhaComissao[] 
     const base = { funcionarioId: fu.id, cargo: fu.cargo, vendas: minhas.length, comercialCents: soma(minhas, (v) => v.comercialCents), recebidoCents: 0, baseMetaCents: 0, pctAplicado: null as number | null, pacotes: 0, aulas: 0, comissaoCents: 0 };
     if (fu.cargo === "atendente") {
       const meu = recebidoDe(fu.id);
-      const baseMeta = cfg.escopoMeta === "vendedora" ? meu : cfg.escopoMeta === "unidade" ? recebidoDe(undefined, fu.unidade) : recebidoDe();
+      const baseMeta = cfg.escopoMeta === "vendedora" ? recebidoDe(fu.id, undefined, true) : cfg.escopoMeta === "unidade" ? recebidoDe(undefined, fu.unidade, true) : recebidoDe(undefined, undefined, true);
       const faixa = [...faixas].reverse().find((x) => baseMeta >= x.metaCents);
       const pct = faixa?.pct ?? cfg.atendentePct;
       const prox = faixas.find((x) => baseMeta < x.metaCents);

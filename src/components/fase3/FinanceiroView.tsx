@@ -62,7 +62,7 @@ export function FinanceiroView() {
 
   // ---- estado de painéis ----
   const [receber, setReceber] = useState<string | null>(null);
-  const [reneg, setReneg] = useState<{ alunoId: string; entrada: string; parcelas: string; venc: string; acordo: boolean } | null>(null);
+  const [reneg, setReneg] = useState<{ alunoId: string; vendaId: string; entrada: string; parcelas: string; venc: string; acordo: boolean } | null>(null);
   const contasAtivas = state.fin.contas.filter((c) => c.ativa !== false);
   const [tr, setTr] = useState({ origem: contasAtivas[0]?.id ?? "", destino: contasAtivas[1]?.id ?? "", valor: "" });
   const [sitFiltro, setSitFiltro] = useState<(typeof SITUACOES)[number]["id"]>("abertas");
@@ -107,7 +107,7 @@ export function FinanceiroView() {
 
   const renegociarAluno = () => {
     if (!reneg) return;
-    const ids = vencidos.filter((r) => r.alunoId === reneg.alunoId).map((r) => r.id);
+    const ids = vencidos.filter((r) => r.alunoId === reneg.alunoId && r.vendaId === reneg.vendaId).map((r) => r.id);
     const r = run((s) => renegociar(s, { recebiveisIds: ids, entradaCents: parseBrl(reneg.entrada), entradaMeio: "dinheiro", parcelas: Number(reneg.parcelas), primeiroVencimento: addDays(HOJE, Number(reneg.venc)), meio: "promissoria", acordoFormalizado: reneg.acordo, usuarioId: u.id, hoje: HOJE }));
     out(r, "Renegociado: as parcelas antigas foram substituídas e os pagamentos já feitos foram mantidos.");
     if (r.ok) setReneg(null);
@@ -207,14 +207,14 @@ export function FinanceiroView() {
                 </div>
                 {receber === r.id && <ReceberPanel r={r} onDone={() => setReceber(null)} />}
                 {r.vencimento < HOJE && alunosVencidos.includes(r.alunoId) && (
-                  <div className="mt-1"><button className="text-xs font-medium text-orange-700 underline" onClick={() => setReneg({ alunoId: r.alunoId, entrada: "", parcelas: "3", venc: "30", acordo: false })}>Renegociar dívida de {nomeAluno(state, r.alunoId)}</button></div>
+                  <div className="mt-1"><button className="text-xs font-medium text-orange-700 underline" onClick={() => setReneg({ alunoId: r.alunoId, vendaId: r.vendaId, entrada: "", parcelas: "3", venc: "30", acordo: false })}>Renegociar dívida de {nomeAluno(state, r.alunoId)} (compra {r.vendaId})</button></div>
                 )}
-                {reneg?.alunoId === r.alunoId && r.vencimento < HOJE && vencidos.find((x) => x.alunoId === r.alunoId)?.id === r.id && (
+                {reneg?.alunoId === r.alunoId && reneg.vendaId === r.vendaId && r.vencimento < HOJE && vencidos.find((x) => x.alunoId === r.alunoId && x.vendaId === r.vendaId)?.id === r.id && (
                   <div className="mt-2 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-sm">Saldo vencido a renegociar: <strong>{brl(vencidos.filter((x) => x.alunoId === r.alunoId).reduce((a, x) => a + abertoRecebivel(x), 0))}</strong></p>
+                    <p className="text-sm">Saldo vencido a renegociar: <strong>{brl(vencidos.filter((x) => x.alunoId === r.alunoId && x.vendaId === r.vendaId).reduce((a, x) => a + abertoRecebivel(x), 0))}</strong></p>
                     <Secao titulo="Entrada do acordo">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Chips small label="Entrada" value={null} onChange={(v) => setReneg({ ...reneg, entrada: toInput(Math.round((vencidos.filter((x) => x.alunoId === r.alunoId).reduce((a, x) => a + abertoRecebivel(x), 0) * Number(v)) / 100)) })} options={[{ id: "10", label: "10%" }, { id: "20", label: "20%" }, { id: "30", label: "30%" }]} />
+                        <Chips small label="Entrada" value={null} onChange={(v) => setReneg({ ...reneg, entrada: toInput(Math.round((vencidos.filter((x) => x.alunoId === r.alunoId && x.vendaId === r.vendaId).reduce((a, x) => a + abertoRecebivel(x), 0) * Number(v)) / 100)) })} options={[{ id: "10", label: "10%" }, { id: "20", label: "20%" }, { id: "30", label: "30%" }]} />
                         <Dinheiro className={`${inputCls} !w-28`} placeholder="R$" aria-label="Entrada" value={reneg.entrada} onChange={(e) => setReneg({ ...reneg, entrada: e.target.value })} />
                       </div>
                     </Secao>

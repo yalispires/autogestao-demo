@@ -66,7 +66,7 @@ export function lancarDespesaDoDia(s: State, d: { contaId: string; categoriaId: 
 }
 
 export const despesasDoDia = (s: State, contaId: string, data: string): Movimento[] =>
-  s.fin.movimentos.filter((m) => m.tipo === "saida" && m.contaOrigemId === contaId && m.data === data && !m.contaPagarId && !m.repasseId);
+  s.fin.movimentos.filter((m) => m.tipo === "saida" && m.contaOrigemId === contaId && m.data === data && !m.contaPagarId && !m.repasseId && !s.fin.movimentos.some((x) => x.estornoDe === m.id && x.data === data));
 
 // ---------------- Resumo do dia do caixa ----------------
 export interface ResumoCaixa {
@@ -81,7 +81,9 @@ export interface ResumoCaixa {
  */
 export function resumoDoCaixa(s: State, contaId: string, data: string): ResumoCaixa {
   const conta = s.fin.contas.find((c) => c.id === contaId);
-  const meus = s.fin.movimentos.filter((m) => m.data === data && m.categoria === "recebimento" && !m.rejeitado && (m.tipo === "entrada" || m.tipo === "estorno") && (m.contaDestinoId === contaId || m.contaOrigemId === contaId || (!!conta?.donoId && m.usuarioId === conta.donoId)));
+  const doCaixa = (m: Movimento) => m.contaDestinoId === contaId || m.contaOrigemId === contaId || (!!conta?.donoId && m.usuarioId === conta.donoId);
+  const original = (m: Movimento) => (m.estornoDe ? s.fin.movimentos.find((x) => x.id === m.estornoDe) ?? m : m);
+  const meus = s.fin.movimentos.filter((m) => m.data === data && m.categoria === "recebimento" && !m.rejeitado && (m.tipo === "entrada" || m.tipo === "estorno") && doCaixa(original(m))).map((m) => ({ ...m, meio: m.meio ?? original(m).meio }));
   const por = { dinheiro: 0, pix: 0, cartao: 0, outros: 0 };
   let aguardando = 0;
   for (const m of meus) {
@@ -100,7 +102,9 @@ export interface LinhaRecebida { id: string; alunoNome: string; descricao: strin
 export function recebidosDoDia(s: State, contaId: string, data: string): LinhaRecebida[] {
   const conta = s.fin.contas.find((c) => c.id === contaId);
   return s.fin.movimentos
-    .filter((m) => m.data === data && m.categoria === "recebimento" && !m.rejeitado && (m.tipo === "entrada" || m.tipo === "estorno") && (m.contaDestinoId === contaId || m.contaOrigemId === contaId || (!!conta?.donoId && m.usuarioId === conta.donoId)))
+    .filter((m) => m.data === data && m.categoria === "recebimento" && !m.rejeitado && (m.tipo === "entrada" || m.tipo === "estorno"))
+    .map((m) => { const o = m.estornoDe ? s.fin.movimentos.find((x) => x.id === m.estornoDe) ?? m : m; return { ...m, meio: m.meio ?? o.meio, doCaixa: o.contaDestinoId === contaId || o.contaOrigemId === contaId || (!!conta?.donoId && o.usuarioId === conta.donoId) }; })
+    .filter((m) => m.doCaixa)
     .map((m) => {
       const rb = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
       const aluno = s.alunos.find((a) => a.id === rb?.alunoId);

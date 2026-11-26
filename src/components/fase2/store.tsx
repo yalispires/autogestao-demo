@@ -1,16 +1,22 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Rascunho } from "@/domain/wizard";
 import type { Resultado, State } from "@/domain/types";
 import { seedInicial } from "@/domain/seed-inicial";
-import { CHAVE_SALVO, comPadroes, estadoValido, lerSalvo } from "@/lib/persistencia";
+import { CHAVE_SALVO, comPadroes, estadoValido, interpretar } from "@/lib/persistencia";
 import { auditar, registrarAuditoria } from "@/domain/auditoria";
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import { gerarRecorrencias } from "@/domain/finance";
 
 interface Ctx {
   state: State; run: (fn: (s: State) => Resultado) => Resultado;
+  /** Problema com os dados deste navegador (não leu ou não conseguiu salvar). Null = tudo certo. */
+  falhaDados: "ilegivel" | "sem_salvar" | null;
+  /** Texto original que não pôde ser lido (para baixar antes de recomeçar). */
+  textoIlegivel: () => string;
+  /** Muda a cada navegação feita pelo sistema: a tela é montada de novo, mesmo que o endereço seja o mesmo. */
+  navegacao: number; /** Registra uma navegação, com a ação a abrir e a tela de destino. */ irCom: (intencao: string | null, destino: string) => void;
   /** true depois de carregar o que estava salvo neste navegador. */
   pronto: boolean;
   /** Volta à base inicial (cidades, funcionários e locais informados + 5 alunos fictícios). */
@@ -39,26 +45,56 @@ import { usuarioDoPerfil } from "@/domain/usuarios";
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(seedInicial);
   const [pronto, setPronto] = useState(false);
+  // Sempre a versão mais nova dos dados (uma resposta que chega atrasada não pode desfazer o que veio depois).
+  const atualRef = useRef<State>(seedInicial);
+  const gravadoRef = useRef<string | null>(null); // o último texto que esta aba leu ou gravou
+  const ilegivelRef = useRef("");
+  const [falhaDados, setFalha] = useState<"ilegivel" | "sem_salvar" | null>(null);
+  const gravar = useCallback((s: State) => {
+    if (ilegivelRef.current) return; // nunca grava por cima do que não conseguiu ler
+    try { const txt = JSON.stringify(s); localStorage.setItem(CHAVE_SALVO, txt); gravadoRef.current = txt; setFalha(null); }
+    catch { setFalha("sem_salvar"); }
+  }, []);
+  const aplicar = useCallback((s: State) => { atualRef.current = s; setState(s); gravar(s); }, [gravar]);
+  /** Se outra aba gravou depois desta, passa a valer o que ela gravou. */
+  const sincronizar = useCallback((): State => {
+    try {
+      const txt = localStorage.getItem(CHAVE_SALVO);
+      if (txt && txt !== gravadoRef.current) {
+        const d = interpretar(txt);
+        if (d) { gravadoRef.current = txt; atualRef.current = d; setState(d); }
+      }
+    } catch { /* sem armazenamento: segue com a memória */ }
+    return atualRef.current;
+  }, []);
   const [atores, setAtores] = useState<{ instrutor?: string; aluno?: string; atendente?: string; gestor?: string; gerente?: string }>({});
   // Carrega o que estava salvo (depois de montar, para o servidor e o navegador começarem iguais).
   useEffect(() => {
-    const salvo = lerSalvo();
+    let texto: string | null = null;
+    try { texto = localStorage.getItem(CHAVE_SALVO); } catch { /* sem armazenamento */ }
+    const salvo = texto ? interpretar(texto) : null;
+    if (texto && !salvo) {
+      // há dados, mas não dá para ler: guarda uma cópia e não grava nada por cima
+      ilegivelRef.current = texto;
+      try { localStorage.setItem(`${CHAVE_SALVO}:copia-ilegivel`, texto); } catch { /* sem espaço */ }
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFalha("ilegivel");
+    }
+    gravadoRef.current = texto;
     // Gera as despesas recorrentes dos próximos 60 dias (sem duplicar) e registra na auditoria como "sistema".
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (salvo) setState(auditar(salvo, gerarRecorrencias(salvo, HOJE), { porId: "sistema", em: agoraTexto() }));
+    if (salvo) aplicar(auditar(salvo, gerarRecorrencias(salvo, HOJE), { porId: "sistema", em: agoraTexto() }));
+    else if (!texto) gravar(atualRef.current);
     try { const a = localStorage.getItem("autogestao:ator:v1"); if (a) setAtores(JSON.parse(a)); } catch { /* sem ator salvo */ }
     setPronto(true);
-  }, []);
+  }, [aplicar, gravar]);
   // Sinal de que os dados salvos já carregaram e a tela já foi refeita com eles (usado pelos testes e2e).
   useEffect(() => { if (pronto) document.documentElement.dataset.pronto = "1"; }, [pronto]);
-  // Salva a cada mudança.
+  // Outra aba do mesmo navegador gravou: esta passa a mostrar o mesmo.
   useEffect(() => {
-    if (!pronto) return; // só depois de carregar o salvo (senão apagaria o que estava salvo)
-    const t = setTimeout(() => { try { localStorage.setItem(CHAVE_SALVO, JSON.stringify(state)); } catch { /* sem espaço ou bloqueado: segue sem salvar */ } }, 300);
-    const sair = () => { try { localStorage.setItem(CHAVE_SALVO, JSON.stringify(state)); } catch { /* idem */ } };
-    window.addEventListener("pagehide", sair);
-    return () => { clearTimeout(t); window.removeEventListener("pagehide", sair); };
-  }, [state, pronto]);
+    const f = (e: StorageEvent) => { if (e.key === CHAVE_SALVO) sincronizar(); };
+    window.addEventListener("storage", f);
+    return () => window.removeEventListener("storage", f);
+  }, [sincronizar]);
   useEffect(() => {
     if (!pronto) return;
     try { localStorage.setItem("autogestao:ator:v1", JSON.stringify(atores)); } catch { /* segue sem salvar */ }
@@ -66,6 +102,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [fichaAlunoId, setFichaAlunoId] = useState<string | null>(null);
   const [intencao, setIntencao] = useState<string | null>(null);
+  const [destinoIntencao, setDestino] = useState("");
+  const [navegacao, setNavegacao] = useState(0);
+  const irCom = useCallback((i: string | null, destino: string) => { setIntencao(i); setDestino(destino); setNavegacao((n) => n + 1); }, []);
   const caminho = usePathname();
   // Sair de uma tela e voltar começa do zero: a ficha aberta e o rascunho de matrícula não "grudam" na navegação.
   const telaAtual = caminho.split("/")[2] ?? "";
@@ -74,6 +113,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTelaAnterior(telaAtual);
     if (telaAtual !== "alunos" && fichaAlunoId) setFichaAlunoId(null);
     if (telaAtual !== "matricula" && rascunho) setRascunho(null);
+    // A ação pedida vale só na tela de destino: saiu dela, não reabre depois.
+    if (intencao && destinoIntencao !== telaAtual) setIntencao(null);
   }
   const porId = usuarioDoPerfil(caminho.split("/")[1] ?? "", state, atores);
   // Quem está logado é, por padrão, quem negocia, conclui e recebe a venda (dá para trocar no passo de responsáveis).
@@ -81,20 +122,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const eu = state.funcionarios.find((f) => f.id === porId && f.ativo && f.cargo !== "instrutor");
     setRascunho(r && eu ? { ...r, operadorId: eu.id, caixaId: eu.id, ...(r.orcamentoId ? {} : { negociadorId: eu.id }) } : r);
   };
-  // Caminho único de gravação: aplica a operação e registra na auditoria o que ela mudou (dinheiro, vendas, contratos...).
+  // Caminho único de gravação: aplica a operação sobre os dados mais novos, registra na auditoria e já salva.
   const run = useCallback((fn: (s: State) => Resultado) => {
-    const r = fn(state);
-    if (r.ok) setState(auditar(state, r.state, { porId, em: agoraTexto() }));
+    const base = sincronizar();
+    const r = fn(base);
+    if (r.ok) aplicar(auditar(base, r.state, { porId, em: agoraTexto() }));
     return r;
-  }, [state, porId]);
-  return <StoreCtx.Provider value={{ state, run, pronto, atores, setAtor: (perfil, id) => setAtores((a) => ({ ...a, [perfil]: id })), reset: () => setState(seedInicial), carregarDemo: () => { void import("@/domain/seed").then((m) => setState(m.seed)).catch(() => undefined); },
+  }, [porId, sincronizar, aplicar]);
+  const recomecar = (s: State) => { ilegivelRef.current = ""; aplicar(s); };
+  return <StoreCtx.Provider value={{ state, run, pronto, falhaDados, textoIlegivel: () => ilegivelRef.current, navegacao, irCom, atores, setAtor: (perfil, id) => setAtores((a) => ({ ...a, [perfil]: id })), reset: () => recomecar(seedInicial), carregarDemo: () => { void import("@/domain/seed").then((m) => recomecar(m.seed)).catch(() => undefined); },
     exportar: () => JSON.stringify({ app: "autogestao", versao: 1, salvoEm: new Date().toISOString(), dados: state }, null, 1),
     importar: (json: string) => {
       try {
         const o = JSON.parse(json);
         const d = o?.app === "autogestao" ? o.dados : o;
         if (!estadoValido(d)) return "Arquivo inválido: não parece um backup do AutoGestão.";
-        setState(registrarAuditoria(comPadroes(d), { area: "dados", acao: "Backup restaurado", refId: "backup", resumo: `Arquivo salvo em ${typeof o?.salvoEm === "string" ? o.salvoEm.slice(0, 16).replace("T", " ") : "data desconhecida"}` }, { porId, em: agoraTexto() }));
+        recomecar(registrarAuditoria(comPadroes(d), { area: "dados", acao: "Backup restaurado", refId: "backup", resumo: `Arquivo salvo em ${typeof o?.salvoEm === "string" ? o.salvoEm.slice(0, 16).replace("T", " ") : "data desconhecida"}` }, { porId, em: agoraTexto() }));
         return null;
       } catch { return "Não consegui ler o arquivo (JSON inválido)."; }
     }, rascunho, setRascunho: definirRascunho, fichaAlunoId, setFichaAlunoId, intencao, setIntencao }}>{children}</StoreCtx.Provider>;
@@ -110,19 +153,19 @@ export function useIniciarMatricula() {
 
 /** Ir para uma tela do perfil atual, opcionalmente já com a ação aberta (intenção). */
 export function useIrPara() {
-  const { setIntencao } = useStore();
+  const { irCom } = useStore();
   const router = useRouter();
   const perfil = usePathname().split("/")[1];
-  return (slug: string, intencao?: string) => { setIntencao(intencao ?? null); router.push(`/${perfil}/${slug}`); };
+  return (slug: string, intencao?: string) => { irCom(intencao ?? null, slug); router.push(`/${perfil}/${slug}`); };
 }
 
 /** Abre a ficha completa de um aluno, de qualquer tela. */
 export function useAbrirFicha() {
-  const { setFichaAlunoId, setIntencao } = useStore();
+  const { setFichaAlunoId, irCom } = useStore();
   const router = useRouter();
   const perfil = usePathname().split("/")[1];
   /** `aba` (opcional) abre a ficha já numa seção, ex.: "lancamentos" (Financeiro). */
-  return (alunoId: string, aba?: string) => { setIntencao(aba ? `ficha:${aba}` : null); setFichaAlunoId(alunoId); router.push(`/${perfil}/alunos`); };
+  return (alunoId: string, aba?: string) => { irCom(aba ? `ficha:${aba}` : null, "alunos"); setFichaAlunoId(alunoId); router.push(`/${perfil}/alunos`); };
 }
 
 export function useStore() {

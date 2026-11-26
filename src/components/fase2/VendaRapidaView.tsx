@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Card, Chips, PageHeader, Secao, Stepper } from "@/components/ui";
 import { unidadesLista } from "@/domain/cadastro";
 import { itensAtivos, resumoInclui } from "@/domain/catalogo";
-import { calcularOrcamento, registrarVenda } from "@/domain/engine";
+import { ALCADA_DESCONTO_PCT, calcularOrcamento, registrarVenda } from "@/domain/engine";
 import { HOJE } from "@/domain/relogio";
 import type { GrupoCatalogo, LinhaItem } from "@/domain/types";
 import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
@@ -39,7 +39,9 @@ export function VendaRapidaView() {
   const lista = sub ? itensAtivos(state, sub).filter((c) => sub === "avulso" || c.tipoVenda === "venda_rapida") : [];
   const setQtd = (itemId: string, qtd: number) => setItens((cur) => qtd <= 0 ? cur.filter((x) => x.itemId !== itemId) : cur.some((x) => x.itemId === itemId) ? cur.map((x) => x.itemId === itemId ? { ...x, qtd } : x) : [...cur, { itemId, qtd }]);
   const cargo = state.funcionarios.find((x) => x.id === por)?.cargo ?? "atendente";
-  const calc = calcularOrcamento(state, itens, parseBrl(desconto), 0, 1, cargo);
+  const bruto = calcularOrcamento(state, itens, parseBrl(desconto), 0, 1, cargo);
+  const meuCargo = state.funcionarios.find((x) => x.id === u.id)?.cargo ?? "atendente";
+  const calc = { ...bruto, precisaAprovacao: bruto.precisaAprovacao || bruto.desconto > Math.floor((bruto.comercial * ALCADA_DESCONTO_PCT[meuCargo]) / 100) };
   const pct = (p: number) => toInput(Math.round((calc.comercial * p) / 100));
   const existente = state.alunos.find((a) => a.id === alunoId);
   const pessoa = quem === "cadastrado"
