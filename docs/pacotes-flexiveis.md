@@ -95,3 +95,6 @@ Verificação: 590 testes de regras, tipos, lint e montagem sem erros, testes de
 - A entrada e as parcelas previstas no orçamento não são mais preenchidas sozinhas: o pagamento é montado no Caixa do aluno.
 
 Verificação: 601 testes de regras, tipos, lint (0 erros) e montagem; testes de navegador em três partes; 79 telas em 7 larguras sem achados. Testes alterados porque a regra mudou: fluxo da venda rápida, matrícula e conversão, e venda toda na promissória (agora recusada).
+
+## Cartões do "Meu dia" abrem em janela (27/11/2026)
+Os cinco cartões do topo do painel da atendente abrem a lista numa janela sobre a página, com o fundo desfocado (`components/dash/JanelaDoPainel.tsx`, `<dialog>` do navegador). Fecha no X, no Esc ou tocando fora. Tocar em um item leva à tarefa ou à ficha. As listas da própria página continuam.

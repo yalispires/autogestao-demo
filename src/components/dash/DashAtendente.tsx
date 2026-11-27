@@ -3,6 +3,7 @@ import { useAbrirPendencia } from "@/components/navegacao";
 import { podeVer } from "@/domain/propostas";
 import { useState } from "react";
 import { BotaoEncaixe } from "./Encaixe";
+import { JanelaDoPainel } from "./JanelaDoPainel";
 import { Chips } from "@/components/ui";
 import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -23,6 +24,15 @@ import { PainelPropostas } from "@/components/propostas/Painel";
 type Filtro = "todas" | "hoje" | "atrasadas" | "comercial" | "cobrancas" | "documentacao";
 const FILTROS: { id: Filtro; label: string }[] = [{ id: "todas", label: "Todas" }, { id: "hoje", label: "Para hoje" }, { id: "atrasadas", label: "Atrasadas" }, { id: "comercial", label: "Comercial" }, { id: "cobrancas", label: "Cobranças" }, { id: "documentacao", label: "Documentação" }];
 const casa = (f: Filtro, p: Pendencia) => f === "todas" ? true : f === "hoje" ? p.prazo === HOJE : f === "atrasadas" ? p.prazo < HOJE : f === "comercial" ? areaDaPendencia(p) === "Comercial" : f === "cobrancas" ? p.tipo === "cobranca" : areaDaPendencia(p) === "Documentação";
+/** O que cada cartão do topo abre na janela. */
+type Janela = "comercial" | "cobrancas" | "agendar" | "atrasadas" | "documentacao";
+const JANELAS: Record<Janela, { titulo: string; sub: string; vazio: string }> = {
+  comercial: { titulo: "Retornos comerciais", sub: "Suas tarefas comerciais. Toque em uma para fazer o retorno.", vazio: "Nenhum retorno comercial agora." },
+  cobrancas: { titulo: "Cobranças de hoje", sub: "Parcelas vencidas ou vencendo hoje. Toque para abrir as parcelas do aluno.", vazio: "Nenhuma parcela vencida ou vencendo hoje." },
+  agendar: { titulo: "Alunos para agendar", sub: "Têm aula a usar e nada marcado. Toque para agendar.", vazio: "Todos os alunos com aula a usar já têm horário." },
+  atrasadas: { titulo: "Tarefas atrasadas", sub: "Suas tarefas com prazo vencido. Toque em uma para resolver.", vazio: "Nenhuma tarefa atrasada." },
+  documentacao: { titulo: "Documentos pendentes", sub: "Contrato e exame toxicológico. Toque em uma para resolver.", vazio: "Nenhum documento pendente." },
+};
 const diasDe = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000);
 
 /** Meu dia: a estação de trabalho da atendente. Atalhos, o que fazer agora, agenda, cobranças, meu caixa e meus resultados. */
@@ -35,6 +45,7 @@ export function DashAtendente() {
   const eu = state.funcionarios.find((f) => f.id === u.id);
   const unidade = eu?.unidade;
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [janela, setJanela] = useState<Janela | null>(null);
   const nomeAluno = (id: string) => state.alunos.find((a) => a.id === id)?.nome ?? "—";
   const nomeFunc = (id: string) => state.funcionarios.find((f) => f.id === id)?.nome.split(" ")[0] ?? "—";
   const doAluno = (id: string) => !unidade || state.alunos.find((a) => a.id === id)?.unidade === unidade;
@@ -66,8 +77,21 @@ export function DashAtendente() {
   const rc = caixa ? resumoDoCaixa(state, caixa.id, HOJE) : null;
   const nome = eu?.nome.split(" ")[0] ?? "";
   const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  const irLista = (f: Filtro) => () => { setFiltro(f); document.getElementById("a-trabalho")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const abrirTarefa = useAbrirPendencia().abrir;
+  const abrirJanela = (j: Janela) => () => setJanela(j);
+  const telefone = (id?: string) => state.alunos.find((a) => a.id === id)?.telefone;
+  const comContato = (partes: (string | undefined)[]) => partes.filter(Boolean).join(" · ");
+  // as mesmas linhas aparecem na lista da página e na janela
+  const linhaTarefa = (p: Pendencia, detalhada = false) => (
+    <LinhaItem key={p.id} inteiro={detalhada} rotulo={`${p.titulo}. Abrir`} onClick={() => { setJanela(null); abrirTarefa(p); }} principal={p.titulo} secundario={detalhada ? comContato([p.alunoId ? nomeAluno(p.alunoId) : undefined, telefone(p.alunoId), p.descricao]) : `${p.alunoId ? `${nomeAluno(p.alunoId)} · ` : ""}${areaDaPendencia(p)}`} direita={<span className={`text-xs font-semibold ${p.prazo < HOJE ? "text-red-700" : p.prazo === HOJE ? "text-amber-700" : "text-slate-500"}`}>{p.prazo < HOJE ? `atrasada ${diasDe(p.prazo, HOJE)}d` : p.prazo === HOJE ? "hoje" : dm(p.prazo).slice(0, 5)}</span>} />
+  );
+  const linhaCobranca = (r: (typeof cobrar)[number], detalhada = false) => (
+    <LinhaItem key={r.id} inteiro={detalhada} rotulo={`${nomeAluno(r.alunoId)}, ${brl(abertoRecebivel(r))}. Abrir parcelas`} onClick={() => { setJanela(null); abrirFicha(r.alunoId, "lancamentos"); }} principal={nomeAluno(r.alunoId)} secundario={detalhada ? comContato([r.descricao, telefone(r.alunoId)]) : r.descricao} direita={<><span className="block font-semibold tabular-nums">{brl(abertoRecebivel(r))}</span><span className={`block text-[11px] font-semibold ${r.vencimento < HOJE ? "text-red-700" : "text-amber-700"}`}>{r.vencimento < HOJE ? `${diasDe(r.vencimento, HOJE)} dia(s) de atraso` : "vence hoje"}</span></>} />
+  );
+  const linhaAgendar = (a: (typeof paraAgendar)[number], detalhada = false) => (
+    <LinhaItem key={a.alunoId} inteiro={detalhada} rotulo={`${a.nome}: ${a.creditos} aula(s) a usar. Agendar`} onClick={() => { setJanela(null); abrirFicha(a.alunoId, "pratica"); }} principal={a.nome} secundario={detalhada ? comContato([`${a.creditos} aula(s) a usar`, telefone(a.alunoId)]) : `${a.creditos} aula(s) a usar`} />
+  );
+  const linhasDaJanela = !janela ? [] : janela === "cobrancas" ? cobrar.map((r) => linhaCobranca(r, true)) : janela === "agendar" ? paraAgendar.map((a) => linhaAgendar(a, true)) : minhas.filter((p) => casa(janela, p)).map((p) => linhaTarefa(p, true));
 
   return (
     <div className="space-y-6">
@@ -75,11 +99,11 @@ export function DashAtendente() {
 
       <Secao id="a-atividades" titulo="Minhas atividades" solta>
         <FaixaMetricas colunas="lg:grid-cols-3 xl:grid-cols-5">
-          <Metrica rotulo="Retornos comerciais" cor="laranja" icone="users" valor={String(retornos)} nota={retornos ? "tarefas comerciais suas" : "nenhum agora"} onAbrir={irLista("comercial")} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Cobranças de hoje" cor="vermelho" icone="banknote" valor={String(cobrar.length)} anel={{ pct: cobrar.length ? (cobrar.filter((r) => r.vencimento < HOJE).length / cobrar.length) * 100 : null, legenda: "já em atraso" }} nota="vencidas ou vencendo hoje" tom={cobrar.some((r) => r.vencimento < HOJE) ? "alerta" : undefined} onAbrir={() => document.getElementById("a-cobrancas")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Alunos para agendar" cor="azul" icone="calendar" valor={String(paraAgendar.length)} nota="com aula a usar e nada marcado" onAbrir={() => document.getElementById("a-agendar")?.scrollIntoView({ behavior: "smooth" })} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Tarefas atrasadas" cor="ambar" icone="bell" valor={String(atrasadas)} anel={{ pct: minhas.length ? (atrasadas / minhas.length) * 100 : null, legenda: "das minhas tarefas" }} nota={`${minhas.length} no total`} tom={atrasadas ? "alerta" : undefined} onAbrir={irLista("atrasadas")} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Documentos pendentes" cor="violeta" icone="clipboard-check" valor={String(docs)} nota="contrato, exame toxicológico" onAbrir={irLista("documentacao")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Retornos comerciais" cor="laranja" icone="users" valor={String(retornos)} nota={retornos ? "tarefas comerciais suas" : "nenhum agora"} onAbrir={abrirJanela("comercial")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Cobranças de hoje" cor="vermelho" icone="banknote" valor={String(cobrar.length)} anel={{ pct: cobrar.length ? (cobrar.filter((r) => r.vencimento < HOJE).length / cobrar.length) * 100 : null, legenda: "já em atraso" }} nota="vencidas ou vencendo hoje" tom={cobrar.some((r) => r.vencimento < HOJE) ? "alerta" : undefined} onAbrir={abrirJanela("cobrancas")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Alunos para agendar" cor="azul" icone="calendar" valor={String(paraAgendar.length)} nota="com aula a usar e nada marcado" onAbrir={abrirJanela("agendar")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Tarefas atrasadas" cor="ambar" icone="bell" valor={String(atrasadas)} anel={{ pct: minhas.length ? (atrasadas / minhas.length) * 100 : null, legenda: "das minhas tarefas" }} nota={`${minhas.length} no total`} tom={atrasadas ? "alerta" : undefined} onAbrir={abrirJanela("atrasadas")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Documentos pendentes" cor="violeta" icone="clipboard-check" valor={String(docs)} nota="contrato, exame toxicológico" onAbrir={abrirJanela("documentacao")} rotuloAbrir="Ver a lista" />
         </FaixaMetricas>
       </Secao>
 
@@ -129,9 +153,7 @@ export function DashAtendente() {
         <Secao id="a-trabalho" titulo={`Minha lista de trabalho (${lista.length})`} className="scroll-mt-20 lg:col-span-3" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Abrir pendências</button>}>
           <Superficie>
             <div className="mb-2"><Chips small label="Mostrar" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: `${f.label} (${minhas.filter((p) => casa(f.id, p)).length})` }))} /></div>
-            <ListaCurta itens={lista} inicial={5} passo={8} vazio={filtro === "todas" ? "Nenhuma tarefa para você. Bom trabalho!" : "Nada nesta lista."} render={(p) => (
-              <LinhaItem key={p.id} rotulo={`${p.titulo}. Abrir`} onClick={() => abrirTarefa(p)} principal={p.titulo} secundario={`${p.alunoId ? `${nomeAluno(p.alunoId)} · ` : ""}${areaDaPendencia(p)}`} direita={<span className={`text-xs font-semibold ${p.prazo < HOJE ? "text-red-700" : p.prazo === HOJE ? "text-amber-700" : "text-slate-500"}`}>{p.prazo < HOJE ? `atrasada ${diasDe(p.prazo, HOJE)}d` : p.prazo === HOJE ? "hoje" : dm(p.prazo).slice(0, 5)}</span>} />
-            )} />
+            <ListaCurta itens={lista} inicial={5} passo={8} vazio={filtro === "todas" ? "Nenhuma tarefa para você. Bom trabalho!" : "Nada nesta lista."} render={(p) => linhaTarefa(p)} />
             <p className="mt-2 text-xs text-slate-500">Fazer o contato não quita a parcela nem fecha a venda: a tarefa só some quando o motivo é resolvido ou você marca “aguardando retorno”.</p>
           </Superficie>
         </Secao>
@@ -147,9 +169,7 @@ export function DashAtendente() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Secao id="a-cobrancas" titulo={`Cobranças (${cobrar.length})`} className="scroll-mt-20" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Marcar como cobrado</button>}>
           <Superficie>
-            <ListaCurta itens={cobrar} inicial={4} passo={6} vazio="Nenhuma parcela vencida ou vencendo hoje." render={(r) => (
-              <LinhaItem key={r.id} rotulo={`${nomeAluno(r.alunoId)}, ${brl(abertoRecebivel(r))}. Abrir parcelas`} onClick={() => abrirFicha(r.alunoId, "lancamentos")} principal={nomeAluno(r.alunoId)} secundario={r.descricao} direita={<><span className="block font-semibold tabular-nums">{brl(abertoRecebivel(r))}</span><span className={`block text-[11px] font-semibold ${r.vencimento < HOJE ? "text-red-700" : "text-amber-700"}`}>{r.vencimento < HOJE ? `${diasDe(r.vencimento, HOJE)} dia(s) de atraso` : "vence hoje"}</span></>} />
-            )} />
+            <ListaCurta itens={cobrar} inicial={4} passo={6} vazio="Nenhuma parcela vencida ou vencendo hoje." render={(r) => linhaCobranca(r)} />
           </Superficie>
         </Secao>
         <Secao id="a-orcamentos" titulo={`Orçamentos para acompanhar (${orcAbertos.length})`}>
@@ -165,9 +185,7 @@ export function DashAtendente() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Secao id="a-agendar" titulo={`Alunos para agendar (${paraAgendar.length})`} className="scroll-mt-20">
           <Superficie>
-            <ListaCurta itens={paraAgendar} inicial={4} passo={6} vazio="Todos os alunos com aula a usar já têm horário." render={(a) => (
-              <LinhaItem key={a.alunoId} rotulo={`${a.nome}: ${a.creditos} aula(s) a usar. Agendar`} onClick={() => abrirFicha(a.alunoId, "pratica")} principal={a.nome} secundario={`${a.creditos} aula(s) a usar`} />
-            )} />
+            <ListaCurta itens={paraAgendar} inicial={4} passo={6} vazio="Todos os alunos com aula a usar já têm horário." render={(a) => linhaAgendar(a)} />
           </Superficie>
         </Secao>
         <Secao id="a-bancas" titulo="Próximas bancas" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("exames")}>Abrir exames</button>}>
@@ -186,6 +204,12 @@ export function DashAtendente() {
           </Superficie>
         </Secao>
       </div>
+
+      {janela && (
+        <JanelaDoPainel titulo={`${JANELAS[janela].titulo} (${linhasDaJanela.length})`} sub={JANELAS[janela].sub} onFechar={() => setJanela(null)}>
+          {linhasDaJanela.length === 0 ? <Vazio>{JANELAS[janela].vazio}</Vazio> : <ul className="divide-y divide-slate-100">{linhasDaJanela}</ul>}
+        </JanelaDoPainel>
+      )}
     </div>
   );
 }

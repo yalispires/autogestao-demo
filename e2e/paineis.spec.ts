@@ -67,10 +67,10 @@ test("gestor define a meta do mês e o progresso aparece", async ({ page }) => {
   await expect(page.getByText("A meta desta unidade ainda não foi definida pelo gestor.")).toBeVisible();
 });
 
-test("atendente: o número de atividades abre a lista filtrada e a tarefa abre o registro", async ({ page }) => {
+test("atendente: o número de atividades abre a lista dele em uma janela", async ({ page }) => {
   await abrir(page, "/atendente/painel");
   await page.getByRole("button", { name: /Documentos pendentes:/ }).click();
-  await expect(page.getByRole("combobox", { name: "Mostrar" })).toHaveValue("documentacao");
+  await expect(page.getByRole("dialog", { name: /^Documentos pendentes/ })).toBeVisible();
 });
 
 test("os três painéis abrem sem erro no navegador e sem rolagem horizontal no celular", async ({ page }) => {

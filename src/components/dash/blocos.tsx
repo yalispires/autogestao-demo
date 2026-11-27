@@ -121,11 +121,11 @@ export function Destaques({ itens }: { itens: { rotulo: string; valor: string; t
 }
 
 /** Linha clicável de uma lista de trabalho. */
-export function LinhaItem({ principal, secundario, direita, aux, onClick, rotulo }: { principal: ReactNode; secundario?: ReactNode; direita?: ReactNode; aux?: ReactNode; onClick?: () => void; rotulo: string }) {
+export function LinhaItem({ principal, secundario, direita, aux, onClick, rotulo, inteiro }: { principal: ReactNode; secundario?: ReactNode; direita?: ReactNode; aux?: ReactNode; onClick?: () => void; rotulo: string; /** mostra o texto todo, quebrando linha, em vez de cortar */ inteiro?: boolean }) {
   const corpo = (
     <>
       {aux && <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-slate-700">{aux}</span>}
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-900">{principal}</span>{secundario && <span className="block truncate text-xs text-slate-500">{secundario}</span>}</span>
+      <span className="min-w-0 flex-1"><span className={`block text-sm font-medium text-slate-900 ${inteiro ? "text-pretty" : "truncate"}`}>{principal}</span>{secundario && <span className={`block text-xs text-slate-500 ${inteiro ? "mt-0.5 text-pretty" : "truncate"}`}>{secundario}</span>}</span>
       {direita && <span className="shrink-0 text-right text-sm">{direita}</span>}
     </>
   );
