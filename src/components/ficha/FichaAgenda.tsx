@@ -1,4 +1,5 @@
 "use client";
+import { IconeVeiculo } from "@/components/IconeVeiculo";
 import { modalidadeDoVeiculo } from "@/domain/modalidades";
 import { Fragment, useState } from "react";
 import { Icone } from "@/components/Icone";
@@ -11,7 +12,7 @@ import { abertoRecebivel, carteira, podeAgendar } from "@/domain/finance";
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import { todasCidades } from "@/domain/cadastro";
 import type { Aluno, Cidade, StatusAula, StatusExame, TipoExame } from "@/domain/types";
-import { ICONE_CATEGORIA, rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
+import { rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
 import { addDays, brl, primeiroNome } from "@/lib/money";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
@@ -92,7 +93,7 @@ export function TabPratica({ aluno, abrirAgenda, modalidade }: { aluno: Aluno; a
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">{sd.porCategoria.length === 0 ? <p className="text-sm text-slate-500">Sem aulas práticas contratadas.</p> : sd.porCategoria.map((c) => <div key={`${c.categoria}${c.cambio ?? ""}`} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><p className="text-xs text-slate-500">{ICONE_CATEGORIA[c.categoria] ?? ""} {rotuloModalidade(c.categoria, c.cambio)}</p><p><strong className="text-lg">{c.livres}</strong> <span className="text-xs text-slate-500">livres · {c.utilizadas} usadas · {c.bloqueadas} bloq. · {c.marcadas} marc.</span></p></div>)}</div>
+        <div className="flex flex-wrap gap-2">{sd.porCategoria.length === 0 ? <p className="text-sm text-slate-500">Sem aulas práticas contratadas.</p> : sd.porCategoria.map((c) => <div key={`${c.categoria}${c.cambio ?? ""}`} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><p className="flex items-center gap-2 text-xs text-slate-600"><IconeVeiculo categoria={c.categoria} className="h-5 w-8 text-orange-700" /> {rotuloModalidade(c.categoria, c.cambio)}</p><p><strong className="text-lg">{c.livres}</strong> <span className="text-xs text-slate-500">livres · {c.utilizadas} usadas · {c.bloqueadas} bloq. · {c.marcadas} marc.</span></p></div>)}</div>
         <button className={btnCls} disabled={!!bloqueio} onClick={() => setAberto(!aberto)}>{aberto ? "Fechar agenda" : <><Icone nome="calendar" className="h-4 w-4 shrink-0" /> Agendar aula</>}</button>
       </div>
       {bloqueio && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">⏳ {bloqueio}</p>}

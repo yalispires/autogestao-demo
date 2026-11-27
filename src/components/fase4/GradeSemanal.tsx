@@ -1,4 +1,5 @@
 "use client";
+import { IconeVeiculo } from "@/components/IconeVeiculo";
 import { nomeModalidade } from "@/domain/modalidades";
 import { ChevronLeft, ChevronRight, MapPin, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -51,7 +52,7 @@ function texto(c: Celula, modo: Modo, nomeAluno: (id: string) => string): string
     case "livre": return modo === "bloquear" ? "⛔" : "✔";
     case "aula": return nomeAluno(c.aula.alunoId).split(" ").slice(0, 2).join(" ");
     case "exame": return "Exame";
-    case "viagem": return "🚚 Viagem";
+    case "viagem": return "Viagem";
     case "bloqueado": return c.motivo ? c.motivo.toUpperCase() : "🔒 Bloqueado";
     case "passado": return "·";
     case "instrutor_ocupado": return "Instrutor ocupado";
@@ -294,7 +295,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">{nomeVeiculo(veiculo)} · semana em <strong>{cidadeSemana}</strong></p>
+        <p className="flex items-center gap-2 text-sm text-slate-600"><IconeVeiculo tipo={veiculo.tipo} categoria={veiculo.categoria} className="h-6 w-9 text-orange-700" /> {nomeVeiculo(veiculo)} · semana em <strong>{cidadeSemana}</strong></p>
         <div className="flex items-center gap-1">
           <button type="button" className={`${btn2Cls} !px-2`} aria-label="Mês anterior" onClick={() => { const m = addMonths(`${mes}-01`, -1).slice(0, 7); setMes(m); setSemanaSel(semanasDoMes(m)[0]); fechar(); }}><ChevronLeft className="h-4 w-4" /></button>
           <span className="min-w-32 text-center text-sm font-medium capitalize">{rotuloMes(mes)}</span>

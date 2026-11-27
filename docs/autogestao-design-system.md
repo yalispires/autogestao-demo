@@ -98,3 +98,6 @@ Código de cor solto em tela; verde/vermelho/âmbar com outro sentido; texto bra
 
 ## 13. Critério de qualidade antes de entregar
 Quem nunca viu entende onde está, o que é mais importante e o que fazer? O título aparece primeiro? Há uma ação principal? A tela funciona num notebook de 1366 px e no celular? Os testes (`npm test`, `npm run build`, `npm run e2e`) passam?
+
+## Ícones de veículo
+Os emojis de veículo foram trocados por desenhos próprios em `components/IconeVeiculo.tsx` (moto, carro, caminhão, ônibus, carreta, ciclomotor e simulador): mesma grade 48×32, mesmo traço, na cor da empresa. Use `SeloVeiculo` em listas e `IconeVeiculo` junto ao texto. Em lista suspensa vai o nome do tipo. Ver `docs/ui-2.0/icones-veiculos.png`.

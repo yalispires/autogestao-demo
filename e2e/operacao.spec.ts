@@ -9,7 +9,7 @@ test("frota: programa uma viagem de prova (ida e volta) para um veículo livre",
   await abrir(page, "/gestor/frota");
   const n0 = (await estado(page)).frota.viagens.length;
   await page.getByRole("tab", { name: "Nova viagem" }).click();
-  await campo(page, "Veículo").selectOption({ label: "🏍️ FACTOR 4D56 · A" });
+  await campo(page, "Veículo").selectOption({ label: "Moto: FACTOR 4D56 · A" });
   await campo(page, "Dia da saída").fill("2026-12-02");
   await campo(page, "Hora da saída").fill("07:00");
   await campo(page, "Vai para").selectOption("Serra");
@@ -29,7 +29,7 @@ test("frota: viagem sem motorista ou sem destino não é programada", async ({ p
   await abrir(page, "/gestor/frota");
   const n0 = (await estado(page)).frota.viagens.length;
   await page.getByRole("tab", { name: "Nova viagem" }).click();
-  await campo(page, "Veículo").selectOption({ label: "🏍️ FACTOR 4D56 · A" });
+  await campo(page, "Veículo").selectOption({ label: "Moto: FACTOR 4D56 · A" });
   await expect(page.getByText(/Falta:/)).toBeVisible();
   expect((await estado(page)).frota.viagens.length).toBe(n0);
 });

@@ -1,4 +1,5 @@
 "use client";
+import { IconeVeiculo } from "@/components/IconeVeiculo";
 import Link from "next/link";
 import { Circle, CircleCheck, CircleDot, CircleMinus } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
@@ -69,7 +70,7 @@ export function AulasInstrutor({ instrutorId }: { instrutorId: string }) {
     <Card title="Minha agenda (próximos 7 dias)">
       {aulas.length === 0 && viagens.length === 0 && <p className="text-sm text-slate-500">Sem aulas ou viagens agendadas.</p>}
       <ul className="divide-y divide-slate-100 text-sm">
-        {viagens.map((v) => <li key={v.id} className="py-2">🚚 <strong>{diaLabel(v.saida.slice(0, 10))} {v.saida.slice(11, 16)}</strong> · levar {nomeCurto(state.frota.veiculos.find((x) => x.id === v.veiculoId)!)} de {v.origem} para {v.destino} <span className="text-xs text-slate-500">(retorno: {v.meioRetorno.replace("_", " ")})</span></li>)}
+        {viagens.map((v) => <li key={v.id} className="py-2"><IconeVeiculo tipo={state.frota.veiculos.find((x) => x.id === v.veiculoId)?.tipo} categoria={state.frota.veiculos.find((x) => x.id === v.veiculoId)?.categoria} className="mr-1.5 inline-block h-5 w-8 align-text-bottom text-orange-700" /><strong>{diaLabel(v.saida.slice(0, 10))} {v.saida.slice(11, 16)}</strong> · levar {nomeCurto(state.frota.veiculos.find((x) => x.id === v.veiculoId)!)} de {v.origem} para {v.destino} <span className="text-xs text-slate-500">(retorno: {v.meioRetorno.replace("_", " ")})</span></li>)}
         {aulas.map((a) => <li key={a.id} className="py-2"><strong>{diaLabel(a.data)} {a.hora}</strong> · {state.alunos.find((x) => x.id === a.alunoId)?.nome}<p className="text-xs text-slate-500">{nomeCurto(state.frota.veiculos.find((v) => v.id === a.veiculoId)!)} · {a.cidade}</p></li>)}
       </ul>
       <p className="mt-2 text-xs text-slate-500">Instrutor: {nomeInstrutor(state, instrutorId)}</p>

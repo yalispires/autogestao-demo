@@ -36,8 +36,8 @@ export const diasAFrente = (s: State, n: number, de = HOJE) => {
   for (let i = 0; r.length < n && i < n + 14; i++) { const d = addDays(de, i); if (diaSemana(d) !== 0 || s.config.mostrarDomingo) r.push(d); }
   return r;
 };
-export const ICONE: Record<TipoVeiculo, string> = { carro: "🚗", moto: "🏍️", carreta: "🚛", onibus: "🚌", simulador: "🎮" };
-export const nomeVeiculo = (v: Veiculo) => `${ICONE[v.tipo]} ${v.modelo} · ${v.placa}`;
+export const TIPOS_DE_VEICULO: TipoVeiculo[] = ["carro", "moto", "carreta", "onibus", "simulador"];
+export const nomeVeiculo = (v: Veiculo) => `${v.modelo} · ${v.placa}`;
 export const nomeCurto = (v: Veiculo) => `${v.modelo} ${v.placa.slice(-4)}`;
 export const nomeInstrutor = (s: State, id: string) => s.funcionarios.find((f) => f.id === id)?.nome.split(" ")[0] ?? "—";
 

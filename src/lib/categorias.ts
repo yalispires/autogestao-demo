@@ -2,7 +2,6 @@
 export const NOME_CATEGORIA: Record<string, string> = {
   A: "Moto (A)", B: "Carro (B)", C: "Caminhão (C)", D: "Ônibus (D)", E: "Carreta (E)", ACC: "ACC", SIMULADOR: "Simulador",
 };
-export const ICONE_CATEGORIA: Record<string, string> = { A: "🏍️", B: "🚗", C: "🚚", D: "🚌", E: "🚛", ACC: "🛵", SIMULADOR: "🎮" };
 export const rotuloCategoria = (c?: string) => (c ? NOME_CATEGORIA[c] ?? c : "Qualquer categoria");
 
 export const NOME_CAMBIO = { manual: "manual", automatico: "automático" } as const;

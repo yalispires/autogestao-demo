@@ -1,4 +1,5 @@
 "use client";
+import { IconeVeiculo, SeloVeiculo } from "@/components/IconeVeiculo";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { BotaoEncaixe } from "@/components/dash/Encaixe";
 import { DisponibilidadeDoAluno } from "@/components/dash/Disponibilidade";
@@ -10,7 +11,7 @@ import { cambioDo } from "@/domain/cambio";
 import { estadiasDoVeiculo, localizacaoVeiculo } from "@/domain/frota";
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import type { Resultado } from "@/domain/types";
-import { ICONE_CATEGORIA, rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
+import { rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
 import { addDays } from "@/lib/money";
 import { hhmmDe, minDoDia } from "@/lib/tempo";
 import { Aviso, btnCls, inputCls, useStore } from "@/components/fase2/store";
@@ -28,7 +29,7 @@ function Saldo({ alunoId }: { alunoId: string }) {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {s.porCategoria.map((c) => (
             <div key={`${c.categoria}${c.cambio ?? ""}`} className={`rounded-xl border bg-white p-3 ${c.livres === 0 ? "border-amber-200" : "border-slate-200"}`}>
-              <p className="text-xs font-medium text-slate-500">{ICONE_CATEGORIA[c.categoria] ?? ""} {rotuloModalidade(c.categoria, c.cambio)}</p>
+              <p className="flex items-center gap-2 text-xs font-medium text-slate-600"><IconeVeiculo categoria={c.categoria} className="h-5 w-8 text-orange-700" /> {rotuloModalidade(c.categoria, c.cambio)}</p>
               <p className={`mt-0.5 text-2xl font-semibold ${c.livres === 0 ? "text-amber-800" : "text-emerald-700"}`}>{c.livres} <span className="text-sm font-normal text-slate-500">{c.livres === 1 ? "aula livre" : "aulas livres"}</span></p>
               <p className="text-[11px] text-slate-500">de {c.contratadas} · {c.utilizadas} usadas · {c.bloqueadas} bloqueadas · {c.marcadas} marcadas</p>
             </div>
@@ -77,7 +78,7 @@ export function AgendaView() {
             return (
               <div key={v.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
                 <button type="button" onClick={() => setAberto(abertoAqui ? null : v.id)} aria-expanded={abertoAqui} className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50">
-                  <span className="text-sm"><strong>{nomeVeiculo(v)}</strong> <span className="text-xs text-slate-500">cat. {v.categoria}{v.categoria !== "SIMULADOR" ? ` · ${v.automatico ? "automático" : "manual"}` : ""} · padrão: {nomeInstrutor(state, state.frota.vinculos.find((x) => x.veiculoId === v.id)?.instrutorId ?? "")}</span></span>
+                  <span className="flex min-w-0 items-center gap-3 text-sm"><SeloVeiculo tipo={v.tipo} categoria={v.categoria} /><span className="min-w-0"><strong className="block">{nomeVeiculo(v)}</strong><span className="block text-xs text-slate-500">cat. {v.categoria}{v.categoria !== "SIMULADOR" ? ` · ${v.automatico ? "automático" : "manual"}` : ""} · padrão: {nomeInstrutor(state, state.frota.vinculos.find((x) => x.veiculoId === v.id)?.instrutorId ?? "")}</span></span></span>
                   <span className="flex items-center gap-2">{bc && <Badge tom="media">{bc.tipo === "categoria" ? "não contratado" : "sem saldo"}</Badge>}{est && <Badge tom="media">em {est.cidade} {est.de.slice(8, 10)}/{est.de.slice(5, 7)}{est.ate ? ` a ${est.ate.slice(8, 10)}/${est.ate.slice(5, 7)}` : ""}</Badge>}<Badge tom={loc.emTransito ? "media" : "info"}>{loc.emTransito ? "em viagem" : loc.cidade}</Badge><span className="flex items-center gap-1 text-xs font-medium text-orange-700">{abertoAqui ? "Fechar" : "Abrir"} {abertoAqui ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span></span>
                 </button>
                 {abertoAqui && bc && <p className="border-t border-slate-100 bg-amber-50 px-4 py-2 text-sm text-amber-950">{bc.msg}</p>}
@@ -92,7 +93,7 @@ export function AgendaView() {
             {todos.map((v) => (
               <label key={v.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-white">
                 <input type="checkbox" className="h-4 w-4 accent-orange-600" checked={visiveis.some((x) => x.id === v.id)} onChange={(e) => run((s) => exibirVeiculo(s, u.id, v.id, e.target.checked))} />
-                {nomeVeiculo(v)} <span className="text-xs text-slate-400">· base {v.cidadeBase}</span>
+                <SeloVeiculo tipo={v.tipo} categoria={v.categoria} tamanho="sm" /> {nomeVeiculo(v)} <span className="text-xs text-slate-500">· base {v.cidadeBase}</span>
               </label>
             ))}
           </div>

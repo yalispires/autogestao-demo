@@ -1,5 +1,6 @@
 "use client";
 
+import { IconeVeiculo, NOME_DESENHO, SeloVeiculo, desenhoDe } from "@/components/IconeVeiculo";
 import { Icone } from "@/components/Icone";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Card, Chips, Mais, Secao, Simulado, PageHeader, Abas } from "@/components/ui";
@@ -14,7 +15,7 @@ import { useUsuarioAtual } from "@/components/fase3/shared";
 import { CombustivelGerencia, ManutencaoGerencia } from "./FrotaPortal";
 import { ResolverViagem } from "./ResolverViagem";
 import { AlterarViagem } from "./AlterarViagem";
-import { ICONE, diaLabel, nomeCurto, nomeInstrutor, nomeVeiculo } from "./shared";
+import { TIPOS_DE_VEICULO, diaLabel, nomeCurto, nomeInstrutor, nomeVeiculo } from "./shared";
 
 const MEIOS: { id: MeioRetorno; label: string }[] = [{ id: "rodoviario", label: "Ônibus / rodoviário" }, { id: "carona", label: "Carona" }, { id: "outro_veiculo", label: "Outro veículo da empresa" }, { id: "volta_no_veiculo", label: "Volta no mesmo veículo" }];
 const MOTIVOS: { id: Viagem["motivo"]; label: string }[] = [{ id: "prova", label: "Prova (vai e volta)" }, { id: "aulas", label: "Aulas em outra cidade" }, { id: "treinamento", label: "Treinamento" }, { id: "operacional", label: "Operacional / levar o veículo" }];
@@ -97,7 +98,16 @@ export function FrotaView() {
         {novoV && (
           <Card title={editId ? "Editar veículo" : "Novo veículo"}>
             <div className="space-y-4">
-              <Secao titulo="Tipo"><Chips small label="Tipo" value={nv.tipo} onChange={(t) => setNv({ ...nv, tipo: t, categoria: t === "moto" ? "A" : t === "onibus" ? "D" : t === "carreta" ? "E" : t === "simulador" ? "SIMULADOR" : "B" })} options={(Object.keys(ICONE) as TipoVeiculo[]).map((t) => ({ id: t, label: `${ICONE[t]} ${t}` }))} /></Secao>
+              <Secao titulo="Tipo">
+                <div role="group" aria-label="Tipo de veículo" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {TIPOS_DE_VEICULO.map((t) => (
+                    <button key={t} type="button" aria-pressed={nv.tipo === t} onClick={() => setNv({ ...nv, tipo: t, categoria: t === "moto" ? "A" : t === "onibus" ? "D" : t === "carreta" ? "E" : t === "simulador" ? "SIMULADOR" : "B" })} className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-orange-600 ${nv.tipo === t ? "border-orange-600 bg-orange-100 text-orange-800 [--roda:#fff]" : "border-slate-300 bg-white text-slate-700 hover:border-orange-400 hover:text-orange-800"}`}>
+                      <IconeVeiculo tipo={t} className="h-10 w-[3.75rem]" />
+                      {NOME_DESENHO[t]}
+                    </button>
+                  ))}
+                </div>
+              </Secao>
               <div className="grid gap-2 sm:grid-cols-3"><input className={inputCls} placeholder="Marca" maxLength={20} value={nv.marca} onChange={(e) => setNv({ ...nv, marca: e.target.value })} /><input className={inputCls} placeholder="Modelo" maxLength={30} value={nv.modelo} onChange={(e) => setNv({ ...nv, modelo: e.target.value })} /><input className={inputCls} placeholder="Placa (ABC-1D23)" maxLength={8} value={nv.placa} onChange={(e) => setNv({ ...nv, placa: e.target.value.toUpperCase() })} /></div>
               <Secao titulo="Cidade base"><Chips small label="Cidade base" value={nv.cidadeBase} onChange={(c) => setNv({ ...nv, cidadeBase: c })} options={cidadesComUnidade(state).map((c) => ({ id: c, label: c }))} /></Secao>
               <Secao titulo="Câmbio (vale para qualquer categoria: carro, moto…)"><Chips small label="Câmbio" value={nv.automatico ? "a" : "m"} onChange={(v) => setNv({ ...nv, automatico: v === "a" })} options={[{ id: "m", label: "Manual" }, { id: "a", label: "Automático" }]} /></Secao>
@@ -113,7 +123,7 @@ export function FrotaView() {
             return (
               <Card key={v.id}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div><p className="font-semibold">{nomeVeiculo(v)}</p><p className="text-xs text-slate-500">{v.marca} · cat. {v.categoria}{v.categoria !== "SIMULADOR" ? ` · ${v.automatico ? "automático" : "manual"}` : ""} · padrão: {nomeInstrutor(state, state.frota.vinculos.find((x) => x.veiculoId === v.id)?.instrutorId ?? "")}</p></div>
+                  <div className="flex min-w-0 items-center gap-3"><SeloVeiculo tipo={v.tipo} categoria={v.categoria} /><div className="min-w-0"><p className="font-semibold">{nomeVeiculo(v)}</p><p className="text-xs text-slate-500">{v.marca} · cat. {v.categoria}{v.categoria !== "SIMULADOR" ? ` · ${v.automatico ? "automático" : "manual"}` : ""} · padrão: {nomeInstrutor(state, state.frota.vinculos.find((x) => x.veiculoId === v.id)?.instrutorId ?? "")}</p></div></div>
                   <div className="flex gap-1">{!v.ativo && <Badge tom="alta">inativo</Badge>}<Badge tom={loc.emTransito ? "media" : "info"}>hoje em {loc.cidade}</Badge></div>
                 </div>
                 <p className="mt-2 text-sm">{v.kmAtual.toLocaleString("pt-BR")} km {g?.bloqueada && <Badge tom="alta">grade bloqueada</Badge>}</p>
@@ -202,7 +212,7 @@ export function FrotaView() {
                 <Campo rotulo="Veículo">
                   <select className={inputCls} value={vg.veiculoId} onChange={(e) => setVg({ ...vg, veiculoId: e.target.value, origem: "", destino: "" })}>
                     <option value="">Selecione…</option>
-                    {state.frota.veiculos.filter((v) => v.ativo).map((v) => <option key={v.id} value={v.id}>{ICONE[v.tipo]} {nomeCurto(v)} · {v.categoria}</option>)}
+                    {state.frota.veiculos.filter((v) => v.ativo).map((v) => <option key={v.id} value={v.id}>{NOME_DESENHO[desenhoDe(v)]}: {nomeCurto(v)} · {v.categoria}</option>)}
                   </select>
                 </Campo>
                 <Campo rotulo="Motivo">
