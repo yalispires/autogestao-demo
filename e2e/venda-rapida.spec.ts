@@ -133,23 +133,68 @@ test("falha na confirmação mantém o formulário e não redireciona", async ({
   expect((await estado(page)).vendas.length).toBe(antes);
 });
 
-test("aulas extras pela ficha não alteram a compra anterior e voltam ao financeiro com a nova em destaque", async ({ page }) => {
+async function fichaDoCaio(page: Page) {
   await abrir(page, "/gestor/alunos");
   await page.getByPlaceholder(/Nome, CPF ou ID/).fill("*");
   await page.getByRole("button", { name: /Caio Ribeiro/ }).first().click();
+}
+
+test("comprar serviços não pede pagamento: conclui, vai ao Caixa do aluno e depois abre o financeiro com a compra", async ({ page }) => {
+  await fichaDoCaio(page);
   await page.getByRole("tab", { name: "Itens contratados" }).click();
   const carro = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Carro manual" }) });
-  await expect(carro).toContainText("Disponíveis:");
   await carro.getByRole("button", { name: "Comprar aulas extras" }).click();
+  await expect(page.getByLabel("Valor a receber agora")).toHaveCount(0);
+  await expect(page.getByText("Atalhos", { exact: true })).toHaveCount(0);
   await page.getByRole("group", { name: "Quantidade de aulas: Carro" }).getByRole("button", { name: "2", exact: true }).click();
-  await page.getByLabel("Contratado por *").selectOption({ index: 1 });
-  await forma(page, "Dinheiro").click();
   const s0 = await estado(page);
-  await confirmar(page).click();
-  await expect(destaque(page)).toContainText("2 aulas de Carro manual");
-  const s1 = await estado(page);
+  await page.getByRole("button", { name: "Concluir compra" }).click();
+  await expect(page.locator("#baloes")).toContainText("responsável pela contratação");
+  await page.getByLabel("Contratado por *").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Concluir compra" }).dblclick();
+  await expect(page.getByRole("tab", { name: "Caixa do aluno" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Caixa do aluno — como será pago")).toBeVisible();
+  let s1 = await estado(page);
+  expect(s1.vendas.length).toBe(s0.vendas.length + 1);
   expect(s1.vendas.slice(0, s0.vendas.length)).toEqual(s0.vendas);
   expect(s1.matriculas.length).toBe(s0.matriculas.length);
+  expect(s1.vendas.at(-1).pagamentoPendente).toBe(true);
+  await page.getByLabel("Entrada", { exact: true }).selectOption({ label: "Não, sem entrada" });
+  await page.getByRole("button", { name: "+ Escolher a forma de pagamento" }).click();
+  await page.getByLabel("Forma de pagamento", { exact: true }).selectOption({ label: "Promissória" });
+  await page.getByRole("button", { name: "Confirmar negociação" }).click();
+  await expect(destaque(page)).toContainText("2 aulas de Carro manual");
+  s1 = await estado(page);
+  expect(s1.vendas.at(-1).pagamentoPendente).toBe(false);
+});
+
+test("contratação começa em Selecione e pergunta a categoria antes do câmbio e da quantidade", async ({ page }) => {
+  await fichaDoCaio(page);
+  await page.getByRole("tab", { name: "Comprar serviços" }).click();
+  const como = page.getByLabel("Como está contratando?", { exact: true });
+  await expect(como.locator("option:checked")).toHaveText("Selecione…");
+  await expect(page.getByRole("group", { name: "Categoria" })).toHaveCount(0);
+  const categorias = () => page.getByRole("group", { name: "Categoria", exact: true }).getByRole("button");
+  for (const [tipo, esperado] of [["Primeira habilitação", ["Moto A", "Carro B"]], ["Adição de categoria", ["Moto A", "Carro B"]], ["Mudança de categoria", ["Ônibus D", "Carreta E"]], ["Aulas avulsas", ["Moto A", "Carro B", "Ônibus D", "Carreta E"]]] as const) {
+    await como.selectOption({ label: tipo });
+    await expect(categorias()).toHaveText([...esperado]);
+    await expect(page.getByRole("group", { name: /Quantidade de aulas/ })).toHaveCount(0);
+  }
+  await como.selectOption({ label: "Mudança de categoria" });
+  await categorias().filter({ hasText: "Carreta E" }).click();
+  await expect(page.getByRole("group", { name: "Quantidade de aulas: Carreta" })).toBeVisible();
+  await expect(page.getByLabel("Inclui a marcação do exame prático")).toBeChecked();
+  await como.selectOption({ label: "Primeira habilitação" });
+  await categorias().filter({ hasText: "Carro B" }).click();
+  await expect(page.getByLabel("Inclui a marcação dos exames (teórico e prático)")).toBeChecked();
+});
+
+test("o gestor libera uma categoria que estava em standby", async ({ page }) => {
+  await abrir(page, "/gestor/configuracoes");
+  const caminhao = page.getByLabel("Trabalha com Caminhão (C)");
+  await expect(caminhao).not.toBeChecked();
+  await caminhao.check();
+  await expect.poll(async () => (await estado(page)).config.categoriasEmStandby).not.toContain("C");
 });
 
 test("agenda começando pelo horário lista só quem tem aula daquele tipo", async ({ page }) => {
@@ -211,7 +256,7 @@ test("matrícula completa com pacote montado: conclui e abre o financeiro do alu
   await avancar(); // processo: categoria B, primeira habilitação
   await page.getByRole("group", { name: "Câmbio: Carro" }).getByRole("button", { name: "Automático" }).click();
   await page.getByRole("group", { name: "Quantidade de aulas: Carro" }).getByRole("button", { name: "10", exact: true }).click();
-  await expect(page.getByLabel("Resumo da contratação")).toContainText("10 aulas de Carro automático (pacote inicial)");
+  await expect(page.getByLabel("Resumo da contratação")).toContainText("10 aulas de Carro automático (primeira habilitação)");
   await avancar();
   await page.getByLabel("Entrada", { exact: true }).selectOption({ label: "Não, sem entrada" });
   await page.getByRole("button", { name: "+ Escolher a forma de pagamento" }).click();

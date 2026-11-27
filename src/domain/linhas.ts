@@ -4,7 +4,7 @@ import { nomeModalidade } from "./modalidades";
 import type { AulaContratada, ItemCatalogo, LinhaItem, ModalidadeComercial, State } from "./types";
 
 export const NOME_COMERCIAL: Record<ModalidadeComercial, string> = {
-  pacote_inicial: "Pacote inicial", pacote_simultaneo: "Pacote simultâneo", adicao: "Adição de categoria", mudanca: "Mudança de categoria", avulsa: "Aulas avulsas",
+  pacote_inicial: "Primeira habilitação", pacote_simultaneo: "Pacote simultâneo", adicao: "Adição de categoria", mudanca: "Mudança de categoria", avulsa: "Aulas avulsas",
 };
 export const COMERCIAIS = Object.keys(NOME_COMERCIAL) as ModalidadeComercial[];
 /** Tudo o que não é aula avulsa é tratado como pacote (comissão do instrutor e matrícula). */

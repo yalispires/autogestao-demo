@@ -1,4 +1,5 @@
 "use client";
+import { categoriasDaContratacao } from "@/domain/modalidades";
 import { composicaoVazia, resolverComposicao } from "@/domain/composicao";
 import { COMERCIAIS, nomeDaLinha } from "@/domain/linhas";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -14,7 +15,7 @@ import { HOJE } from "@/domain/relogio";
 import {
   FORMAS, PASSOS, finalizarMatricula, novoRascunho, pagamentoDoRascunho, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
   type PassoId, type Rascunho, regrasDoRascunho } from "@/domain/wizard";
-import type { FormaPagamento } from "@/domain/types";
+import type { FormaPagamento, State } from "@/domain/types";
 import { brl, parseBrl, primeiroNome, toInput } from "@/lib/money";
 import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
 import { unidadesLista } from "@/domain/cadastro";
@@ -33,6 +34,12 @@ function composicaoDoProcesso(r: Rascunho) {
   const comercial = r.tipoProcesso === "Adição de categoria" ? "adicao" : r.tipoProcesso === "Mudança de categoria" ? "mudanca" : r.categoria === "AB" ? "pacote_simultaneo" : "pacote_inicial";
   const c = composicaoVazia(comercial);
   return comercial !== "pacote_simultaneo" && r.categoria !== "AB" ? { ...c, blocos: [{ id: 1, categoria: r.categoria, quantidade: 0 }] } : c;
+}
+
+/** Primeira habilitação: A, B ou as duas. Adição: A ou B. Mudança: as profissionais que a empresa trabalha. */
+function categoriasDoProcesso(s: State, processo: string): string[] {
+  const lista = categoriasDaContratacao(s, processo === "Adição de categoria" ? "adicao" : processo === "Mudança de categoria" ? "mudanca" : "pacote_inicial");
+  return processo === "Primeira habilitação" && lista.length === 2 ? [...lista, "AB"] : lista;
 }
 
 export function MatriculaWizard() {
@@ -166,8 +173,8 @@ export function MatriculaWizard() {
         )}
         {id === "processo" && (
           <div className="space-y-4">
-            <Secao titulo="Categoria"><Chips label="Categoria" value={r.categoria} onChange={(v) => set({ categoria: v })} options={["A", "B", "AB", "ACC", "C", "D", "E"].map((x) => ({ id: x, label: x }))} /></Secao>
-            <Secao titulo="Tipo de processo"><Chips label="Tipo de processo" value={r.tipoProcesso} onChange={(v) => set({ tipoProcesso: v })} options={["Primeira habilitação", "Adição de categoria", "Mudança de categoria"].map((x) => ({ id: x, label: x }))} /></Secao>
+            <Secao titulo="Tipo de processo"><Chips label="Tipo de processo" value={r.tipoProcesso} onChange={(v) => set({ tipoProcesso: v, composicao: undefined, ...(categoriasDoProcesso(state, v).includes(r.categoria) ? {} : { categoria: "" }) })} options={["Primeira habilitação", "Adição de categoria", "Mudança de categoria"].map((x) => ({ id: x, label: x }))} /></Secao>
+            <Secao titulo="Categoria"><Chips label="Categoria" value={r.categoria || null} onChange={(v) => set({ categoria: v, composicao: undefined })} options={categoriasDoProcesso(state, r.tipoProcesso).map((x) => ({ id: x, label: x }))} /></Secao>
             <Secao titulo="Unidade"><Chips label="Unidade" value={r.unidade} onChange={(v) => set({ unidade: v })} options={unidadesLista(state)} /></Secao>
             <p className="text-xs text-slate-500">Exigências específicas por categoria (exames, CNH atual) dependem de validação normativa e serão parametrizadas na Fase 6.</p>
           </div>

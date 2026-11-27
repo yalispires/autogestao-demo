@@ -1,15 +1,13 @@
 "use client";
 import { Montador, ResumoDaCompra } from "@/components/vendas/Montador";
-import { PagamentoDireto } from "@/components/vendas/PagamentoDireto";
-import { useChaveDeEnvio, useVendaConcluida } from "@/components/vendas/concluir";
+import { useChaveDeEnvio } from "@/components/vendas/concluir";
 import { composicaoVazia, resolverComposicao, type Composicao } from "@/domain/composicao";
-import { venderComPagamento, type PagoAgora, type ParaDepois } from "@/domain/vendaCompleta";
 import { itemDaLinha } from "@/domain/linhas";
 import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Secao } from "@/components/ui";
-import { calcularOrcamento } from "@/domain/engine";
+import { calcularOrcamento, registrarVenda } from "@/domain/engine";
 import { carteira, contratoVencido, enviarParaAssinatura, registrarAssinatura } from "@/domain/finance";
 import { devolverCredito, registrarEntrega, removerCredito } from "@/domain/contratados";
 import { HOJE, agoraTexto } from "@/domain/relogio";
@@ -161,17 +159,17 @@ export function TabContratado({ aluno }: { aluno: Aluno }) {
 
 // ---------------------------------------------------------------- Comprar serviços
 const PROCESSOS = ["Primeira habilitação", "Adição de categoria", "Mudança de categoria"];
-const processoDe = (c: ModalidadeComercial) => (c === "adicao" ? PROCESSOS[1] : c === "mudanca" ? PROCESSOS[2] : PROCESSOS[0]);
+const processoDe = (c: ModalidadeComercial | "") => (c === "adicao" ? PROCESSOS[1] : c === "mudanca" ? PROCESSOS[2] : c === "pacote_inicial" || c === "pacote_simultaneo" ? PROCESSOS[0] : "");
 
-/** Compra de aulas, serviços e taxas: mesma tela da venda rápida (montar e pagar), sem alterar compras anteriores. */
-export function TabComprar({ aluno, comercialInicial = "avulsa", blocoInicial }: { aluno: Aluno; comercialInicial?: ModalidadeComercial; blocoInicial?: { categoria: string; cambio?: Cambio } }) {
-  const { state, run } = useStore();
+/** Compra de aulas, serviços e taxas: escolhe o que é, confere os valores e quem vendeu. O pagamento é definido no Caixa do aluno. */
+export function TabComprar({ aluno, blocoInicial, onConcluida }: { aluno: Aluno; /** atalho "Comprar aulas extras": já abre como aula avulsa do mesmo tipo */ blocoInicial?: { categoria: string; cambio?: Cambio }; onConcluida: () => void }) {
+  const { state, run, avisar } = useStore();
   const u = useUsuarioAtual();
-  const concluida = useVendaConcluida();
-  const [comp, setComp] = useState<Composicao>(() => { const c = composicaoVazia(comercialInicial); return blocoInicial ? { ...c, blocos: [{ id: 1, quantidade: 0, ...blocoInicial }] } : c; });
+  const [comp, setComp] = useState<Composicao>(() => (blocoInicial ? { ...composicaoVazia("avulsa"), blocos: [{ id: 1, quantidade: 0, ...blocoInicial }] } : composicaoVazia("")));
   const vendedores = state.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor");
   const [por, setPor] = useState(""); // obrigatório e sem escolha prévia
   const [processo, setProcesso] = useState("");
+  const [msg, setMsg] = useState("");
   const chaveDeEnvio = useChaveDeEnvio();
 
   const resolvida = resolverComposicao(state, comp, { unidade: aluno.unidade, hoje: HOJE, usuarioId: u.id });
@@ -181,32 +179,35 @@ export function TabComprar({ aluno, comercialInicial = "avulsa", blocoInicial }:
   const pacotes = resolvida.itens.filter((l) => itemDaLinha(state, l)?.grupo === "pacote");
   const abreMatricula = pacotes.length > 0;
   const categorias = [...new Set(pacotes.flatMap((l) => (l.aula ? [l.aula.categoria] : [...(itemDaLinha(state, l)?.categoria ?? "")])))].filter((c) => c === "A" || c === "B");
-  const categoria = categorias.length === 2 ? "AB" : categorias[0] ?? pacotes[0]?.aula?.categoria ?? itemDaLinha(state, pacotes[0] ?? { itemId: "", qtd: 1 })?.categoria ?? "";
-  const tipoProcesso = processo || processoDe(comp.comercial);
-  const bloqueio = resolvida.pendencias[0] ?? (!por ? "selecione quem vendeu." : abreMatricula && !categoria ? "o pacote precisa ter categoria." : undefined);
+  const categoria = categorias.length === 2 ? "AB" : categorias[0] ?? pacotes[0]?.aula?.categoria ?? "";
+  // o processo vem de como está contratando; só é perguntado para pacote cadastrado sem essa escolha
+  const tipoProcesso = processoDe(comp.comercial) || processo;
+  const bloqueio = resolvida.pendencias[0] ?? (!por ? "Selecione quem foi o responsável pela contratação." : abreMatricula && !categoria ? "O pacote precisa ter categoria." : abreMatricula && !tipoProcesso ? "Selecione o tipo de processo." : "");
 
-  const confirmar = (agora: PagoAgora[], depois: ParaDepois[]) => {
-    const r = run((s) => venderComPagamento(s, {
+  const concluir = () => {
+    if (bloqueio) { setMsg(bloqueio); return; }
+    const r = run((s) => registrarVenda(s, {
       tipo: abreMatricula ? "matricula_completa" : "venda_rapida", aluno: { nome: aluno.nome, cpf: aluno.cpf, telefone: aluno.telefone, unidade: aluno.unidade }, itens: resolvida.itens, descontoCents: 0,
       negociadorId: por, participantesIds: [], operadorId: u.id, caixaId: u.id, hoje: HOJE, unidade: aluno.unidade,
-      categoria: abreMatricula ? categoria : undefined, tipoProcesso: abreMatricula ? tipoProcesso : undefined, agora, depois, chave: chaveDeEnvio(),
+      categoria: abreMatricula ? categoria : undefined, tipoProcesso: abreMatricula ? tipoProcesso : undefined, aguardarPagamento: true, chaveEnvio: chaveDeEnvio(),
     }));
-    if (!r.ok) return r.erro;
-    const venda = r.state.vendas.find((v) => v.id === r.id)!;
-    concluida(venda.alunoId, venda.id);
-    return null;
+    if (!r.ok) { setMsg(r.erro); return; }
+    avisar("Compra registrada. Agora defina como será paga.");
+    onConcluida();
   };
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
-        <Montador value={comp} onChange={setComp} resolvida={resolvida} unidade={aluno.unidade} />
+        <Montador value={comp} onChange={(c) => { setComp(c); setMsg(""); }} resolvida={resolvida} unidade={aluno.unidade} atalhos={false} />
         <ResumoDaCompra resolvida={resolvida} comercialCents={calc.comercial} descontoCents={0} taxasCents={calc.taxas} totalCents={calc.total}>
-          <label className="block pt-1"><span className="mb-1 block text-xs font-medium text-slate-600">Contratado por *</span><select className={inputCls} value={por} onChange={(e) => setPor(e.target.value)}><option value="">Selecione…</option>{vendedores.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select></label>
-          {abreMatricula && <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Tipo de processo (abre a matrícula)</span><select className={inputCls} value={tipoProcesso} onChange={(e) => setProcesso(e.target.value)}>{PROCESSOS.map((x) => <option key={x}>{x}</option>)}</select></label>}
+          <label className="block pt-1"><span className="mb-1 block text-xs font-medium text-slate-600">Contratado por *</span><select className={inputCls} value={por} onChange={(e) => { setPor(e.target.value); setMsg(""); }}><option value="">Selecione…</option>{vendedores.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select></label>
+          {abreMatricula && !processoDe(comp.comercial) && <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Tipo de processo *</span><select className={inputCls} value={processo} onChange={(e) => setProcesso(e.target.value)}><option value="">Selecione…</option>{PROCESSOS.map((x) => <option key={x}>{x}</option>)}</select></label>}
+          <button type="button" className={`${btnCls} w-full !py-3`} disabled={resolvida.itens.length === 0} onClick={concluir}>Concluir compra</button>
+          <p className="text-xs text-slate-600">{bloqueio || "A forma de pagamento você define no próximo passo, no Caixa do aluno."}</p>
         </ResumoDaCompra>
       </div>
-      <PagamentoDireto total={calc.total} tipoProcesso={abreMatricula ? tipoProcesso : undefined} bloqueio={bloqueio} onConfirmar={confirmar} />
+      <Aviso msg={msg} />
     </div>
   );
 }
@@ -218,7 +219,7 @@ export function TabComprar({ aluno, comercialInicial = "avulsa", blocoInicial }:
 const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
 const Faixa = ({ children }: { children: React.ReactNode }) => <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">{children}</p>;
 
-export function DefinirPagamento({ venda }: { venda: Venda }) {
+export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (vendaId: string) => void }) {
   const { state, run, avisar } = useStore();
   const u = useUsuarioAtual();
   const [ajustar, setAjustar] = useState(false);
@@ -240,7 +241,7 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
   const confirmar = () => {
     const r = run((s) => definirNegociacao(s, venda.id, { acrescimoCents: acrescimo, descontoCents: desconto, linhas, usuarioId: u.id, hoje: HOJE }));
     setMsg(r.ok ? "" : r.erro);
-    if (r.ok) avisar("Pagamento combinado. As cobranças estão na aba Financeiro.");
+    if (r.ok) { avisar("Venda registrada com sucesso. Confira abaixo os detalhes financeiros."); onPago?.(venda.id); }
   };
   const temBaixa = linhas.some((l) => l.baixar);
   const regraPix = meiosDe(state).baixa.pix;
@@ -308,13 +309,13 @@ export function DefinirPagamento({ venda }: { venda: Venda }) {
 }
 
 // ---------------------------------------------------------------- Caixa do aluno
-export function TabFinanceiro({ aluno, aQuitar, onSairDaQuitacao, onIr }: { aluno: Aluno; aQuitar: string[]; onSairDaQuitacao: () => void; onIr: (aba: "lancamentos") => void }) {
+export function TabFinanceiro({ aluno, aQuitar, onSairDaQuitacao, onIr, onPago }: { aluno: Aluno; aQuitar: string[]; onSairDaQuitacao: () => void; onIr: (aba: "lancamentos") => void; onPago: (vendaId: string) => void }) {
   const { state } = useStore();
   const pendentes = state.vendas.filter((v) => v.alunoId === aluno.id && v.pagamentoPendente);
   return (
     <div className="space-y-4">
       {aQuitar.length > 0 && <QuitarParcelas ids={aQuitar} onFechar={onSairDaQuitacao} onVer={() => { onSairDaQuitacao(); onIr("lancamentos"); }} />}
-      {pendentes.map((v) => <DefinirPagamento key={v.id} venda={v} />)}
+      {pendentes.map((v) => <DefinirPagamento key={v.id} venda={v} onPago={onPago} />)}
       {pendentes.length === 0 && aQuitar.length === 0 && (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
           <p className="text-sm font-semibold text-slate-700">Nenhuma compra aguardando negociação.</p>

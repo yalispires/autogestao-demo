@@ -19,7 +19,19 @@ const NOMES_REAIS: Record<string, [string, string]> = { F1: ["Gestor", "Agnaldo 
 const comNomesReais = (d: State): State => ({ ...d, funcionarios: d.funcionarios.map((f) => { const n = NOMES_REAIS[f.id]; return n && f.nome === n[0] ? { ...f, nome: n[1] } : f; }) });
 const STATUS_CONHECIDOS = ["rascunho", "enviado", "negociacao", "aprovado", "convertido", "recusado", "cancelado", "indefinido"];
 const comSituacao = (d: State): State => ({ ...d, orcamentos: (d.orcamentos ?? []).map((o) => (STATUS_CONHECIDOS.includes(o.status) ? o : { ...o, status: o.vendaId ? "convertido" as const : "indefinido" as const })) });
-export const comPadroes = (d: State): State => garantirCaixas(comNomesReais(comSituacao({ ...d, config: { ...regrasPadrao, meiosPagamento: PADRAO_INICIAL, ...d.config } })));
+export const MIGRACAO_AULAS_MANUAIS = "aulas-antigas-manuais";
+/** Pedido do dono (27/11/2026): as aulas já criadas para teste, sem câmbio, passam a ser manuais. Roda uma vez só. */
+function comAulasAntigasManuais(d: State): State {
+  if (d.config.migracoes?.includes(MIGRACAO_AULAS_MANUAIS)) return d;
+  const manual = <T extends { servico: string; categoria?: string; cambio?: string }>(c: T): T =>
+    c.servico === "aula_pratica" && c.categoria && c.categoria !== "SIMULADOR" && !c.cambio ? { ...c, cambio: "manual" } : c;
+  return {
+    ...d,
+    config: { ...d.config, migracoes: [...(d.config.migracoes ?? []), MIGRACAO_AULAS_MANUAIS] },
+    fin: { ...d.fin, creditos: (d.fin.creditos ?? []).map(manual), ...(d.fin.creditosRemovidos ? { creditosRemovidos: d.fin.creditosRemovidos.map(manual) } : {}) },
+  };
+}
+export const comPadroes = (d: State): State => comAulasAntigasManuais(garantirCaixas(comNomesReais(comSituacao({ ...d, config: { ...regrasPadrao, meiosPagamento: PADRAO_INICIAL, ...d.config } }))));
 
 /** Converte o texto salvo em dados; null quando o texto não é uma base legível. */
 export function interpretar(txt: string): State | null {

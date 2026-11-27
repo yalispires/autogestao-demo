@@ -1,4 +1,5 @@
 "use client";
+import { emStandby } from "@/domain/modalidades";
 // Acompanhamento: o mesmo conjunto de oportunidades em quadro (Kanban) ou lista. Cada cartão é UMA oportunidade (não uma versão).
 import { useState } from "react";
 import { Card, Chips } from "@/components/ui";
@@ -47,7 +48,7 @@ function NovoInteressado({ onPronto }: { onPronto: (leadId: string) => void }) {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {campo("Nome *", <input className={inputCls} maxLength={80} autoComplete="off" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} />)}
           {campo("WhatsApp *", <input className={inputCls} {...attrsTelefone} value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: maskTelefone(e.target.value) })} />)}
-          {campo("Categoria de interesse", <select className={inputCls} value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>{["A", "B", "AB", "ACC", "C", "D", "E"].map((c) => <option key={c}>{c}</option>)}</select>)}
+          {campo("Categoria de interesse", <select className={inputCls} value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>{["A", "B", "AB", "ACC", "C", "D", "E"].filter((c) => !emStandby(state, c)).map((c) => <option key={c}>{c}</option>)}</select>)}
           {campo("Unidade", <select className={inputCls} value={f.unidade} onChange={(e) => setF({ ...f, unidade: e.target.value })}>{unidades.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>)}
           {campo("Como soube do CFC", <select className={inputCls} value={f.origem} onChange={(e) => setF({ ...f, origem: e.target.value })}>{ORIGENS.map((o) => <option key={o}>{o}</option>)}</select>)}
           {(f.origem === "Indicação" || f.origem === "Instrutor") && campo("Quem indicou", <input className={inputCls} maxLength={60} value={f.indicadoPor} onChange={(e) => setF({ ...f, indicadoPor: e.target.value })} />)}

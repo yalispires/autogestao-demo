@@ -58,7 +58,7 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
   const arq = useRef<HTMLInputElement>(null);
   const [erroFoto, setErroFoto] = useState("");
   const [aba, setAba] = useState<Aba>(() => { const i = intencao?.startsWith("ficha:") ? intencao.split(":")[1] : ""; return ABAS.some((x) => x.id === i) ? (i as Aba) : "cadastro"; });
-  const [destaque] = useState(() => (intencao?.startsWith("ficha:") ? intencao.split(":")[2] : undefined));
+  const [destaque, setDestaque] = useState(() => (intencao?.startsWith("ficha:") ? intencao.split(":")[2] : undefined));
   useEffect(() => { if (intencao?.startsWith("ficha:")) setIntencao(null); }, [intencao, setIntencao]); // vale só para a abertura
   const [docs, setDocs] = useState(false);
   const [aQuitar, setAQuitar] = useState<string[]>([]);
@@ -189,9 +189,9 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
         {aba === "pratica" && <div className="space-y-4"><QuestionarioInteresse alunoId={aluno.id} usuarioId={quem.id} /><TabPratica aluno={aluno} abrirAgenda={acao > 0} modalidade={agendarEm} /></div>}
         {aba === "exames" && <TabExames aluno={aluno} abrirForm={acao > 0} />}
         {aba === "contratado" && (<div className="space-y-4"><CreditosPorModalidade aluno={aluno} onAgendar={(m) => { setAgendarEm(m); setAba("pratica"); setAcao((n) => n + 1); }} onComprar={(b) => { setComprar(b); setAba("comprar"); setAcao(0); }} onFinanceiro={() => { setAba("lancamentos"); setAcao(0); }} /><TabContratado aluno={aluno} /></div>)}
-        {aba === "comprar" && <TabComprar aluno={aluno} blocoInicial={comprar} />}
+        {aba === "comprar" && <TabComprar aluno={aluno} blocoInicial={comprar} onConcluida={() => { setComprar(undefined); setAba("financeiro"); setAcao(0); }} />}
         {aba === "lancamentos" && <TabLancamentos aluno={aluno} destaque={destaque} onIr={(a) => { setAba(a); setAcao(0); }} onQuitar={(ids) => { setAQuitar(ids); setAba("financeiro"); setAcao(0); }} />}
-        {aba === "financeiro" && <TabFinanceiro aluno={aluno} aQuitar={aQuitar} onSairDaQuitacao={() => setAQuitar([])} onIr={(a) => { setAba(a); setAcao(0); }} />}
+        {aba === "financeiro" && <TabFinanceiro aluno={aluno} onPago={(vendaId) => { setDestaque(vendaId); setAba("lancamentos"); setAcao(0); }} aQuitar={aQuitar} onSairDaQuitacao={() => setAQuitar([])} onIr={(a) => { setAba(a); setAcao(0); }} />}
       </div>
     </section>
   );

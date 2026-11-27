@@ -4,7 +4,7 @@ import { addDays } from "@/lib/money";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, PageHeader, Abas } from "@/components/ui";
-import { NOME_EXAME, instrutorDoExame, alternativasExame, alunoComAtraso, conferirExame, definirResultadoExame, examesDoAluno, examesFiltrados, compativel, desmarcarExame, marcarAvisado, marcarExame, requisitosExame, resumoExames, type ResultadoExame } from "@/domain/agenda";
+import { NOME_EXAME, instrutorDoExame, alternativasExame, alunoComAtraso, conferirExame, definirResultadoExame, examesDoAluno, examesFiltrados, compativel, veiculoAutorizadoParaExame, desmarcarExame, marcarAvisado, marcarExame, requisitosExame, resumoExames, type ResultadoExame } from "@/domain/agenda";
 import { unidadesLista } from "@/domain/cadastro";
 import { maskCpf } from "@/lib/mask";
 import { rotuloCategoria } from "@/lib/categorias";
@@ -46,7 +46,8 @@ function Cadastro() {
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
   const out = (r: { ok: boolean; erro?: string }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as { erro: string }).erro, ok: false });
   const contratados = alunoId ? carteira(state, alunoId).filter((l) => l.servico === "exame_teorico" || l.servico === "exame_pratico") : [];
-  const veiculos = state.frota.veiculos.filter((v) => v.ativo && v.tipo !== "simulador" && alunoId && compativel(state, alunoId, v));
+  // só os veículos autorizados pelo crédito de exame que o aluno contratou
+  const veiculos = state.frota.veiculos.filter((v) => v.ativo && v.tipo !== "simulador" && alunoId && compativel(state, alunoId, v) && veiculoAutorizadoParaExame(state, alunoId, v));
   const req = alunoId && (tipo === "teorico" || tipo === "pratico") ? requisitosExame(state, alunoId, tipo, HOJE) : null;
   const exames = alunoId ? examesDoAluno(state, alunoId) : [];
   const lancar = (id: string, r: "aprovado" | "reprovado" | "ausente") => out(run((s) => definirResultadoExame(s, id, r, { usuarioId: u.id, agora: agoraTexto() })), `Resultado registrado: ${r}.`);
@@ -101,6 +102,7 @@ function Cadastro() {
                   </select>
                 </div>
                 {tipo && <div>{rot("Local da prova", true)}<CampoLocalProva tipo={tipo} cidade={f.cidade} value={f.local} onPick={(l, c) => setF({ ...f, local: l, cidade: c })} onText={(v) => setF({ ...f, local: v })} inputClass={inputCls} />{!f.cidade && <input className={`${inputCls} mt-2`} placeholder="Cidade" maxLength={40} value={f.cidade} onChange={(e) => setF({ ...f, cidade: e.target.value })} />}</div>}
+                {tipo === "pratico" && alunoId && veiculos.length === 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">Este aluno não tem crédito de exame prático para nenhum veículo ativo. Confira o que foi contratado em Itens contratados.</p>}
                 {tipo === "pratico" && <div>{rot("Veículo do exame", true)}<select className={inputCls} value={f.veiculoId} onChange={(e) => setF({ ...f, veiculoId: e.target.value })}><option value="">&lt;selecione&gt;</option>{veiculos.map((v) => <option key={v.id} value={v.id}>{nomeCurto(v)} · {v.categoria}{v.categoria !== "SIMULADOR" ? ` · ${v.automatico ? "automático" : "manual"}` : ""}</option>)}</select></div>}
                 {(tipo === "teorico" || tipo === "pratico") && <div>{rot("Instrutor que acompanha (lança o resultado no portal dele)")}<select className={inputCls} value={f.instrutorId} onChange={(e) => setF({ ...f, instrutorId: e.target.value })}><option value="">Nenhum</option>{state.funcionarios.filter((x) => x.ativo && x.cargo === "instrutor").map((i) => <option key={i.id} value={i.id}>{i.nome.split(" ").slice(0, 2).join(" ")}</option>)}</select></div>}
                 {state.config.exigirProcessoNoExame && <div>{rot("Protocolo / nº do processo", true)}<input className={inputCls} maxLength={30} value={f.protocolo} onChange={(e) => setF({ ...f, protocolo: e.target.value })} /></div>}

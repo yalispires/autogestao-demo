@@ -400,6 +400,10 @@ export interface Regras {
   gruposDespesa?: GrupoDespesa[];
   /** Política de comissão definida pelo gestor. Ausente = padrão (1% base, sem faixas, instrutor sem valor fixo). */
   comissao?: ConfigComissao;
+  /** Categorias que a empresa não vende hoje. Ausente = caminhão (C), ACC e simulador. */
+  categoriasEmStandby?: string[];
+  /** Ajustes de dados antigos já feitos (para cada um rodar uma vez só). */
+  migracoes?: string[];
   /** Tabela de preços das aulas e modelos de pacote. */
   precos?: ConfigPrecos;
   modelos?: ModeloPacote[];

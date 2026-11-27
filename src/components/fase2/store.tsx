@@ -5,7 +5,7 @@ import type { Rascunho } from "@/domain/wizard";
 import type { Resultado, State } from "@/domain/types";
 import { seedInicial } from "@/domain/seed-inicial";
 import { Balao } from "@/components/Balao";
-import { CHAVE_SALVO, comPadroes, estadoValido, interpretar } from "@/lib/persistencia";
+import { CHAVE_SALVO, MIGRACAO_AULAS_MANUAIS, comPadroes, estadoValido, interpretar } from "@/lib/persistencia";
 import { auditar, registrarAuditoria } from "@/domain/auditoria";
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import { aplicarBaixasAutomaticas, gerarRecorrencias } from "@/domain/finance";
@@ -106,6 +106,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // dados de antes dos pacotes flexíveis: guarda uma cópia recuperável antes de gravar no formato novo
     if (salvo && texto && !/"precos":\{"versao"/.test(texto)) {
       try { if (!localStorage.getItem(`${CHAVE_SALVO}:antes-dos-pacotes`)) localStorage.setItem(`${CHAVE_SALVO}:antes-dos-pacotes`, texto); } catch { /* sem espaço: segue sem a cópia */ }
+    }
+    if (salvo && texto && !texto.includes(MIGRACAO_AULAS_MANUAIS)) {
+      try { if (!localStorage.getItem(`${CHAVE_SALVO}:antes-das-aulas-manuais`)) localStorage.setItem(`${CHAVE_SALVO}:antes-das-aulas-manuais`, texto); } catch { /* sem espaço: segue sem a cópia */ }
     }
     gravadoRef.current = texto;
     lerEndereco(); // abrir direto, atualizar a página ou abrir em outra aba mantém o filtro do endereço

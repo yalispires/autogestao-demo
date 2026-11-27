@@ -7,7 +7,7 @@ import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/s
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { unidadesLista } from "@/domain/cadastro";
 import { COMERCIAIS, NOME_COMERCIAL } from "@/domain/linhas";
-import { CATEGORIAS_AULA, idModalidade, lerModalidade, modalidadesDaFrota, nomeModalidade, temCambio } from "@/domain/modalidades";
+import { CATEGORIAS_AULA, emStandby, idModalidade, lerModalidade, modalidadesDaFrota, nomeModalidade, temCambio } from "@/domain/modalidades";
 import { NOME_SEM_PRECO, QUANTIDADES_RAPIDAS, configPrecos, definirPoliticaSemPreco, modelosDe, precificar, salvarModelo, salvarPreco } from "@/domain/precos";
 import { HOJE } from "@/domain/relogio";
 import type { Cambio, ConfigPrecos, ModalidadeComercial, ModeloPacote } from "@/domain/types";
@@ -67,7 +67,7 @@ function Tabela({ gestor, dizer }: { gestor: boolean; dizer: Dizer }) {
   const [unidade, setUnidade] = useState("");
   const [editando, setEditando] = useState<Celula | null>(null);
   const cfg = configPrecos(state);
-  const linhas = [...new Set([...["B-manual", "B-automatico", "A-manual", "A-automatico"], ...modalidadesDaFrota(state), ...cfg.itens.map((x) => idModalidade(x.categoria, x.cambio))])];
+  const linhas = [...new Set([...["B-manual", "B-automatico", "A-manual", "A-automatico"], ...modalidadesDaFrota(state), ...cfg.itens.map((x) => idModalidade(x.categoria, x.cambio))])].filter((m) => !emStandby(state, lerModalidade(m).categoria));
   const proprio = (m: string, q: number, promocao: boolean) => cfg.itens.find((x) => idModalidade(x.categoria, x.cambio) === m && x.quantidade === q && x.comercial === comercial && (x.unidade ?? "") === unidade && !!x.promocao === promocao);
   const abrir = (m: string, q: number) => { const p = proprio(m, q, false); setEditando({ modalidade: m, quantidade: q, valor: p ? toInput(p.precoCents) : "", promocao: false, ate: "" }); };
   const gravar = (remover = false) => {
@@ -107,7 +107,7 @@ function Tabela({ gestor, dizer }: { gestor: boolean; dizer: Dizer }) {
         {gestor && <label className="flex items-center gap-2">Outra categoria ou quantidade:
           <select className={`${inputCls} !w-48 !py-1.5`} aria-label="Acrescentar tipo de aula à tabela" value="" onChange={(e) => e.target.value && setEditando({ modalidade: e.target.value, quantidade: 1, valor: "", promocao: false, ate: "" })}>
             <option value="">Selecione…</option>
-            {CATEGORIAS_AULA.flatMap((c) => (temCambio(c) ? (["manual", "automatico"] as Cambio[]).map((cb) => idModalidade(c, cb)) : [idModalidade(c)])).map((m) => <option key={m} value={m}>{nomeModalidade(lerModalidade(m).categoria, lerModalidade(m).cambio)}</option>)}
+            {CATEGORIAS_AULA.filter((c) => !emStandby(state, c)).flatMap((c) => (temCambio(c) ? (["manual", "automatico"] as Cambio[]).map((cb) => idModalidade(c, cb)) : [idModalidade(c)])).map((m) => <option key={m} value={m}>{nomeModalidade(lerModalidade(m).categoria, lerModalidade(m).cambio)}</option>)}
           </select>
         </label>}
       </div>
@@ -154,7 +154,7 @@ function Modelos({ gestor, dizer }: { gestor: boolean; dizer: Dizer }) {
           </div>
           {f.blocos.map((b, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2">
-              <label className="block"><span className={rot}>Categoria</span><select className={`${inputCls} !w-40`} value={b.categoria} onChange={(e) => bloco(i, { categoria: e.target.value })}>{CATEGORIAS_AULA.map((c) => <option key={c} value={c}>{nomeModalidade(c, "manual").replace(/ manual$/, "")}</option>)}</select></label>
+              <label className="block"><span className={rot}>Categoria</span><select className={`${inputCls} !w-40`} value={b.categoria} onChange={(e) => bloco(i, { categoria: e.target.value })}>{CATEGORIAS_AULA.filter((c) => !emStandby(state, c) || c === b.categoria).map((c) => <option key={c} value={c}>{nomeModalidade(c, "manual").replace(/ manual$/, "")}</option>)}</select></label>
               {temCambio(b.categoria) && <label className="block"><span className={rot}>Câmbio</span><select className={`${inputCls} !w-36`} value={b.cambio ?? ""} onChange={(e) => bloco(i, { cambio: (e.target.value || undefined) as Cambio | undefined })}><option value="">Selecione…</option><option value="manual">Manual</option><option value="automatico">Automático</option></select></label>}
               <label className="block"><span className={rot}>Aulas</span><input className={`${inputCls} !w-20`} inputMode="numeric" value={b.quantidade || ""} onChange={(e) => bloco(i, { quantidade: Number(e.target.value.replace(/\D/g, "").slice(0, 3)) || 0 })} /></label>
               {f.blocos.length > 1 && <button type="button" className="pb-3 text-xs text-red-700 underline" onClick={() => setF({ ...f, blocos: f.blocos.filter((_, k) => k !== i) })}>Remover</button>}

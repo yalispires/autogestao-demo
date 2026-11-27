@@ -1,4 +1,5 @@
 "use client";
+import { emStandby } from "@/domain/modalidades";
 import { Dinheiro } from "@/components/Dinheiro";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -250,7 +251,7 @@ export function InstrutorPropostas() {
               <label className="block"><span className={rot}>Nome da pessoa *</span><input className={inputCls} maxLength={80} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></label>
               <label className="block"><span className={rot}>WhatsApp *</span><input className={inputCls} {...attrsTelefone} value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: maskTelefone(e.target.value) })} /></label>
             </div>
-            <div><span className={rot}>Categoria que a pessoa quer</span><Chips small label="Categoria" value={f.categoria} onChange={(c) => setF({ ...f, categoria: c })} options={["A", "B", "AB", "C", "D", "E"].map((c) => ({ id: c, label: c }))} /></div>
+            <div><span className={rot}>Categoria que a pessoa quer</span><Chips small label="Categoria" value={f.categoria} onChange={(c) => setF({ ...f, categoria: c })} options={["A", "B", "AB", "C", "D", "E"].filter((c) => !emStandby(state, c)).map((c) => ({ id: c, label: c }))} /></div>
             <input className={inputCls} placeholder="Observação (opcional)" maxLength={120} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} />
             <div className="flex flex-wrap items-center gap-3"><button className={btnCls} disabled={f.nome.trim().length < 3 || f.whatsapp.replace(/\D/g, "").length < 10} onClick={enviar}>Enviar indicação</button><Aviso msg={msg.t} ok={msg.ok} /></div>
           </div>

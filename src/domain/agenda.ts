@@ -104,6 +104,10 @@ export function alunosParaVeiculo(s: State, veiculoId: string, hoje: string) {
   return { podem: podem.sort((a, b) => a.nome.localeCompare(b.nome)), impedidos: impedidos.sort((a, b) => a.nome.localeCompare(b.nome)) };
 }
 
+/** O aluno tem crédito de exame prático que vale neste veículo (categoria e câmbio contratados)? */
+export const veiculoAutorizadoParaExame = (s: State, alunoId: string, v: Veiculo) =>
+  s.fin.creditos.some((c) => c.alunoId === alunoId && c.servico === "exame_pratico" && creditoServe(c, v));
+
 export interface DadosAula {
   alunoId: string; instrutorId: string; veiculoId: string; data: string; hora: string; hoje: string; usuarioId: string;
   /** A atendente confirmou marcar com instrutor de outra cidade (ou que estará viajando). */
@@ -491,7 +495,7 @@ export function conferirExame(s: State, d: DadosExame): string[] {
   const outroExame = s.agenda.exames.find((e) => e.alunoId === d.alunoId && e.status === "marcado" && e.tipo !== d.tipo && sobrepoe(e.data, e.hora, dur, d.data, d.hora, dur));
   if (outroExame) m.push(`O aluno tem ${NOME_EXAME[outroExame.tipo].toLowerCase()} às ${outroExame.hora} neste horário.`);
   if (d.tipo === "pratico") {
-    if (!teoricoAprovado(s, d.alunoId)) m.push("Exame prático exige aprovação prévia no teórico.");
+    if (exigeTeoricoParaAula(s, d.alunoId) && !teoricoAprovado(s, d.alunoId)) m.push("Exame prático exige aprovação prévia no teórico."); // adição e mudança não fazem teórica
     const min = s.config.aulasMinimasParaExamePratico;
     if (min > 0 && s.agenda.aulas.filter((a) => a.alunoId === d.alunoId && a.status === "realizada").length < min) m.push(`Exame prático exige ao menos ${min} aula(s) prática(s) realizada(s).`);
     const v = s.frota.veiculos.find((x) => x.id === d.veiculoId);
@@ -654,7 +658,7 @@ export function requisitosExame(s: State, alunoId: string, tipo: "teorico" | "pr
     itens.push({ ok: aprovado(s, alunoId, "medico"), rotulo: "Exame médico e psicológico: apto" });
   }
   if (tipo === "pratico") {
-    itens.push({ ok: teoricoAprovado(s, alunoId), rotulo: "Exame teórico aprovado" });
+    if (exigeTeoricoParaAula(s, alunoId)) itens.push({ ok: teoricoAprovado(s, alunoId), rotulo: "Exame teórico aprovado" });
     const min = s.config.aulasMinimasParaExamePratico;
     if (min > 0) itens.push({ ok: s.agenda.aulas.filter((a) => a.alunoId === alunoId && a.status === "realizada").length >= min, rotulo: `Ao menos ${min} aula(s) prática(s) realizada(s)` });
   }

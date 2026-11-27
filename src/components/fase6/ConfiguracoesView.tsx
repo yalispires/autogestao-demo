@@ -1,4 +1,5 @@
 "use client";
+import { CATEGORIAS_AULA, definirStandby, emStandby, nomeCategoriaVeiculo } from "@/domain/modalidades";
 import { Fragment, useState } from "react";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { unidadesLista } from "@/domain/cadastro";
@@ -29,6 +30,12 @@ export function ConfiguracoesView() {
       <PageHeader titulo="Configurações e permissões" subtitulo="Defina o que cada cargo e cada pessoa pode ver e fazer. O gestor sempre pode tudo." />
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
 
+      <Card title="Categorias que a empresa trabalha">
+        <p className="mb-2 text-xs text-slate-600">Categoria em standby não aparece nas vendas, nas propostas nem na tabela de preços. O que já foi vendido continua valendo.</p>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {CATEGORIAS_AULA.map((c) => <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-orange-600" aria-label={`Trabalha com ${nomeCategoriaVeiculo(c)} (${c})`} checked={!emStandby(state, c)} onChange={(e) => run((s) => definirStandby(s, { categoria: c, standby: !e.target.checked, usuarioId: u.id, hoje: HOJE }))} />{nomeCategoriaVeiculo(c)}{c === "SIMULADOR" ? "" : ` (${c})`}{emStandby(state, c) && <span className="text-xs text-slate-500">em standby</span>}</label>)}
+        </div>
+      </Card>
       <Card title="O que cada cargo pode">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">

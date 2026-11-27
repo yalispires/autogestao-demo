@@ -66,3 +66,13 @@ O montador é um só: venda rápida, compra na ficha, matrícula completa e orç
 - Taxas na liberação: manter proporcional ou quitar taxas primeiro.
 - Pix com baixa automática (escolha anterior do dono) libera aula na hora, apesar de o pedido dizer para não confirmar só por escolher Pix: segue a regra de Meios de pagamento.
 - Valor de origem na conversão de pacotes antigos.
+
+## Ajustes do dono (27/11/2026, à tarde)
+Substituem o que está acima onde houver diferença.
+- **Comprar serviços** (ficha): sem botões de atalho e **sem pagamento**. "Concluir compra" registra com pagamento pendente e abre o **Caixa do aluno**; ao definir o pagamento lá, abre o Financeiro com a compra em destaque. "Como está contratando?" começa em Selecione.
+- A categoria é perguntada antes do câmbio e da quantidade. Primeira habilitação (antes "Pacote inicial") e adição: A ou B. Mudança: D ou E. Matrícula completa pergunta o tipo de processo antes da categoria (primeira habilitação também aceita AB).
+- **Standby:** caminhão (C), ACC e simulador. O gestor liga em Configurações e permissões > Categorias que a empresa trabalha. Não aparecem em vendas, propostas, preços nem nas listas de interesse. Veículos e cadastros existentes não mudam.
+- **Exames:** primeira habilitação e simultâneo trazem teórico e prático; adição e mudança, só prático; avulsa, nenhum. O crédito do prático guarda categoria e câmbio: a marcação só lista veículos autorizados. Teórico aprovado é exigido para o prático apenas na primeira habilitação (antes travava adição e mudança). Em compra com os dois câmbios da mesma categoria, o prático fica no câmbio do primeiro bloco.
+- **Dados antigos:** aulas sem câmbio passam a **manuais**, uma vez só, ao abrir o sistema; cópia anterior em `autogestao:dados:v1:antes-das-aulas-manuais`. Créditos sem categoria continuam a conferir. Itens de catálogo antigos não são alterados.
+
+Verificação: 584 testes de regras, montagem e lint sem erros, 191 testes de navegador (três partes, todos os 14 arquivos), 79 telas em 7 larguras sem achados.

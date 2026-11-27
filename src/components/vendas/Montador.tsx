@@ -8,8 +8,8 @@ import { useUsuarioAtual } from "@/components/fase3/shared";
 import { itensAtivos } from "@/domain/catalogo";
 import { aplicarModelo, novoBloco, trocarComercial, type BlocoForm, type Composicao, type Resolvida } from "@/domain/composicao";
 import { COMERCIAIS, NOME_COMERCIAL, itemDaLinha, precoDaLinha } from "@/domain/linhas";
-import { CATEGORIAS_AULA, nomeCategoriaVeiculo, nomeModalidade, temCambio } from "@/domain/modalidades";
-import { NOME_ORIGEM, QUANTIDADES_RAPIDAS, modelosDisponiveis } from "@/domain/precos";
+import { categoriasDaContratacao, nomeCategoriaVeiculo, nomeModalidade, temCambio } from "@/domain/modalidades";
+import { NOME_ORIGEM, QUANTIDADES_RAPIDAS, modelosDisponiveis, temExamePratico, temExameTeorico } from "@/domain/precos";
 import { HOJE } from "@/domain/relogio";
 import type { Cambio } from "@/domain/types";
 import { brl, parseBrl, toInput } from "@/lib/money";
@@ -25,7 +25,7 @@ function Opcoes<T extends string | number>({ rotulo, valor, opcoes, onChange }: 
   );
 }
 
-function Bloco({ b, r, podeAutorizar, onMudar, onRemover }: { b: BlocoForm; r?: Resolvida["porBloco"][number]; podeAutorizar: boolean; onMudar: (p: Partial<BlocoForm>) => void; onRemover?: () => void }) {
+function Bloco({ b, r, categorias, podeAutorizar, onMudar, onRemover }: { categorias: string[]; b: BlocoForm; r?: Resolvida["porBloco"][number]; podeAutorizar: boolean; onMudar: (p: Partial<BlocoForm>) => void; onRemover?: () => void }) {
   const rapida = QUANTIDADES_RAPIDAS.includes(b.quantidade);
   const [outra, setOutra] = useState(!rapida && b.quantidade > 0);
   const [trocar, setTrocar] = useState(!b.categoria);
@@ -41,7 +41,7 @@ function Bloco({ b, r, podeAutorizar, onMudar, onRemover }: { b: BlocoForm; r?: 
           {onRemover && <button type="button" className="font-medium text-red-700 underline" onClick={onRemover}>Remover</button>}
         </span>
       </div>
-      {trocar && <Opcoes rotulo="Categoria" valor={b.categoria || undefined} opcoes={CATEGORIAS_AULA.map((c) => ({ id: c as string, nome: c === "SIMULADOR" ? "Simulador" : `${nomeCategoriaVeiculo(c)} ${c}` }))} onChange={(categoria) => { onMudar({ categoria, cambio: undefined, precoManualCents: undefined }); setTrocar(false); }} />}
+      {trocar && <Opcoes rotulo="Categoria" valor={b.categoria || undefined} opcoes={categorias.map((c) => ({ id: c, nome: c === "SIMULADOR" ? "Simulador" : `${nomeCategoriaVeiculo(c)} ${c}` }))} onChange={(categoria) => { onMudar({ categoria, cambio: undefined, quantidade: 0, precoManualCents: undefined }); setTrocar(false); }} />}
       {b.categoria && (<>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {temCambio(b.categoria) && <Opcoes<Cambio> rotulo={`Câmbio: ${nome}`} valor={b.cambio} opcoes={[{ id: "manual", nome: "Manual" }, { id: "automatico", nome: "Automático" }]} onChange={(cambio) => onMudar({ cambio, precoManualCents: undefined })} />}
@@ -64,10 +64,11 @@ function Bloco({ b, r, podeAutorizar, onMudar, onRemover }: { b: BlocoForm; r?: 
   );
 }
 
-export function Montador({ value, onChange, resolvida, unidade, modalidades = COMERCIAIS, semAulas = false }: {
+export function Montador({ value, onChange, resolvida, unidade, modalidades = COMERCIAIS, semAulas = false, atalhos = true }: {
   value: Composicao; onChange: (c: Composicao) => void; resolvida: Resolvida; unidade?: string;
   /** modalidades que fazem sentido nesta tela */ modalidades?: typeof COMERCIAIS;
   /** abre sem bloco de aula (venda de serviço ou taxa); a pessoa adiciona se quiser */ semAulas?: boolean;
+  /** botões dos modelos de pacote */ atalhos?: boolean;
 }) {
   const { state } = useStore();
   const u = useUsuarioAtual();
@@ -81,7 +82,7 @@ export function Montador({ value, onChange, resolvida, unidade, modalidades = CO
 
   return (
     <div className="space-y-4">
-      {modelos.some((m) => modalidades.includes(m.comercial)) && (
+      {atalhos && modelos.some((m) => modalidades.includes(m.comercial)) && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-slate-600">Atalhos</span>
           {favoritos.filter((m) => modalidades.includes(m.comercial)).map((m) => <button key={m.id} type="button" className={opc(value.modeloId === m.id)} aria-pressed={value.modeloId === m.id} onClick={() => onChange(aplicarModelo(state, value, m.id, { unidade, hoje: HOJE }))}>{m.nome}</button>)}
@@ -92,16 +93,18 @@ export function Montador({ value, onChange, resolvida, unidade, modalidades = CO
         </div>
       )}
 
-      {temAulas && modalidades.length > 1 && <Chips label="Como está contratando?" value={value.comercial} onChange={(c) => onChange(trocarComercial(value, c))} options={modalidades.map((c) => ({ id: c, label: NOME_COMERCIAL[c] }))} />}
+      {modalidades.length > 1 && <Chips label="Como está contratando?" value={value.comercial || null} onChange={(c) => onChange(trocarComercial(value, c))} options={modalidades.map((c) => ({ id: c, label: NOME_COMERCIAL[c] }))} />}
 
       {value.blocos.map((b) => (
-        <Bloco key={`${b.id}-${value.modeloId ?? ""}`} b={b} r={resolvida.porBloco.find((x) => x.blocoId === b.id)} podeAutorizar={u.gerencia} onMudar={(p) => mudarBloco(b.id, p)}
+        <Bloco key={`${value.comercial}-${b.id}-${value.modeloId ?? ""}`} categorias={categoriasDaContratacao(state, value.comercial)} b={b} r={resolvida.porBloco.find((x) => x.blocoId === b.id)} podeAutorizar={u.gerencia} onMudar={(p) => mudarBloco(b.id, p)}
           onRemover={value.blocos.length > 1 || semAulas ? () => onChange({ ...value, modeloId: undefined, blocos: value.blocos.filter((x) => x.id !== b.id) }) : undefined} />
       ))}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button type="button" className="text-sm font-semibold text-orange-700 underline underline-offset-2" onClick={() => onChange({ ...value, modeloId: undefined, blocos: [...value.blocos, novoBloco(value)] })}>{temAulas ? "Adicionar outro tipo de aula" : "Adicionar aulas"}</button>
-        {temAulas && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" className="h-4 w-4 accent-orange-600" checked={value.exames} onChange={(e) => onChange({ ...value, exames: e.target.checked, modeloId: undefined })} /> Inclui a marcação dos exames (teórico e prático)</label>}
-      </div>
+      {value.comercial !== "" && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <button type="button" className="text-sm font-semibold text-orange-700 underline underline-offset-2" onClick={() => onChange({ ...value, modeloId: undefined, blocos: [...value.blocos, novoBloco(value)] })}>{temAulas ? "Adicionar outro tipo de aula" : "Adicionar aulas"}</button>
+          {temAulas && temExamePratico(value.comercial) && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" className="h-4 w-4 accent-orange-600" checked={value.exames} onChange={(e) => onChange({ ...value, exames: e.target.checked, modeloId: undefined })} /> {temExameTeorico(value.comercial) ? "Inclui a marcação dos exames (teórico e prático)" : "Inclui a marcação do exame prático"}</label>}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1"><span className={rot}>Serviço ou taxa (opcional)</span>

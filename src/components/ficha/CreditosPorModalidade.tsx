@@ -7,7 +7,7 @@ import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { converterAulas, definirCambioDoCredito, podeConverter, simularConversao } from "@/domain/conversao";
 import { creditosPorModalidade, type SaldoModalidade } from "@/domain/creditos";
 import { nomeDaLinha } from "@/domain/linhas";
-import { CATEGORIAS_AULA, nomeModalidade, temCambio } from "@/domain/modalidades";
+import { CATEGORIAS_AULA, emStandby, nomeModalidade, temCambio } from "@/domain/modalidades";
 import { HOJE } from "@/domain/relogio";
 import type { Aluno, Cambio } from "@/domain/types";
 import { brl, parseBrl } from "@/lib/money";
@@ -112,7 +112,7 @@ function Converter({ saldo, dizer }: { saldo: SaldoModalidade; dizer: Msg }) {
 }
 
 function Conferir({ saldo, dizer }: { saldo: SaldoModalidade; dizer: Msg }) {
-  const { run } = useStore();
+  const { state, run } = useStore();
   const u = useUsuarioAtual();
   const [categoria, setCategoria] = useState(saldo.categoria);
   const [cambio, setCambio] = useState<Cambio | "">("");
@@ -122,7 +122,7 @@ function Conferir({ saldo, dizer }: { saldo: SaldoModalidade; dizer: Msg }) {
     <form className="mt-2 space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-3" onSubmit={(e) => { e.preventDefault(); dizer(run((s) => definirCambioDoCredito(s, { vendaId: l.vendaId, categoria: l.categoria, categoriaNova: categoria, cambio: cambio || undefined, justificativa: motivo, usuarioId: u.id, hoje: HOJE })), "Crédito conferido: já vale na agenda."); }}>
       <p className="text-xs text-amber-950">Confira no contrato o que foi vendido na compra {l.vendaId}.</p>
       <div className="flex flex-wrap items-end gap-3">
-        {!saldo.categoria && <label className="block"><span className={rot}>Categoria</span><select className={`${inputCls} !w-44`} value={categoria} onChange={(e) => setCategoria(e.target.value)}><option value="">Selecione…</option>{CATEGORIAS_AULA.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
+        {!saldo.categoria && <label className="block"><span className={rot}>Categoria</span><select className={`${inputCls} !w-44`} value={categoria} onChange={(e) => setCategoria(e.target.value)}><option value="">Selecione…</option>{CATEGORIAS_AULA.filter((c) => !emStandby(state, c)).map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
         <label className="block"><span className={rot}>Câmbio contratado</span><select className={`${inputCls} !w-40`} value={cambio} onChange={(e) => setCambio(e.target.value as Cambio | "")}><option value="">Selecione…</option><option value="manual">Manual</option><option value="automatico">Automático</option></select></label>
         <label className="block min-w-0 flex-1"><span className={rot}>Como foi conferido *</span><input className={inputCls} maxLength={160} value={motivo} onChange={(e) => setMotivo(e.target.value)} /></label>
       </div>

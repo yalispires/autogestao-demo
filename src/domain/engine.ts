@@ -177,6 +177,7 @@ export interface DadosVenda {
   orcamentoId?: string; aprovadorId?: string; justificativa?: string; pagamento?: Pagamento; precos?: Record<string, number>;
   /** Registra a compra sem definir o pagamento; ele é definido depois, no Caixa do aluno. */
   aguardarPagamento?: boolean;
+  /** Identificador do envio na tela: repetir o envio devolve a venda já criada. */ chaveEnvio?: string;
 }
 
 /** Já existe matrícula ATIVA deste CPF na mesma categoria e tipo de processo? */
@@ -186,6 +187,8 @@ export function temMatriculaAtiva(s: State, cpf: string, categoria: string, tipo
 }
 
 export function registrarVenda(s: State, d: DadosVenda): Resultado {
+  const repetida = d.chaveEnvio ? s.vendas.find((v) => v.chaveEnvio === d.chaveEnvio) : undefined;
+  if (repetida) return ok(s, repetida.id);
   for (const id of [d.negociadorId, d.operadorId, d.caixaId, ...d.participantesIds]) {
     if (!s.funcionarios.find((f) => f.id === id)) return erro("Funcionário inválido na autoria.");
   }
@@ -224,7 +227,7 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
     descontoCents: c.desconto, negociadorId: d.negociadorId,
     participantesIds: [...new Set(d.participantesIds.filter((p) => p !== d.negociadorId))],
     operadorId: d.operadorId, caixaId: d.caixaId, orcamentoId: d.orcamentoId, matriculaId: mId, criadaEm: d.hoje, unidade: d.unidade, pagamento: d.pagamento, autoria: [],
-    ...(d.aguardarPagamento && !d.pagamento ? { pagamentoPendente: true } : {}),
+    ...(d.aguardarPagamento && !d.pagamento ? { pagamentoPendente: true } : {}), ...(d.chaveEnvio ? { chaveEnvio: d.chaveEnvio } : {}),
   };
   st = gerarFinanceiro({ ...st, vendas: [...st.vendas, venda] }, venda, { semRecebiveis: !!venda.pagamentoPendente }); // recebíveis, repasse das taxas e créditos
   if (mId) st = gerarContrato(st, mId, d.hoje);

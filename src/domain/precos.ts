@@ -6,8 +6,8 @@
 //   5. preço digitado por gerente ou gestor.
 // Dentro de 2 e 3: preço da unidade vale mais que o geral, e o da modalidade comercial mais que o "todas".
 // O desconto da venda é aplicado uma única vez, depois, sobre o total comercial. Taxas nunca recebem desconto.
-import { idDaAula, nomeDaAula } from "./linhas";
-import { CATEGORIAS_AULA, nomeModalidade, temCambio } from "./modalidades";
+import { NOME_COMERCIAL, idDaAula, nomeDaAula } from "./linhas";
+import { CATEGORIAS_AULA, categoriasDaModalidade, emStandby, nomeModalidade, temCambio } from "./modalidades";
 import type { AulaContratada, Cambio, ConfigPrecos, LinhaItem, ModalidadeComercial, ModeloPacote, OrigemPreco, PrecoAula, Resultado, State } from "./types";
 
 const erro = (e: string): { ok: false; erro: string } => ({ ok: false, erro: e });
@@ -57,6 +57,15 @@ export function erroDoBloco(b: BlocoPedido): string | null {
   return null;
 }
 
+export const temExameTeorico = (c: ModalidadeComercial) => c === "pacote_inicial" || c === "pacote_simultaneo";
+/** Adição e mudança de categoria só fazem a prova prática; aula avulsa não inclui exame. */
+export const temExamePratico = (c: ModalidadeComercial) => c !== "avulsa";
+
+function erroDaCategoria(s: State, categoria: string, comercial: ModalidadeComercial): string | null {
+  if (emStandby(s, categoria)) return `${nomeModalidade(categoria, "manual").replace(/ manual$/, "")} está em standby: o gestor libera em Configurações e permissões.`;
+  return categoriasDaModalidade(comercial).includes(categoria) ? null : `A categoria ${categoria} não vale para ${NOME_COMERCIAL[comercial].toLowerCase()}.`;
+}
+
 /** Monta a linha de venda de um bloco já precificado. */
 export function linhaDeAula(s: State, a: AulaContratada, precoCents: number): LinhaItem {
   return { itemId: idDaAula(a), qtd: 1, nome: nomeDaAula(a), precoUnitCents: precoCents, aula: a };
@@ -67,7 +76,7 @@ const gerencia = (s: State, id: string) => { const f = s.funcionarios.find((x) =
 
 /** Bloco → linha com o preço aplicável. Preço digitado exige gerente/gestor. */
 export function montarBloco(s: State, b: BlocoPedido, c: Contexto, exames?: AulaContratada["exames"]): { ok: true; linha: LinhaItem } | { ok: false; erro: string; semPreco?: boolean } {
-  const e = erroDoBloco(b);
+  const e = erroDoBloco(b) ?? erroDaCategoria(s, b.categoria, c.comercial);
   if (e) return erro(e);
   const base = { categoria: b.categoria, ...(temCambio(b.categoria) ? { cambio: b.cambio } : {}), quantidade: b.quantidade, comercial: c.comercial, versaoTabela: configPrecos(s).versao, ...(exames && (exames.teorico || exames.pratico) ? { exames } : {}) };
   if (b.precoManualCents !== undefined) {
@@ -95,7 +104,7 @@ export function repartirPrecoFechado(s: State, m: ModeloPacote, unidade: string 
   return partes;
 }
 
-const examesDoModelo = (m: Pick<ModeloPacote, "incluiExames">, i: number) => (m.incluiExames ? { ...(i === 0 ? { teorico: 1 } : {}), pratico: 1 } : undefined);
+const examesDoModelo = (m: Pick<ModeloPacote, "incluiExames" | "comercial">, i: number) => (m.incluiExames && temExamePratico(m.comercial) ? { ...(i === 0 && temExameTeorico(m.comercial) ? { teorico: 1 } : {}), pratico: 1 } : undefined);
 
 /** As linhas que o modelo preenche. Blocos sem preço voltam em "semPreco" para a tela pedir autorização. */
 export function linhasDoModelo(s: State, modeloId: string, c: Omit<Contexto, "comercial">): { ok: true; linhas: LinhaItem[]; semPreco: BlocoPedido[]; comercial: ModalidadeComercial } | { ok: false; erro: string } {
@@ -128,8 +137,10 @@ export function errosDasLinhas(s: State, itens: LinhaItem[], o: { unidade?: stri
       continue;
     }
     const a = l.aula;
-    const e = erroDoBloco(a);
+    const e = erroDoBloco(a) ?? erroDaCategoria(s, a.categoria, a.comercial);
     if (e) return e;
+    if (a.exames?.teorico && !temExameTeorico(a.comercial)) return "A prova teórica só vem na primeira habilitação.";
+    if (a.exames?.pratico && !temExamePratico(a.comercial)) return "Aula avulsa não inclui exame.";
     if (l.qtd !== 1 || l.precoUnitCents === undefined) return "Bloco de aulas inválido: monte de novo.";
     if (a.origemPreco === "manual") {
       if (!a.autorizadoPorId || !gerencia(s, a.autorizadoPorId)) return "Preço fora da tabela precisa de gerente ou gestor.";

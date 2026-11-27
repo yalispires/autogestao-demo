@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { agendarAula, cancelarAula, moverAula, saldoCategoria } from "./agenda";
 import { converterAulas, definirCambioDoCredito, podeConverter, simularConversao } from "./conversao";
+import { conferirExame, requisitosExame, veiculoAutorizadoParaExame } from "./agenda";
+import { composicaoVazia, resolverComposicao, trocarComercial } from "./composicao";
+import { registrarVenda } from "./engine";
+import { itemDaLinha } from "./linhas";
+import { categoriasDaContratacao, definirStandby } from "./modalidades";
+import { comPadroes } from "../lib/persistencia";
 import { carteira, confirmarMovimento, creditosDescobertos, estornar, registrarRecebimento, saldoConta } from "./finance";
 import { htmlRelatorioFinanceiro } from "../lib/relatorioFinanceiro";
 import { demandaPorModalidade } from "./demanda";
@@ -94,7 +100,7 @@ describe("tabela de preços", () => {
     expect(falha(salvarPreco(base, { categoria: "B", cambio: "manual", comercial: "todas", quantidade: 5, precoCents: 1, usuarioId: "F2", hoje: HOJE }))).toMatch(/gestor/);
   });
   it("sem preço de tabela só gerente ou gestor define; a venda confere o preço no domínio", () => {
-    const pedidoC = { categoria: "C", cambio: "manual" as const, quantidade: 5 };
+    const pedidoC = { categoria: "D", cambio: "manual" as const, quantidade: 5 };
     expect(montarBloco(base, pedidoC, { comercial: "avulsa", hoje: HOJE, usuarioId: "F3" })).toMatchObject({ ok: false, semPreco: true });
     expect(falha(montarBloco(base, { ...pedidoC, precoManualCents: 90000 }, { comercial: "avulsa", hoje: HOJE, usuarioId: "F3" }))).toMatch(/gerente ou gestor/);
     expect(montarBloco(base, { ...pedidoC, precoManualCents: 90000 }, { comercial: "avulsa", hoje: HOJE, usuarioId: "F2" }).ok).toBe(true);
@@ -302,5 +308,78 @@ describe("cenários de demonstração", () => {
     expect(de("Diego Aula Reservada")[0]).toMatchObject({ reservadas: 1, disponiveis: 3 });
     expect(de("Elisa Créditos Esgotados")[0]).toMatchObject({ disponiveis: 0 });
     expect(s.fin.conversoes).toHaveLength(1);
+  });
+});
+
+describe("categorias por contratação, standby e exames", () => {
+  const ctx = { unidade: "Unidade Centro", hoje: HOJE, usuarioId: "F2" };
+  const monta = (comercial: ModalidadeComercial, categoria: string, s: State = base) => montarBloco(s, { categoria, cambio: "manual", quantidade: 5, precoManualCents: 50000 }, { ...ctx, comercial });
+  it("primeira habilitação e adição: só A ou B; mudança: D ou E", () => {
+    expect(categoriasDaContratacao(base, "pacote_inicial")).toEqual(["A", "B"]);
+    expect(categoriasDaContratacao(base, "adicao")).toEqual(["A", "B"]);
+    expect(categoriasDaContratacao(base, "mudanca")).toEqual(["D", "E"]);
+    expect(falha(monta("adicao", "D"))).toMatch(/não vale para adição/);
+    expect(falha(monta("mudanca", "B"))).toMatch(/não vale para mudança/);
+    expect(monta("mudanca", "E").ok).toBe(true);
+  });
+  it("caminhão, ACC e simulador começam em standby; só o gestor libera", () => {
+    expect(falha(monta("mudanca", "C"))).toMatch(/standby/);
+    expect(falha(monta("avulsa", "ACC"))).toMatch(/standby/);
+    expect(categoriasDaContratacao(base, "avulsa")).toEqual(["A", "B", "D", "E"]);
+    expect(definirStandby(base, { categoria: "C", standby: false, usuarioId: "F2", hoje: HOJE }).ok).toBe(false);
+    const s = must(definirStandby(base, { categoria: "C", standby: false, usuarioId: "F1", hoje: HOJE }));
+    expect(monta("mudanca", "C", s).ok).toBe(true);
+  });
+  it("nada vem escolhido: sem a contratação não há bloco, e cada uma pergunta a categoria", () => {
+    expect(composicaoVazia("").blocos).toEqual([]);
+    expect(resolverComposicao(base, composicaoVazia(""), ctx).pendencias[0]).toMatch(/Selecione como está contratando/);
+    for (const c of ["pacote_inicial", "adicao", "mudanca"] as const) expect(trocarComercial(composicaoVazia(""), c).blocos.map((b) => b.categoria)).toEqual([""]);
+  });
+  const exames = (comercial: ModalidadeComercial, categoria: string, cambio: "manual" | "automatico" = "manual") => {
+    const r = resolverComposicao(base, { ...composicaoVazia(comercial), blocos: [{ id: 1, categoria, cambio, quantidade: 5, precoManualCents: 50000, autorizadoPorId: "F2" }] }, ctx);
+    return itemDaLinha(base, r.itens[0])!.creditos!.filter((c) => c.servico !== "aula_pratica").map((c) => c.servico);
+  };
+  it("primeira habilitação traz teórico e prático; adição e mudança só o prático; avulsa nenhum", () => {
+    expect(exames("pacote_inicial", "B")).toEqual(["exame_teorico", "exame_pratico"]);
+    expect(exames("adicao", "A")).toEqual(["exame_pratico"]);
+    expect(exames("mudanca", "E")).toEqual(["exame_pratico"]);
+    expect(exames("avulsa", "B")).toEqual([]);
+  });
+  const comprar = (tipoProcesso: string, comercial: ModalidadeComercial, cambio: "manual" | "automatico") => {
+    const r = resolverComposicao(base, { ...composicaoVazia(comercial), blocos: [{ id: 1, categoria: "B", cambio, quantidade: 5 }] }, ctx);
+    return must(registrarVenda(base, { tipo: "matricula_completa", aluno: pessoa, itens: r.itens, descontoCents: 0, negociadorId: "F3", participantesIds: [], operadorId: "F3", caixaId: "F3", hoje: HOJE, unidade: "Unidade Centro", categoria: "B", tipoProcesso, aguardarPagamento: true }));
+  };
+  it("o crédito do exame prático vale só no veículo contratado; adição não exige teórico", () => {
+    const s = comprar("Adição de categoria", "adicao", "automatico");
+    const id = idDaPessoa(s);
+    const carro = (v: string) => s.frota.veiculos.find((x) => x.id === v)!;
+    expect(veiculoAutorizadoParaExame(s, id, carro("VE1"))).toBe(true); // B automático
+    expect(veiculoAutorizadoParaExame(s, id, carro("VE2"))).toBe(false); // B manual
+    expect(veiculoAutorizadoParaExame(s, id, carro("VE4"))).toBe(false); // moto
+    expect(requisitosExame(s, id, "pratico", HOJE).itens.map((i) => i.rotulo)).not.toContain("Exame teórico aprovado");
+    const motivos = conferirExame(s, { alunoId: id, tipo: "pratico", data: "2026-12-01", hora: "08:00", cidade: "Centro", local: "Banca", protocolo: "P-1", veiculoId: "VE1", hoje: HOJE, usuarioId: "F3" });
+    expect(motivos.join(" ")).not.toMatch(/teórico/);
+  });
+  it("na primeira habilitação o prático continua exigindo o teórico", () => {
+    const s = comprar("Primeira habilitação", "pacote_inicial", "manual");
+    expect(requisitosExame(s, idDaPessoa(s), "pratico", HOJE).itens.map((i) => i.rotulo)).toContain("Exame teórico aprovado");
+  });
+  it("concluir a compra duas vezes com o mesmo envio não duplica", () => {
+    const r = resolverComposicao(base, { ...composicaoVazia("avulsa"), blocos: [{ id: 1, categoria: "B", cambio: "manual", quantidade: 2 }] }, ctx);
+    const d = { tipo: "venda_rapida" as const, aluno: pessoa, itens: r.itens, descontoCents: 0, negociadorId: "F3", participantesIds: [], operadorId: "F3", caixaId: "F3", hoje: HOJE, unidade: "Unidade Centro", aguardarPagamento: true, chaveEnvio: "uma-so" };
+    const s = must(registrarVenda(base, d));
+    expect(must(registrarVenda(s, d))).toBe(s);
+  });
+});
+
+describe("aulas antigas de teste viram manuais", () => {
+  const semCambio = { ...seed, fin: { ...seed.fin, creditos: seed.fin.creditos.map((c) => ({ ...c, cambio: undefined })) } };
+  it("as aulas sem câmbio passam a manuais, uma vez só; exame não muda", () => {
+    const s = comPadroes(semCambio);
+    expect(s.fin.creditos.filter((c) => c.servico === "aula_pratica").every((c) => c.cambio === "manual")).toBe(true);
+    expect(s.fin.creditos.filter((c) => c.servico !== "aula_pratica").every((c) => !c.cambio)).toBe(true);
+    // depois de feito, um crédito sem câmbio que apareça não é mudado sozinho
+    const depois = comPadroes({ ...s, fin: semCambio.fin });
+    expect(depois.fin.creditos.every((c) => !c.cambio)).toBe(true);
   });
 });
