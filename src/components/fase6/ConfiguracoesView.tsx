@@ -1,19 +1,21 @@
 "use client";
 import { CATEGORIAS_AULA, definirStandby, emStandby, nomeCategoriaVeiculo } from "@/domain/modalidades";
 import { Fragment, useState } from "react";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Abas, Badge, Card, PageHeader } from "@/components/ui";
+import { IdentidadeVisual } from "@/components/identidade/IdentidadeVisual";
 import { unidadesLista } from "@/domain/cadastro";
 import { CARGOS_AJUSTAVEIS, NOME_CARGO, PERMISSOES, ajusteDaPessoa, definirPermissaoCargo, definirPermissaoPessoa, definirUnidadesPessoa, permissaoDoCargo, temPermissao, unidadesPermitidas, type PermissaoId } from "@/domain/permissoes";
 import { HOJE } from "@/domain/relogio";
 import { Aviso, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 
-const GRUPOS = ["Consultar", "Dinheiro", "Agenda"] as const;
+const GRUPOS = ["Consultar", "Dinheiro", "Agenda", "Empresa"] as const;
 
 export function ConfiguracoesView() {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
   const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
+  const [aba, setAba] = useState<"permissoes" | "empresa">("permissoes");
   const pessoas = state.funcionarios.filter((f) => f.ativo && CARGOS_AJUSTAVEIS.includes(f.cargo));
   const [pessoaId, setPessoaId] = useState(pessoas[0]?.id ?? "");
   const pessoa = pessoas.find((f) => f.id === pessoaId) ?? pessoas[0];
@@ -21,13 +23,17 @@ export function ConfiguracoesView() {
   const out = (r: { ok: boolean }, t: string) => setMsg(r.ok ? { t, ok: true } : { t: (r as unknown as { erro: string }).erro, ok: false });
 
   if (u.perfil !== "gestor") {
+    if (temPermissao(state, u.id, "identidade_visual")) return <div className="space-y-4"><PageHeader titulo="Configurações" subtitulo="Dados e identidade visual da empresa." /><IdentidadeVisual /></div>;
     return <Card><p className="text-sm text-slate-700">Só o gestor altera permissões.</p></Card>;
   }
   const lista = unidadesPermitidas(state, pessoa?.id ?? "") ?? [];
 
   return (
     <div className="space-y-4">
-      <PageHeader titulo="Configurações e permissões" subtitulo="Defina o que cada cargo e cada pessoa pode ver e fazer. O gestor sempre pode tudo." />
+      <PageHeader titulo="Configurações e permissões" subtitulo="Dados da empresa e o que cada cargo e cada pessoa pode ver e fazer. O gestor sempre pode tudo." />
+      <Abas label="Configurações" value={aba} onChange={setAba} options={[{ id: "permissoes", label: "Permissões", icone: "lock" }, { id: "empresa", label: "Empresa", icone: "landmark" }]} />
+      {aba === "empresa" && <IdentidadeVisual />}
+      {aba === "permissoes" && <>
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
 
       <Card title="Categorias que a empresa trabalha">
@@ -39,13 +45,13 @@ export function ConfiguracoesView() {
       <Card title="O que cada cargo pode">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
-            <thead className="text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="text-[11px] text-slate-500">
               <tr><th className="py-2">Permissão</th><th className="w-24 text-center">Gestor</th>{CARGOS_AJUSTAVEIS.map((c) => <th key={c} className="w-24 text-center">{NOME_CARGO[c]}</th>)}</tr>
             </thead>
             <tbody>
               {GRUPOS.map((g) => (
                 <Fragment key={g}>
-                  <tr><td colSpan={2 + CARGOS_AJUSTAVEIS.length} className="bg-slate-50 px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{g}</td></tr>
+                  <tr><td colSpan={2 + CARGOS_AJUSTAVEIS.length} className="bg-slate-50 px-2 py-1.5 text-[11px] font-bold text-slate-500">{g}</td></tr>
                   {PERMISSOES.filter((p) => p.grupo === g).map((p) => (
                     <tr key={p.id} className="border-b border-slate-100">
                       <td className="py-2.5 pr-3"><span className="block font-medium text-slate-900">{p.nome}</span><span className="block text-xs text-slate-500">{p.descricao}</span></td>
@@ -110,6 +116,7 @@ export function ConfiguracoesView() {
           </div>
         )}
       </Card>
+      </>}
     </div>
   );
 }

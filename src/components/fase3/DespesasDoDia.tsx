@@ -37,7 +37,7 @@ export function DespesasDoDia({ caixaId, aberto, semLista }: { caixaId: string; 
             {lista.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span><span className="font-medium text-slate-800">{m.descricao}</span> <span className="text-xs text-slate-500">· {nomeDaCategoria(state, m.categoria)} · {nomeFunc(state, m.usuarioId)}</span></span>
-                <strong className="tabular-nums text-red-600">− {brl(m.valorCents)}</strong>
+                <strong className="tabular-nums text-red-700">− {brl(m.valorCents)}</strong>
               </li>
             ))}
           </ul>
@@ -94,7 +94,7 @@ function EditorGrupos() {
                   <select className={`${inputCls} !w-44 !py-1.5`} aria-label={`Mover ${c.nome} para outro grupo`} value={g.id} onChange={(e) => setGrupos(grupos.map((x) => (x.id === g.id ? { ...x, categorias: x.categorias.filter((y) => y.id !== c.id) } : x.id === e.target.value ? { ...x, categorias: [...x.categorias, c] } : x)))}>
                     {grupos.map((x) => <option key={x.id} value={x.id}>{x.nome || "(sem nome)"}</option>)}
                   </select>
-                  <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => alterarGrupo(g.id, (x) => ({ ...x, categorias: x.categorias.filter((y) => y.id !== c.id) }))}>Apagar</button>
+                  <button type="button" className="text-xs font-semibold text-red-700 hover:underline" onClick={() => alterarGrupo(g.id, (x) => ({ ...x, categorias: x.categorias.filter((y) => y.id !== c.id) }))}>Apagar</button>
                 </li>
               ))}
             </ul>

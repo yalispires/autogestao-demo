@@ -20,7 +20,7 @@ export function CampoLocalProva({ tipo, cidade, value, onPick, onText, inputClas
     <div className="space-y-3">
       {cidades.map((c) => (
         <div key={c}>
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{c}</p>
+          <p className="mb-1 text-[11px] font-semibold text-slate-400">{c}</p>
           <Chips small label={`Locais em ${c}`} value={lista.some((l) => l.cidade === c && l.nome === value && cidade === c) ? value : null} onChange={(n) => onPick(n, c)} options={lista.filter((l) => l.cidade === c).map((l) => ({ id: l.nome, label: l.nome }))} />
         </div>
       ))}

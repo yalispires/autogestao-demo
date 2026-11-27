@@ -41,7 +41,7 @@ function ItemDaFila({ p, ativo, podeConferir, onAbrir }: { p: EnvelopePendente; 
     <li>
       <button type="button" disabled={!podeConferir} onClick={onAbrir} aria-current={ativo ? "true" : undefined} aria-label={`Conferir o envelope de ${p.donoNome}, dia ${dm(p.data)}`}
         className={`group grid w-full grid-cols-[2.5rem_1fr] items-center gap-x-3 gap-y-2 sm:grid-cols-[2.5rem_1fr_auto] rounded-2xl border px-3.5 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-default ${ativo ? "border-orange-300 bg-orange-50/70 shadow-sm" : "border-slate-200 bg-white hover:border-orange-200 hover:bg-orange-50/30"}`}>
-        <span aria-hidden className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${ativo ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600"}`}>{iniciais(p.donoNome)}</span>
+        <span aria-hidden className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${ativo ? "bg-orange-700 text-white" : "bg-slate-100 text-slate-600"}`}>{iniciais(p.donoNome)}</span>
         <span className="min-w-0">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-semibold text-slate-900">{p.donoNome}</span>

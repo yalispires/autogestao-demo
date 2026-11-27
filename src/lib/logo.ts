@@ -14,3 +14,15 @@ export async function prepararLogo(arquivo: File): Promise<string> {
     return canvas.toDataURL("image/png");
   } finally { URL.revokeObjectURL(url); }
 }
+
+/** Pixels (RGBA) de uma versão pequena da imagem, para sugerir as cores principais da logomarca. */
+export async function coresDaImagem(dataUrl: string): Promise<ArrayLike<number>> {
+  const img = await new Promise<HTMLImageElement>((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => falha(new Error("imagem ilegível")); i.src = dataUrl; });
+  const lado = 96, k = Math.min(1, lado / img.width, lado / img.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.width * k)); canvas.height = Math.max(1, Math.round(img.height * k));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return [];
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+}

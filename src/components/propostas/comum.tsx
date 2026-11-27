@@ -67,7 +67,7 @@ export function Gaveta({ titulo, onFechar, travada, children }: { titulo: string
   return (
     <div className="fixed inset-0 z-[55] flex justify-end bg-slate-900/50" onMouseDown={(e) => { if (e.target === e.currentTarget && !travada) onFechar(); }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo} className="flex h-full w-full max-w-3xl flex-col overflow-hidden bg-[#fff] shadow-2xl outline-none">
-        <div className="flex items-center justify-between gap-3 bg-slate-900 px-4 py-3 text-white sm:px-6">
+        <div className="flex items-center justify-between gap-3 bg-apoio-800 px-4 py-3 text-white sm:px-6">
           <p className="truncate text-sm font-semibold">{titulo}</p>
           <button type="button" onClick={onFechar} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 ring-white/30 hover:bg-white/10"><Icone nome="x" className="h-3.5 w-3.5" /> Fechar</button>
         </div>

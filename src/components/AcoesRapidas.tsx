@@ -33,7 +33,7 @@ export function AcoesRapidas({ perfil, onPesquisar }: { perfil: Perfil; onPesqui
           <button type="button" onClick={() => { setAberto(false); onPesquisar(); }} aria-label="Pesquisar (Ctrl+K)" title="Pesquisar (Ctrl+K)" className="flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-50">
             <Search className="h-5 w-5" />
           </button>
-          <button type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? "Fechar ações rápidas" : "Ações rápidas"} title="Ações rápidas" className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-600 text-white shadow-xl shadow-orange-600/30 transition hover:bg-orange-700">
+          <button type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? "Fechar ações rápidas" : "Ações rápidas"} title="Ações rápidas" className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-700 text-white shadow-xl shadow-orange-600/30 transition hover:bg-orange-700">
             {aberto ? <X className="h-6 w-6" /> : <Plus className="h-6 w-6" />}
           </button>
         </div>

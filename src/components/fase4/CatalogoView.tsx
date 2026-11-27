@@ -57,7 +57,7 @@ export function Catalogo({ grupo: grupoFixo }: { grupo: GrupoCatalogo }) {
                       {c.servico === "exame_pratico" && <Chips small label="Categoria do exame" value={c.categoria ?? ""} onChange={(x) => setCred(i, { categoria: x || undefined })} options={[{ id: "", label: "Qualquer categoria" }, ...CATS.map((x) => ({ id: x, label: NOME_CATEGORIA[x] ?? x }))]} />}
                       {(c.servico === "aula_pratica" || c.servico === "exame_pratico") && <Chips small label="Câmbio" value={c.cambio ?? ""} onChange={(x) => setCred(i, { cambio: (x || undefined) as Cred["cambio"] })} options={[{ id: "", label: "Qualquer câmbio" }, { id: "manual", label: "Manual" }, { id: "automatico", label: "Automático" }]} />}
                       <Stepper nome={NOME_SERVICO[c.servico]} value={c.qtd} onChange={(q) => setCred(i, { qtd: Math.max(1, Math.min(999, q)) })} />
-                      <button type="button" className="ml-auto text-xs text-red-600 hover:underline" onClick={() => setF({ ...f, creditos: f.creditos.filter((_, k) => k !== i) })}>Remover</button>
+                      <button type="button" className="ml-auto text-xs text-red-700 hover:underline" onClick={() => setF({ ...f, creditos: f.creditos.filter((_, k) => k !== i) })}>Remover</button>
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-2">

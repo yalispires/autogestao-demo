@@ -78,7 +78,7 @@ export function RelatoriosView() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {r.resumo.map((x) => (
               <div key={x.rotulo} className="rounded-xl border border-slate-200 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{x.rotulo}</p>
+                <p className="text-[11px] font-semibold text-slate-500">{x.rotulo}</p>
                 <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">{x.valor}</p>
               </div>
             ))}
@@ -87,7 +87,7 @@ export function RelatoriosView() {
           {r.linhas.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">Nenhum registro neste filtro.</p> : (
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                <thead className="bg-slate-50 text-[11px] text-slate-500">
                   <tr>{r.colunas.map((c) => <th key={c.id} className={`px-3 py-2 ${c.tipo === "brl" || c.tipo === "num" ? "text-right" : ""}`}>{c.rotulo}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

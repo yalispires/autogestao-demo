@@ -98,10 +98,10 @@ export function CentralPropostas() {
   const form = (x: { leadId?: string; revisarId?: string }) => { setFicha(null); setMsg(""); setTela({ tipo: "form", ...x }); window.scrollTo({ top: 0 }); };
   const idsDe = (l: Oportunidade[]) => l.map((o) => o.lead.id);
 
-  const cartoes: { t: string; v: string; nota: string; alerta?: boolean; abrir: () => void }[] = [
+  const cartoes: { t: string; v: string; nota: string; alerta?: boolean; destaque?: boolean; abrir: () => void }[] = [
     { t: "Orçamentos gerados", v: String(m.gerados.length), nota: p.rotulo, abrir: () => ver("orcamentos", { titulo: `Gerados em ${p.rotulo}`, orcIds: m.gerados.map((o) => o.id) }) },
     { t: "Oportunidades em aberto", v: String(m.abertas.length), nota: `${brl(m.potencialCents)} em potencial`, abrir: () => ver("acompanhamento", { titulo: "Em aberto", leadIds: idsDe(m.abertas) }) },
-    { t: "Aprovadas sem venda", v: String(m.aprovadas.length), nota: `${brl(m.aprovadoSemVendaCents)} a converter`, alerta: m.aprovadas.length > 0, abrir: () => ver("acompanhamento", { titulo: "Aprovadas sem venda", leadIds: idsDe(m.aprovadas) }) },
+    { t: "Aprovadas sem venda", v: String(m.aprovadas.length), nota: `${brl(m.aprovadoSemVendaCents)} a converter`, destaque: m.aprovadas.length > 0, abrir: () => ver("acompanhamento", { titulo: "Aprovadas sem venda", leadIds: idsDe(m.aprovadas) }) },
     { t: "Convertidas em venda", v: String(m.doPeriodo.length), nota: `${brl(m.vendidoCents)} vendidos`, abrir: () => ver("acompanhamento", { titulo: `Vendas de ${p.rotulo}`, leadIds: m.doPeriodo.map((c) => c.id) }) },
     { t: "Taxa de conversão", v: pct(m.conversaoPct), nota: `${m.convCoorte.length} de ${m.coorte.length} criadas no período`, abrir: () => ver("acompanhamento", { titulo: `Criadas em ${p.rotulo}`, leadIds: idsDe(m.coorte) }) },
     { t: "Retornos atrasados", v: String(m.atrasadas.length), nota: "posição de hoje", alerta: m.atrasadas.length > 0, abrir: () => ver("acompanhamento", { titulo: "Retornos atrasados", leadIds: idsDe(m.atrasadas) }) },
@@ -137,9 +137,9 @@ export function CentralPropostas() {
         <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Indicadores principais">
           {cartoes.map((c) => (
             <li key={c.t}>
-              <button type="button" onClick={c.abrir} aria-label={`${c.t}: ${c.v}. ${c.nota}. Ver registros`} className="flex h-full w-full flex-col rounded-xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
-                <span className="text-xs font-semibold text-slate-600">{c.t}</span>
-                <span className={`text-2xl font-bold tabular-nums ${c.alerta ? "text-red-700" : "text-slate-900"}`}>{c.v}</span>
+              <button type="button" onClick={c.abrir} aria-label={`${c.t}: ${c.v}. ${c.nota}. Ver registros`} className={`flex h-full w-full flex-col rounded-xl border p-3 text-left transition-colors hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${c.destaque ? "border-orange-300 bg-orange-50" : c.alerta ? "border-red-200 bg-white" : "border-slate-200 bg-white"}`}>
+                <span className="text-[13px] font-semibold leading-snug text-slate-600">{c.t}</span>
+                <span className={`mt-1 text-[1.75rem] font-bold leading-tight tabular-nums ${c.alerta ? "text-red-700" : c.destaque ? "text-orange-800" : "text-slate-900"}`}>{c.v}</span>
                 <span className="text-[11px] text-slate-500">{c.nota}</span>
               </button>
             </li>

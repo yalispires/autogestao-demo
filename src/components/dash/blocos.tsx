@@ -16,7 +16,7 @@ export function Secao({ id, titulo, sub, acao, children, className = "", solta =
   return (
     <section aria-labelledby={id} className={`flex min-w-0 flex-col ${solta ? "" : "rounded-xl border border-slate-200 bg-white p-4 sm:p-5"} ${className}`}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <div className="min-w-0"><h2 id={id} className="text-[15px] font-bold tracking-tight text-slate-900 text-balance">{titulo}</h2>{sub && <p className="text-xs text-slate-500 text-pretty">{sub}</p>}</div>
+        <div className="min-w-0"><h2 id={id} className="text-[1.125rem] font-semibold leading-snug text-apoio-800 text-balance">{titulo}</h2>{sub && <p className="text-xs text-slate-500 text-pretty">{sub}</p>}</div>
         {acao && <div className="text-xs text-slate-500">{acao}</div>}
       </div>
       {children}
@@ -55,42 +55,45 @@ const COR_AVAL: Record<Avaliacao, string> = { bom: "text-emerald-700", ruim: "te
  * Um número do painel: nome, anel (ou ícone), valor, comparação com o período anterior e contexto.
  * Com `onAbrir` vira botão (abre a lista de onde o número vem); sem ele, é só leitura.
  */
-export function Metrica({ rotulo, valor, semDado, comparacao, nota, dica, onAbrir, rotuloAbrir, tom, cor = "azul", icone = "bar-chart", anel }: {
+export function Metrica({ rotulo, valor, semDado, comparacao, nota, dica, onAbrir, rotuloAbrir, tom, cor = "azul", icone = "bar-chart", anel, compacto }: {
   rotulo: string; valor: string; semDado?: string; comparacao?: { texto: string; avaliacao: Avaliacao; tendencia?: "subiu" | "caiu" | "igual" | null };
   nota?: string; dica?: string; onAbrir?: () => void; rotuloAbrir?: string; tom?: "alerta" | "ok"; cor?: Cor; icone?: string;
-  /** pct null = ainda não há base para a proporção (aí fica o ícone). */
+  /** pct null = ainda não há base para a proporção. */
   anel?: { pct: number | null; legenda: string };
+  /** número complementar: menor, para não competir com os principais */ compacto?: boolean;
 }) {
-  const temAnel = anel && anel.pct !== null && !semDado;
+  const temProporcao = anel && anel.pct !== null && !semDado;
+  // o laranja marca o que é comercial; as outras cores dizem a natureza do número
   const conteudo = (
     <>
-      <span className="flex items-center justify-between gap-1.5 text-[13px] font-semibold text-slate-600" title={dica}><span className="min-w-0 truncate">{rotulo}</span>{dica && <Icone nome="info" className="h-3.5 w-3.5 shrink-0 text-slate-400" />}</span>
-      <span className="mt-2.5 flex items-center gap-3.5">
-        {temAnel ? <Anel pct={anel.pct as number} cor={cor} /> : (
-          <span aria-hidden className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full border-8 border-slate-100" style={{ color: tinta(cor) }}><Icone nome={icone} className="h-6 w-6" /></span>
-        )}
-        <span className="min-w-0 flex-1">
-          {semDado ? <span className="block text-sm font-medium text-slate-500 text-pretty">{semDado}</span> : <span className={`block text-[1.55rem] font-bold leading-tight tabular-nums [overflow-wrap:anywhere] ${tom === "alerta" ? "text-red-700" : "text-slate-900"}`}>{valor}</span>}
-          {comparacao && !semDado && (
-            <span className={`mt-0.5 block text-xs font-semibold ${COR_AVAL[comparacao.avaliacao]}`}>
-              {comparacao.tendencia === "subiu" && <span aria-hidden>↑ </span>}{comparacao.tendencia === "caiu" && <span aria-hidden>↓ </span>}{comparacao.texto}
-            </span>
-          )}
-          {temAnel && anel.legenda && <span className="mt-0.5 block text-xs text-slate-500 text-pretty">{pctDoAnel(anel.pct as number)} {anel.legenda}</span>}
-          {nota && <span className="mt-0.5 block text-xs text-slate-500 text-pretty">{nota}</span>}
-        </span>
+      <span className="flex items-start justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[13.5px] font-semibold leading-snug text-slate-600" title={dica}><span className="min-w-0 text-pretty">{rotulo}</span>{dica && <Icone nome="info" className="h-3.5 w-3.5 shrink-0 text-slate-400" />}</span>
+        <span aria-hidden className={`grid shrink-0 place-items-center rounded-lg ${compacto ? "h-8 w-8" : "h-10 w-10"}`} style={{ color: tinta(tom === "alerta" ? "vermelho" : cor), background: `color-mix(in srgb, ${tinta(tom === "alerta" ? "vermelho" : cor)} 12%, white)` }}><Icone nome={tom === "alerta" ? "bell" : icone} className={compacto ? "h-4 w-4" : "h-5 w-5"} /></span>
       </span>
+      {semDado ? <span className="mt-2 block text-sm font-medium text-slate-500 text-pretty">{semDado}</span> : <span className={`mt-1 block font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] ${compacto ? "text-[1.35rem]" : "text-[1.9rem]"} ${tom === "alerta" ? "text-red-700" : "text-slate-900"}`}>{valor}</span>}
+      {comparacao && !semDado && (
+        <span className={`mt-1 block text-xs font-semibold ${COR_AVAL[comparacao.avaliacao]}`}>
+          {comparacao.tendencia === "subiu" && <span aria-hidden>↑ </span>}{comparacao.tendencia === "caiu" && <span aria-hidden>↓ </span>}{comparacao.texto}
+        </span>
+      )}
+      {nota && <span className="mt-0.5 block text-xs text-slate-500 text-pretty">{nota}</span>}
+      {temProporcao && (
+        <span className="mt-2.5 block">
+          <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="anim-surgir block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, anel.pct as number))}%`, background: tinta(tom === "alerta" ? "vermelho" : cor) }} /></span>
+          {anel.legenda && <span className="mt-1 block text-xs text-slate-500 text-pretty">{pctDoAnel(anel.pct as number)} {anel.legenda}</span>}
+        </span>
+      )}
     </>
   );
-  const base = "block h-full min-w-0 rounded-xl border border-slate-200 bg-white p-4 text-left";
+  const base = `flex h-full min-w-0 flex-col rounded-xl border bg-white text-left ${compacto ? "p-3.5" : "p-4"} ${tom === "alerta" ? "border-red-200" : "border-slate-200"}`;
   return onAbrir
-    ? <button type="button" onClick={onAbrir} aria-label={`${rotulo}: ${semDado ?? valor}${comparacao && !semDado ? `, ${comparacao.texto}` : ""}${anel && anel.pct !== null && !semDado ? `, ${Math.round(anel.pct)}% ${anel.legenda}` : ""}. ${rotuloAbrir ?? "Ver detalhes"}.${dica ? ` Como é calculado: ${dica}` : ""}`} className={`${base} transition-colors hover:border-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600`}>{conteudo}</button>
+    ? <button type="button" onClick={onAbrir} aria-label={`${rotulo}: ${semDado ?? valor}${comparacao && !semDado ? `, ${comparacao.texto}` : ""}${anel && anel.pct !== null && !semDado ? `, ${Math.round(anel.pct)}% ${anel.legenda}` : ""}. ${rotuloAbrir ?? "Ver detalhes"}.${dica ? ` Como é calculado: ${dica}` : ""}`} className={`${base} transition-colors hover:border-orange-400 hover:bg-orange-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600`}>{conteudo}</button>
     : <div className={base}>{conteudo}{dica && <span className="sr-only">Como é calculado: {dica}</span>}</div>;
 }
 
 /** Métrica montada direto de um indicador do painel (com a regra de comparação que já existe). */
-export function MetricaDeIndicador({ r, fmt, onAbrir, cor, icone, anel }: { r: ResultadoIndicador; fmt: (r: ResultadoIndicador) => string; onAbrir?: () => void; cor?: Cor; icone?: string; anel?: { pct: number | null; legenda: string } }) {
-  return <Metrica rotulo={r.def.nome} valor={fmt(r)} semDado={r.valor.tipo === "ok" ? undefined : r.valor.motivo} comparacao={r.comparacao} nota={r.nota} dica={r.def.formula} onAbrir={onAbrir} cor={cor} icone={icone} anel={anel} rotuloAbrir={`Ver ${r.registros.length} registro(s)`} tom={r.def.id === "receber_vencido" && r.valor.tipo === "ok" && r.valor.valor > 0 ? "alerta" : undefined} />;
+export function MetricaDeIndicador({ r, fmt, onAbrir, cor, icone, anel, compacto }: { r: ResultadoIndicador; fmt: (r: ResultadoIndicador) => string; onAbrir?: () => void; cor?: Cor; icone?: string; anel?: { pct: number | null; legenda: string }; compacto?: boolean }) {
+  return <Metrica rotulo={r.def.nome} valor={fmt(r)} semDado={r.valor.tipo === "ok" ? undefined : r.valor.motivo} comparacao={r.comparacao} nota={r.nota} dica={r.def.formula} onAbrir={onAbrir} cor={cor} icone={icone} anel={anel} compacto={compacto} rotuloAbrir={`Ver ${r.registros.length} registro(s)`} tom={r.def.id === "receber_vencido" && r.valor.tipo === "ok" && r.valor.valor > 0 ? "alerta" : undefined} />;
 }
 
 /** Barras coloridas comparando itens: nome, valor em destaque e a barra proporcional. */
@@ -100,7 +103,7 @@ export function BarrasCor({ itens }: { itens: { id: string; rotulo: ReactNode; m
       {itens.map((i) => {
         const corpo = (
           <>
-            <span className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-medium text-slate-800">{i.rotulo}</span>{i.meio && <span className="ml-auto text-xs tabular-nums text-slate-500">{i.meio}</span>}<span className="shrink-0 font-bold tabular-nums" style={{ color: tinta(i.cor) }}>{i.valor}</span></span>
+            <span className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-medium text-slate-800">{i.rotulo}</span>{i.meio && <span className="ml-auto text-xs tabular-nums text-slate-500">{i.meio}</span>}<span className="shrink-0 font-bold tabular-nums text-slate-900">{i.valor}</span></span>
             <span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${i.pct <= 0 ? 0 : Math.max(3, Math.min(100, i.pct))}%`, background: tinta(i.cor) }} /></span>
             {i.sub && <span className="mt-1 block text-xs text-slate-500">{i.sub}</span>}
           </>
@@ -190,8 +193,8 @@ export function Barra({ pct, rotulo, tom = "marca" }: { pct: number; rotulo: str
 export function CabecalhoPainel({ titulo, saudacao, contexto, children }: { titulo: string; saudacao: string; contexto: string; children?: ReactNode }) {
   return (
     <header className="space-y-3">
-      <div className="rounded-xl bg-[#c2410c] px-5 py-4 text-[#fff]">
-        <h1 className="text-2xl font-extrabold tracking-tight text-balance">{titulo}</h1>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 rounded-xl bg-orange-700 px-4 py-2.5 text-white sm:px-5">
+        <h1 className="text-[1.5rem] font-bold leading-tight tracking-tight text-balance sm:text-[1.75rem]">{titulo}</h1>
         <p className="text-sm first-letter:uppercase"><strong className="font-bold">{saudacao}!</strong> {contexto}</p>
       </div>
       {children}

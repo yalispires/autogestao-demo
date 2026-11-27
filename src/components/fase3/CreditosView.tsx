@@ -73,7 +73,7 @@ export function CreditosView() {
             <div className="bg-amber-300" style={{ width: `${(l.bloqueado / l.contratado) * 100}%` }} />
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            <span className="text-slate-600">■ usado {l.utilizado}</span> · <span className="text-emerald-700">■ disponível {l.disponivel}</span> · <span className="text-amber-600">■ bloqueado {l.bloqueado}</span> · contratado {l.contratado}{l.estornado ? ` · estornado ${l.estornado}` : ""}
+            <span className="text-slate-600">■ usado {l.utilizado}</span> · <span className="text-emerald-700">■ disponível {l.disponivel}</span> · <span className="text-amber-800">■ bloqueado {l.bloqueado}</span> · contratado {l.contratado}{l.estornado ? ` · estornado ${l.estornado}` : ""}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {l.servico === "aula_pratica"

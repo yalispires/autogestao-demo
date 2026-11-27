@@ -32,14 +32,19 @@ const NOME_DIA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "
 const dm = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
 const quandoTxt = (dt: string) => `${dm(dt.slice(0, 10))} ${dt.slice(11, 16)}`;
 
+// livre = verde; aula marcada = azul (em andamento); realizada = verde cheio; falta = vermelho; exame = violeta;
+// deslocamento e viagem = âmbar; bloqueio = cinza riscado. O laranja fica para a escolha e para a ação.
+const RISCADO = "bg-[repeating-linear-gradient(135deg,var(--color-slate-200)_0_4px,var(--color-slate-100)_4px_8px)] font-semibold text-slate-700";
 const ESTILO: Record<Celula["tipo"], string> = {
-  livre: "text-emerald-600 hover:bg-emerald-50", aula: "bg-orange-50 font-medium text-orange-900 hover:bg-orange-100", exame: "bg-red-50 text-red-800 hover:bg-red-100",
-  viagem: "bg-amber-50 text-amber-800", bloqueado: "bg-red-50/70 font-medium text-red-600", passado: "bg-slate-50/70 text-slate-300",
-  instrutor_ocupado: "text-sky-700", instrutor_em: "font-medium text-red-600", instrutor_nao_atende: "italic text-slate-400",
-  instrutor_viagem: "text-amber-700", instrutor_deslocamento: "text-orange-600", instrutor_bloqueado: "bg-red-50/70 font-medium text-red-600",
-  aluno_sem_categoria: "bg-slate-50 italic text-slate-400", aluno_sem_saldo: "bg-amber-50/60 italic text-amber-700",
-  aluno_ocupado: "bg-violet-50 font-medium text-violet-700",
+  livre: "bg-emerald-50/60 text-emerald-700 hover:bg-orange-100 hover:text-orange-800", aula: "bg-sky-100 font-semibold text-sky-900 hover:bg-sky-200", exame: "bg-violet-100 font-semibold text-violet-900 hover:bg-violet-200",
+  viagem: "bg-amber-100 text-amber-900", bloqueado: RISCADO, passado: "bg-slate-50 text-slate-300",
+  instrutor_ocupado: "bg-slate-100 text-slate-700", instrutor_em: "bg-amber-50 font-medium text-amber-900", instrutor_nao_atende: "italic text-slate-500",
+  instrutor_viagem: "bg-amber-50 text-amber-900", instrutor_deslocamento: "bg-amber-50 text-amber-900", instrutor_bloqueado: RISCADO,
+  aluno_sem_categoria: "bg-slate-50 italic text-slate-500", aluno_sem_saldo: "bg-amber-50 italic text-amber-800",
+  aluno_ocupado: "bg-slate-100 font-medium text-slate-700",
 };
+const estiloDaCelula = (c: Celula) => (c.tipo === "aula" && c.aula.status === "realizada" ? "bg-emerald-200 font-semibold text-emerald-900" : c.tipo === "aula" && c.aula.status === "falta" ? "bg-red-100 font-semibold text-red-800" : ESTILO[c.tipo]);
+const LEGENDA: [string, string][] = [["Livre", "bg-emerald-50 ring-emerald-300"], ["Aula marcada", "bg-sky-100 ring-sky-300"], ["Realizada", "bg-emerald-200 ring-emerald-500"], ["Falta", "bg-red-100 ring-red-400"], ["Exame", "bg-violet-100 ring-violet-400"], ["Viagem ou deslocamento", "bg-amber-100 ring-amber-400"], ["Bloqueado", `${RISCADO} ring-slate-400`]];
 
 function texto(c: Celula, modo: Modo, nomeAluno: (id: string) => string): string {
   switch (c.tipo) {
@@ -95,7 +100,7 @@ function Minitela({ titulo, subtitulo, onFechar, children }: { titulo: string; s
   );
 }
 
-const rotulo = (t: string) => <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t}</span>;
+const rotulo = (t: string) => <span className="mb-1 block text-[11px] font-semibold text-slate-500">{t}</span>;
 
 /** Grade semanal de um veículo (como a do sistema atual): marcar, arrastar para remarcar, presença rápida e bloqueios por tipo. */
 /** Começou pelo horário: lista só quem tem aula deste tipo de veículo; quem está impedido aparece com o motivo. */
@@ -349,10 +354,10 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
         <table className="w-full min-w-[760px] table-fixed border-collapse text-center text-xs">
           <colgroup><col className="w-[104px]" />{dias.map((d) => <col key={d} />)}</colgroup>
           <thead>
-            <tr className="bg-slate-800 text-white">
-              <th className="sticky left-0 z-10 bg-slate-800 px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-300">Horário</th>
+            <tr className="bg-apoio-900 text-white">
+              <th className="sticky left-0 z-10 bg-apoio-900 px-2 py-3 text-left text-[11px] font-semibold text-slate-300">Horário</th>
               {dias.map((d) => (
-                <th key={d} className={`px-1 py-2 font-semibold ${d === HOJE ? "bg-orange-500 text-white" : "text-white"}`}>
+                <th key={d} className={`px-1 py-2 font-semibold ${d === HOJE ? "bg-orange-700 text-white" : "text-white"}`}>
                   <button type="button" disabled={modo !== "bloquear" || alvo !== "veiculo" || d < HOJE} onClick={() => bloquearODia(d)} className={`w-full rounded-md ${modo === "bloquear" && alvo === "veiculo" && d >= HOJE ? "hover:bg-red-100 hover:text-red-700" : "cursor-default"}`} title={modo === "bloquear" ? "Bloquear/liberar o dia inteiro" : undefined}>
                     <span className="block text-sm">{NOME_DIA[diaSemana(d)]}</span><span className={`block text-xs font-medium ${d === HOJE ? "text-orange-50" : "text-slate-300"}`}>{dm(d)}</span>
                   </button>
@@ -376,7 +381,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
                     <td key={d} className="h-10 border-l border-slate-100 p-0.5"
                       onDragOver={soltar ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } : undefined}
                       onDrop={soltar ? (e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain") || arrastando; setArrastando(null); if (id) mover(id, d, h); } : undefined}>
-                      <div className={`relative flex h-9 items-center rounded-lg ${ESTILO[c.tipo]} ${ativo ? "ring-2 ring-orange-500" : ""} ${soltar ? "ring-1 ring-dashed ring-emerald-400" : ""}`}>
+                      <div className={`relative flex h-9 items-center rounded-lg ${estiloDaCelula(c)} ${ativo ? "ring-2 ring-orange-500" : ""} ${soltar ? "ring-1 ring-dashed ring-emerald-400" : ""}`}>
                         {pres && (
                           <input type="checkbox" className="ml-1 h-3.5 w-3.5 shrink-0 accent-emerald-600 disabled:opacity-30" aria-label={`Presença de ${nomeAluno(pres.alunoId)} em ${dm(d)} ${h}`}
                             title={aulaComecou(pres, agora) ? (pres.status === "realizada" ? "Presente (clique para desfazer)" : "Marcar presença") : "Libera quando chegar o horário da aula"}
@@ -397,7 +402,10 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-slate-400">✔ livre · nome = aula (arraste para remarcar; a caixinha marca presença quando chega o horário) · roxo = aluno ocupado em outro veículo · vermelho = bloqueio ou instrutor em outra cidade · cinza = categoria não cadastrada para o aluno</p>
+      <ul aria-label="Legenda da grade" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700">
+        {LEGENDA.map(([nome, cls]) => <li key={nome} className="flex items-center gap-1.5"><span aria-hidden className={`h-3.5 w-3.5 rounded ring-1 ring-inset ${cls}`} />{nome}</li>)}
+      </ul>
+      <p className="text-xs text-slate-500">✔ é horário livre. Arraste o nome do aluno para remarcar; a caixinha marca presença quando chega o horário.</p>
 
       {toast && <Aviso msg={toast.t} ok={toast.ok} />}
 
@@ -436,7 +444,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
               {!aulaComecou(selAula, agora) && <span className="text-slate-400">libera no horário da aula</span>}
             </div>
             <div className="space-y-2 border-b border-slate-100 px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mudar horário</p>
+              <p className="text-xs font-semibold text-slate-500">Mudar horário</p>
               <div className="flex flex-wrap items-center gap-2">
                 <select className={`${selCls} !w-36`} value={novaHora} onChange={(e) => setNovaHora(e.target.value)} aria-label="Novo horário">
                   <option value="">Novo horário…</option>

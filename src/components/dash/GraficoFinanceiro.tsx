@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import type { PontoFinanceiro } from "@/domain/dashboards";
 import { brl } from "@/lib/money";
 
-const COR = { rec: "var(--serie-laranja, #ea580c)", desp: "var(--serie-azul, #2563eb)" } as const;
+const COR = { rec: "var(--serie-laranja)", desp: "var(--serie-azul)" } as const;
 const curto = (c: number) => { const r = c / 100; return r >= 1_000_000 ? `${(r / 1_000_000).toFixed(1).replace(".", ",")} mi` : r >= 1000 ? `${(r / 1000).toFixed(r >= 10000 ? 0 : 1).replace(".", ",")} mil` : String(Math.round(r)); };
 const topoDe = (max: number) => { if (max <= 0) return 100; const p = 10 ** Math.floor(Math.log10(max)); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p; return max; };
 

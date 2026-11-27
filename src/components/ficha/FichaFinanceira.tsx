@@ -27,7 +27,7 @@ function Tabela({ cab, children }: { cab: string[]; children: React.ReactNode })
   return (
     <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.06]">
       <table className="w-full min-w-[40rem] text-sm">
-        <thead className="bg-slate-50"><tr>{cab.map((h, i) => <th key={i} className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{h}</th>)}</tr></thead>
+        <thead className="bg-slate-50"><tr>{cab.map((h, i) => <th key={i} className="px-2 py-2 text-left text-[11px] font-semibold text-slate-500">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">{children}</tbody>
       </table>
     </div>
@@ -215,7 +215,7 @@ export function TabComprar({ aluno, blocoInicial, onConcluida }: { aluno: Aluno;
  * A soma das linhas precisa fechar o total. Linhas à vista podem ser baixadas no caixa na hora.
  */
 const colunas = "md:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_7.5rem_6.5rem_5rem]";
-const Faixa = ({ children }: { children: React.ReactNode }) => <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">{children}</p>;
+const Faixa = ({ children }: { children: React.ReactNode }) => <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold text-slate-700">{children}</p>;
 
 export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (vendaId: string) => void }) {
   const { state, run, avisar } = useStore();

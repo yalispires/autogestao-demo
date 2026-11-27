@@ -55,7 +55,7 @@ export function ResolverViagem({ dados, semProgramaId, rotuloPronto = "Programar
     aoDizer(r, instrutorId ? `Aula de ${nomeAluno(a.alunoId).split(" ")[0]} passou para ${nomeInstrutor(state, instrutorId)}.` : `Aula de ${nomeAluno(a.alunoId).split(" ")[0]} remarcada para ${diaLabel(data)} às ${hora}.`);
   };
   const abrir = (id: string, acao: Acao) => { setMsg(null); setAberta(aberta?.id === id && aberta.acao === acao ? null : { id, acao }); setManual({ data: "", hora: "" }); };
-  const tab = (ativo: boolean) => `rounded-lg border px-3 py-1.5 text-sm font-medium ${ativo ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
+  const tab = (ativo: boolean) => `rounded-lg border px-3 py-1.5 text-sm font-medium ${ativo ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[6vh] backdrop-blur-[2px]" role="dialog" aria-modal aria-label="Impedimentos da viagem" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
@@ -75,7 +75,7 @@ export function ResolverViagem({ dados, semProgramaId, rotuloPronto = "Programar
 
           {doInstrutor.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ou troque quem leva a viagem</p>
+              <p className="text-xs font-semibold text-slate-500">Ou troque quem leva a viagem</p>
               {motoristasLivres.length === 0 ? <p className="mt-1 text-sm text-slate-600">Nenhum outro instrutor está livre nesse período.</p> : (
                 <div className="mt-2 flex flex-wrap gap-1.5">{motoristasLivres.map((i) => <button key={i.id} type="button" className={btn2Cls} onClick={() => { onTrocarMotorista(i.id); setMsg({ t: `Quem leva a viagem agora é ${i.nome.split(" ")[0]}.`, ok: true }); }}>Passar a viagem para {i.nome.split(" ")[0]}</button>)}</div>
               )}
@@ -99,7 +99,7 @@ export function ResolverViagem({ dados, semProgramaId, rotuloPronto = "Programar
                   {ab === "remarcar" && (
                     <div className="mt-3 space-y-3 rounded-lg bg-white p-3">
                       {sugestoes(a).length === 0 ? <p className="text-sm text-slate-600">Não achei horário livre nos próximos 14 dias com o mesmo veículo. Tente outro instrutor ou desmarque.</p> : (<>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Próximos horários livres</p>
+                        <p className="text-xs font-semibold text-slate-500">Próximos horários livres</p>
                         <div className="flex flex-wrap gap-1.5">{sugestoes(a).map((x) => <button key={x.data + x.hora} type="button" className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-sm font-medium tabular-nums text-emerald-800 hover:bg-emerald-100" onClick={() => mover(a, x.data, x.hora)}>{diaLabel(x.data)} · {x.hora}</button>)}</div>
                       </>)}
                       <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
@@ -115,7 +115,7 @@ export function ResolverViagem({ dados, semProgramaId, rotuloPronto = "Programar
 
                   {ab === "instrutor" && (
                     <div className="mt-3 space-y-2 rounded-lg bg-white p-3">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mesmo dia e horário, com outro instrutor</p>
+                      <p className="text-xs font-semibold text-slate-500">Mesmo dia e horário, com outro instrutor</p>
                       <ul className="divide-y divide-slate-100">
                         {outrosInstrutores(a).map(({ i, lista }) => (
                           <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">

@@ -134,7 +134,7 @@ export function MatriculaWizard() {
         {PASSOS.map((p, i) => (
           <li key={p.id}>
             <button disabled={i > alcancado} onClick={() => { setPasso(i); setMostrarErros(false); }}
-              className={`rounded-full px-3 py-1 ${i === passo ? "bg-orange-600 text-white" : i < passo || i <= alcancado ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-400"}`}>
+              className={`rounded-full px-3 py-1 ${i === passo ? "bg-orange-700 text-white" : i < passo || i <= alcancado ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-400"}`}>
               {i + 1}. {p.nome}
             </button>
           </li>

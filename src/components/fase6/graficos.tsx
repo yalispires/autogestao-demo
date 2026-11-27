@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DIAS_LONGOS, chaveCelula, type MapaOcupacao } from "@/domain/painelGraficos";
 
 /** Cores validadas (daltonismo e contraste): marca para volume, verde-água × vermelho-rosa para aprovado × reprovado, cinza para o período anterior. */
-export const COR = { marca: "#c2410c", aprovado: "#0d9488", reprovado: "#be123c", anterior: "#64748b" } as const;
+export const COR = { marca: "var(--marca-600)", aprovado: "#0d9488", reprovado: "#be123c", anterior: "#64748b" } as const;
 
 /** Largura real do espaço do gráfico (em pixels), para desenhar com texto do tamanho certo, inclusive no celular. */
 function useLargura() {
@@ -131,7 +131,7 @@ export function GraficoBarras({ pontos, series, chave, marcadorNome, altura = 21
 }
 
 // ---------------- Mapa de ocupação: a grade da agenda (dias × horários) pintada pelo uso ----------------
-const RAMPA = ["#fff7ed", "#ffedd5", "#fed7aa", "#fdba74", "#fb923c", "#f97316", "#ea580c", "#c2410c", "#9a3412"];
+const RAMPA = [50, 100, 200, 300, 400, 500, 600, 700, 800].map((t) => `var(--marca-${t})`);
 const passoDe = (pct: number) => Math.min(RAMPA.length - 1, Math.floor((pct / 100) * RAMPA.length));
 const DIA_CURTO = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 

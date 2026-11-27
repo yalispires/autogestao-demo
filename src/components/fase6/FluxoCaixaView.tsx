@@ -11,7 +11,7 @@ import { useEscopoUnidade, useUsuarioAtual } from "@/components/fase3/shared";
 
 const IDS: CenarioId[] = ["conservador", "base", "otimista"];
 /** Paleta validada (validate_palette.js: passa em visão normal, daltonismo e contraste). O conservador também é tracejado. */
-const COR: Record<CenarioId, string> = { conservador: "#c2410c", base: "#2563eb", otimista: "#0d9488" };
+const COR: Record<CenarioId, string> = { conservador: "var(--marca-700)", base: "var(--apoio-600)", otimista: "#0d9488" };
 const HORIZONTES = [{ id: "7", label: "7 dias" }, { id: "30", label: "30 dias" }, { id: "60", label: "60 dias" }, { id: "90", label: "90 dias" }, { id: "p", label: "Até uma data" }] as const;
 const PER_REAL: { id: PeriodoId; label: string }[] = [{ id: "7d", label: "7 dias" }, { id: "mes", label: "Este mês" }, { id: "mes_anterior", label: "Mês anterior" }, { id: "90d", label: "90 dias" }, { id: "personalizado", label: "Personalizado" }];
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -104,7 +104,7 @@ export function FluxoCaixaView() {
           <div className="grid gap-3 sm:grid-cols-3">
             {IDS.map((c) => { const x = p.resultado[c]; return (
               <div key={c} className="rounded-2xl border border-slate-200 p-4" style={{ borderTop: `3px solid ${COR[c]}` }}>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{NOME_CENARIO[c]} · recebe {p.cenarios[c]}%</p>
+                <p className="text-[11px] font-semibold text-slate-500">{NOME_CENARIO[c]} · recebe {p.cenarios[c]}%</p>
                 <p className={`mt-1 text-2xl font-semibold tabular-nums ${x.saldoFinal < 0 ? "text-red-700" : "text-slate-900"}`}>{brl(x.saldoFinal)}</p>
                 <p className="text-xs text-slate-500">saldo em {dm(p.ate)}</p>
                 <p className="mt-2 text-xs text-slate-600">Entra {brl(x.entradas)} · sai {brl(x.saidas)}</p>

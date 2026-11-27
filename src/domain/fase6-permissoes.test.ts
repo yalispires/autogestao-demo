@@ -19,7 +19,7 @@ describe("permissões: padrões", () => {
     expect([cargoDe("F1"), cargoDe("F2"), cargoDe("F3")]).toEqual(["gestor", "gerente", "atendente"]);
     for (const p of PERMISSOES) {
       expect(temPermissao(seed, "F1", p.id)).toBe(true);
-      expect(temPermissao(seed, "F2", p.id)).toBe(!["conferir_envelopes", "folha", "retroativo"].includes(p.id)); // por padrão, só o gestor
+      expect(temPermissao(seed, "F2", p.id)).toBe(!["conferir_envelopes", "folha", "retroativo", "identidade_visual"].includes(p.id)); // por padrão, só o gestor
       expect(temPermissao(seed, "F3", p.id)).toBe(false);
       expect(temPermissao(seed, "F4", p.id)).toBe(false);
     }

@@ -405,6 +405,8 @@ export interface Regras {
   comissao?: ConfigComissao;
   /** Categorias que a empresa não vende hoje. Ausente = caminhão (C), ACC e simulador. */
   categoriasEmStandby?: string[];
+  /** Identidade visual por empresa (chave = identificador da empresa). Sem entrada, vale o padrão do AutoGestão. */
+  identidades?: Record<string, IdentidadeVisual>;
   /** Ajustes de dados antigos já feitos (para cada um rodar uma vez só). */
   migracoes?: string[];
   /** Tabela de preços das aulas e modelos de pacote. */
@@ -507,7 +509,7 @@ export interface Cadastro {
   velocidadeMediaKmH: number;         // para o tempo médio de viagem
   tiposBloqueio?: TipoBloqueio[];     // ausente = tipos padrão
   /** Dados da empresa para os relatórios impressos (logo no canto esquerdo). */
-  empresa?: { nome?: string; logo?: string };
+  empresa?: { /** identificador da empresa: a identidade visual é guardada por ele */ id?: string; nome?: string; logo?: string };
 }
 
 /** Ajuste sobre o padrão: o que foi concedido ou negado de forma explícita. */
@@ -516,3 +518,6 @@ export interface Permissoes {
   cargos: Record<string, AjustePermissao>;
   pessoas: Record<string, AjustePermissao & { /** Unidades que a pessoa pode consultar nas telas de indicadores, relatórios e financeiro. Vazio/ausente = todas. */ unidades?: string[] }>;
 }
+
+/** Só as duas cores são escolhidas; as variações são geradas (domain/identidade.ts). */
+export interface IdentidadeVisual { primaria: string; secundaria: string; atualizadaEm?: string; atualizadaPorId?: string }

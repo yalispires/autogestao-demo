@@ -11,24 +11,25 @@ export function PageHeader({ titulo, subtitulo, acoes }: { titulo: string; subti
   const slug = usePathname().split("/")[2] ?? "";
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3.5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Icone nome={iconeDe(slug)} className="h-5 w-5" /></span>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#c2410c] sm:text-[1.7rem]">{titulo}</h1>
-        {subtitulo && <p className="mt-0.5 max-w-2xl text-sm text-slate-500">{subtitulo}</p>}
-      </div>
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><Icone nome={iconeDe(slug)} className="h-[22px] w-[22px]" /></span>
+        <div className="min-w-0">
+          <h1 className="text-[1.6rem] font-bold leading-tight tracking-tight text-apoio-800 sm:text-[1.85rem]">{titulo}</h1>
+          {subtitulo && <p className="mt-0.5 max-w-2xl text-sm text-slate-600 text-pretty">{subtitulo}</p>}
+        </div>
       </div>
       {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
     </div>
   );
 }
 
+/** Cartão de conteúdo: branco sobre o fundo neutro. Dentro dele, separe com espaço e linha, não com outro cartão. */
 export function Card({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-6">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       {(title || action) && (
         <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">{title}</h2>
+          <h2 className="text-[1.125rem] font-semibold leading-snug text-apoio-800">{title}</h2>
           {action}
         </header>
       )}
@@ -39,20 +40,23 @@ export function Card({ title, children, action }: { title?: string; children: Re
 
 export function StatCard({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <p className="text-[13px] font-semibold text-slate-600">{label}</p>
       <p className="mt-1.5 text-[1.65rem] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{value}</p>
       {note && <p className="mt-1.5 text-xs text-slate-500">{note}</p>}
     </div>
   );
 }
 
+// situação sempre com o mesmo sentido: ok = verde, media = âmbar, alta = vermelho, info = azul (em andamento),
+// baixa = cinza (neutro/inativo), marca = escolhido ou próximo passo
 const tons = {
   alta: "bg-red-50 text-red-700 ring-red-200",
   media: "bg-amber-50 text-amber-800 ring-amber-200",
   baixa: "bg-slate-100 text-slate-600 ring-slate-200",
   ok: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  info: "bg-orange-50 text-orange-700 ring-orange-200",
+  info: "bg-sky-50 text-sky-800 ring-sky-200",
+  marca: "bg-orange-100 text-orange-800 ring-orange-200",
 } as const;
 
 export function Badge({ tom = "info", children }: { tom?: keyof typeof tons; children: ReactNode }) {
@@ -96,7 +100,7 @@ export function Chips<T extends string>({ options, value, onChange, label, small
           <button
             type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onChange(o.id)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 font-medium transition active:scale-[.97] ${small ? "py-1 text-xs" : "py-1.5 text-sm"} ${
-              o.id === value ? "border-transparent bg-orange-600 text-white" : "border-slate-200 bg-white text-slate-700 shadow-sm hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-700"
+              o.id === value ? "border-transparent bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-700 shadow-sm hover:border-orange-300 hover:bg-orange-50/60 hover:text-orange-700"
             }`}
           >
             {o.label}
@@ -127,7 +131,7 @@ export function Secao({ n, titulo, children }: { n?: number; titulo: string; chi
   return (
     <div className="space-y-2">
       <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-800">
-        {n && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-600 text-[11px] font-bold text-white shadow-sm">{n}</span>}
+        {n && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-700 text-[11px] font-bold text-white">{n}</span>}
         {titulo}
       </h3>
       {children}
@@ -178,12 +182,12 @@ export function Abas<T extends string>({ options, value, onChange, label }: {
   options: { id: T; label: ReactNode; icone?: string }[]; value: T; onChange: (v: T) => void; label?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-2xl bg-slate-200/50 p-1 ring-1 ring-slate-900/[0.04]">
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">
       {options.map((o) => (
         <button
           type="button" role="tab" key={o.id} aria-selected={o.id === value} onClick={() => onChange(o.id)}
-          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            o.id === value ? "bg-[#fff] text-orange-700 shadow-sm ring-1 ring-slate-900/[0.06]" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+          className={`inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+            o.id === value ? "bg-orange-100 text-orange-800 shadow-[inset_0_-3px_0_var(--marca-600)]" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           }`}
         >
           {o.icone && <Icone nome={o.icone} className="h-4 w-4" />}

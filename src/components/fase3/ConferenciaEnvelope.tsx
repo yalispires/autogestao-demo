@@ -71,7 +71,7 @@ export function ConferenciaEnvelope({ caixaId, dataInicial, diaFixo, onMsg }: { 
             return (
               <li key={e.id} className={`rounded-2xl border p-3 ${emCurso ? "border-orange-300 bg-orange-50/50" : "border-slate-200 bg-white"}`}>
                 <div className="flex items-center gap-3">
-                  <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${feito ? (dif === 0 ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : emCurso ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-600"}`}>{feito ? <Icone nome="check-circle" className="h-4 w-4" /> : i + 1}</span>
+                  <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${feito ? (dif === 0 ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : emCurso ? "bg-orange-700 text-white" : "bg-slate-200 text-slate-600"}`}>{feito ? <Icone nome="check-circle" className="h-4 w-4" /> : i + 1}</span>
                   <p className="flex-1 text-sm font-semibold text-slate-800">Conferir {e.titulo.toLowerCase()} <span className="font-normal text-slate-500">· deve ter {brl(e.esperado)}</span></p>
                   {feito && <span className={`text-sm tabular-nums ${dif === 0 ? "text-emerald-700" : "text-amber-700"}`}>{dif === 0 ? "bateu" : `${dif > 0 ? "+" : "−"} ${brl(Math.abs(dif))}`}</span>}
                 </div>
@@ -105,7 +105,7 @@ export function ConferenciaEnvelope({ caixaId, dataInicial, diaFixo, onMsg }: { 
           {comRecibo.length > 0 && (
             <li className={`rounded-2xl border p-3 ${passo === "recibos" ? "border-orange-300 bg-orange-50/50" : "border-slate-200 bg-white"}`}>
               <div className="flex items-center gap-3">
-                <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok.recibos ? (faltando.length === 0 ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : passo === "recibos" ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-600"}`}>{ok.recibos ? <Icone nome="check-circle" className="h-4 w-4" /> : 4}</span>
+                <span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok.recibos ? (faltando.length === 0 ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : passo === "recibos" ? "bg-orange-700 text-white" : "bg-slate-200 text-slate-600"}`}>{ok.recibos ? <Icone nome="check-circle" className="h-4 w-4" /> : 4}</span>
                 <p className="flex-1 text-sm font-semibold text-slate-800">Conferir os recibos das despesas</p>
                 {ok.recibos && <span className={`text-sm ${faltando.length === 0 ? "text-emerald-700" : "text-amber-700"}`}>{faltando.length === 0 ? "todos no envelope" : `${faltando.length} faltando`}</span>}
               </div>

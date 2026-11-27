@@ -15,7 +15,7 @@ function Numero({ rotulo, valor, nota, tom }: { rotulo: string; valor: string; n
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <p className="text-xs font-semibold text-slate-500">{rotulo}</p>
-      <p className={`mt-1 text-2xl font-bold tabular-nums ${tom === "alerta" ? "text-red-600" : "text-slate-900"}`}>{valor}</p>
+      <p className={`mt-1 text-2xl font-bold tabular-nums ${tom === "alerta" ? "text-red-700" : "text-slate-900"}`}>{valor}</p>
       {nota && <p className="mt-0.5 text-xs text-slate-500">{nota}</p>}
     </div>
   );
@@ -26,7 +26,7 @@ function Etapa({ nome, limite, alunos, onFicha }: { nome: string; limite: number
   const vis = tudo ? alunos : alunos.slice(0, 3);
   return (
     <section aria-label={nome} className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="flex items-baseline justify-between text-sm font-semibold text-slate-800"><span>{nome}</span><span className={`tabular-nums ${alunos.length ? "text-red-600" : "text-emerald-600"}`}>{alunos.length}</span></h3>
+      <h3 className="flex items-baseline justify-between text-sm font-semibold text-slate-800"><span>{nome}</span><span className={`tabular-nums ${alunos.length ? "text-red-700" : "text-emerald-700"}`}>{alunos.length}</span></h3>
       <p className="mb-2 text-xs text-slate-500">parado há mais de {limite} dias</p>
       {alunos.length === 0 ? <p className="text-sm text-emerald-700">Ninguém parado.</p> : (
         <ul className="divide-y divide-slate-100 text-sm">
@@ -116,7 +116,7 @@ export function PedagogicoView() {
           <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Aulas realizadas</dt><dd className="text-lg font-bold tabular-nums">{faltas.realizadas}</dd></div>
           <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Faltas do aluno</dt><dd className="text-lg font-bold tabular-nums">{faltas.faltas} <span className="text-sm font-medium text-slate-500">{pct(faltas.faltasPct)}</span></dd></div>
           <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Cancelamentos</dt><dd className="text-lg font-bold tabular-nums">{faltas.canceladas} <span className="text-sm font-medium text-slate-500">{pct(faltas.canceladasPct)}</span></dd></div>
-          <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Alunos com 2+ faltas</dt><dd className={`text-lg font-bold tabular-nums ${faltas.reincidentes.length ? "text-red-600" : ""}`}>{faltas.reincidentes.length}</dd></div>
+          <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Alunos com 2+ faltas</dt><dd className={`text-lg font-bold tabular-nums ${faltas.reincidentes.length ? "text-red-700" : ""}`}>{faltas.reincidentes.length}</dd></div>
         </dl>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div><h3 className="mb-1 text-sm font-semibold text-slate-800">Motivos dos cancelamentos</h3>

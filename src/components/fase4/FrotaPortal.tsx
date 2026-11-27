@@ -8,7 +8,7 @@ import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/componen
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 import { nomeCurto } from "./shared";
 
-const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
+const th = "px-2 py-2 text-left text-[11px] font-semibold text-slate-500";
 
 /** Gerência: tudo que os instrutores registraram de combustível, com consumo por veículo. */
 export function CombustivelGerencia() {
@@ -30,9 +30,9 @@ export function CombustivelGerencia() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Gasto</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{brl(gasto)}</p></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Litros</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{litros.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</p></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Consumo</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{media ? `${media.toFixed(1).replace(".", ",")} km/L` : "—"}</p><p className="text-[11px] text-slate-500">{veic ? "do veículo escolhido" : "escolha um veículo"}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold text-slate-500">Gasto</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{brl(gasto)}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold text-slate-500">Litros</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{litros.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold text-slate-500">Consumo</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{media ? `${media.toFixed(1).replace(".", ",")} km/L` : "—"}</p><p className="text-[11px] text-slate-500">{veic ? "do veículo escolhido" : "escolha um veículo"}</p></div>
       </div>
       <Chips small label="Veículo" value={veic} onChange={setVeic} options={[{ id: "", label: "Todos os veículos" }, ...veiculos.map((v) => ({ id: v.id, label: nomeCurto(v) }))]} />
       <Card title={`Abastecimentos (${lista.length})`}>

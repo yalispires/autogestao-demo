@@ -2,9 +2,9 @@
 import { Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, Card, Chips, PageHeader, Secao, Simulado, Abas } from "@/components/ui";
-import { adicionarCidade, adicionarFuncionario, adicionarLocal, adicionarTipoBloqueio, definirEmpresa, removerTipoBloqueio, tiposBloqueio, alternarUnidade, atualizarFuncionario, cidadesComUnidade, definirDistancia, definirVelocidade, removerCidade, removerLocal, todasCidades } from "@/domain/cadastro";
+import { IdentidadeVisual } from "@/components/identidade/IdentidadeVisual";
+import { adicionarCidade, adicionarFuncionario, adicionarLocal, adicionarTipoBloqueio, removerTipoBloqueio, tiposBloqueio, alternarUnidade, atualizarFuncionario, cidadesComUnidade, definirDistancia, definirVelocidade, removerCidade, removerLocal, todasCidades } from "@/domain/cadastro";
 import { distanciaKm, fmtDuracao, duracaoViagemMin } from "@/domain/frota";
-import { prepararLogo } from "@/lib/logo";
 import type { Cargo, Cidade, TipoBloqueio, TipoLocal } from "@/domain/types";
 import { Aviso, btn2Cls, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -25,7 +25,7 @@ export function CadastrosView() {
       {aba === "cidades" && <Cidades />}
       {aba === "equipe" && <Equipe />}
       {aba === "bloqueios" && <TiposBloqueio />}
-      {aba === "empresa" && <Empresa />}
+      {aba === "empresa" && <IdentidadeVisual />}
       {aba === "dados" && u.perfil === "gestor" && <Dados />}
     </div>
   );
@@ -52,12 +52,12 @@ function Locais() {
         <div className="space-y-3">
           {porCidade.map((g) => (
             <div key={g.c}>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{g.c}</p>
+              <p className="text-xs font-medium text-slate-500">{g.c}</p>
               <ul className="mt-1 divide-y divide-slate-100">
                 {g.itens.map((l) => (
                   <li key={l.id} className="flex items-center justify-between py-1.5 text-sm">
                     <span>{l.nome}</span>
-                    <button type="button" aria-label={`Remover ${l.nome}`} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => out(run((s) => removerLocal(s, l.id)), "Local removido.")}><Trash2 className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Remover ${l.nome}`} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700" onClick={() => out(run((s) => removerLocal(s, l.id)), "Local removido.")}><Trash2 className="h-4 w-4" /></button>
                   </li>
                 ))}
               </ul>
@@ -182,7 +182,7 @@ function Equipe() {
                       <div className="flex flex-wrap gap-2">
                         {todasCidades(state).map((c) => {
                           const on = (f.cidades ?? []).includes(c);
-                          return <button key={c} type="button" aria-pressed={on} className={`rounded-full border px-3 py-1 text-xs ${on ? "border-orange-600 bg-orange-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
+                          return <button key={c} type="button" aria-pressed={on} className={`rounded-full border px-3 py-1 text-xs ${on ? "border-orange-600 bg-orange-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
                             onClick={() => out(run((s) => atualizarFuncionario(s, f.id, { cidades: on ? (f.cidades ?? []).filter((x) => x !== c) : [...(f.cidades ?? []), c] }, eu.id)), "Cidades do instrutor atualizadas.")}>{c}</button>;
                         })}
                       </div>
@@ -275,8 +275,8 @@ function TiposBloqueio() {
         <ul className="divide-y divide-slate-100">
           {lista.map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <span><span className="font-medium uppercase text-red-600">{x.nome}</span> <span className="ml-2 text-xs text-slate-500">{ALCANCE.find((a) => a.id === x.alcance)?.label}</span></span>
-              <button type="button" aria-label={`Remover ${x.nome}`} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => out(run((s) => removerTipoBloqueio(s, x.id)), "Tipo removido. Os horários já bloqueados continuam como estão.")}><Trash2 className="h-4 w-4" /></button>
+              <span><span className="font-medium uppercase text-red-700">{x.nome}</span> <span className="ml-2 text-xs text-slate-500">{ALCANCE.find((a) => a.id === x.alcance)?.label}</span></span>
+              <button type="button" aria-label={`Remover ${x.nome}`} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700" onClick={() => out(run((s) => removerTipoBloqueio(s, x.id)), "Tipo removido. Os horários já bloqueados continuam como estão.")}><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}
           {lista.length === 0 && <li className="py-2 text-sm text-slate-500">Nenhum tipo cadastrado.</li>}
@@ -287,37 +287,3 @@ function TiposBloqueio() {
   );
 }
 
-/** Nome e logo da empresa: aparecem no cabeçalho dos relatórios impressos (logo à esquerda, nome do sistema à direita). */
-function Empresa() {
-  const { state, run } = useStore();
-  const u = useUsuarioAtual();
-  const { out, el } = useAviso();
-  const emp = state.cadastro.empresa ?? {};
-  const [nome, setNome] = useState(emp.nome ?? "");
-  const arq = useRef<HTMLInputElement>(null);
-  const escolher = async (file: File | undefined) => {
-    if (!file) return;
-    try { const logo = await prepararLogo(file); out(run((s) => definirEmpresa(s, { logo, usuarioId: u.id })), "Logo salva."); } catch (e) { out({ ok: false, erro: e instanceof Error ? e.message : "Não consegui usar essa imagem." }, ""); }
-    if (arq.current) arq.current.value = "";
-  };
-  return (
-    <div className="space-y-4">
-      {el}
-      <Card title="Dados da empresa">
-        <div className="space-y-4">
-          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Nome da empresa (aparece se não houver logo)</span><input className={inputCls} maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} onBlur={() => { if (nome.trim() !== (emp.nome ?? "")) out(run((s) => definirEmpresa(s, { nome, usuarioId: u.id })), "Nome salvo."); }} /></label>
-          <div>
-            <span className="mb-1 block text-xs font-medium text-slate-600">Logo (canto esquerdo dos relatórios impressos)</span>
-            <div className="flex flex-wrap items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- logo em base64 (data URL) */}
-              {emp.logo ? <img src={emp.logo} alt="Logo da empresa" className="max-h-20 max-w-[16rem] rounded-lg border border-slate-200 bg-white p-2" /> : <span className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-sm text-slate-500">Nenhuma logo</span>}
-              <input ref={arq} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void escolher(e.target.files?.[0])} />
-              <div className="flex gap-2"><button type="button" className={btnCls} onClick={() => arq.current?.click()}>{emp.logo ? "Trocar logo" : "Enviar logo"}</button>{emp.logo && <button type="button" className={btn2Cls} onClick={() => out(run((s) => definirEmpresa(s, { logo: null, usuarioId: u.id })), "Logo removida.")}>Remover</button>}</div>
-            </div>
-          </div>
-        </div>
-      </Card>
-      <Simulado>No relatório de exames, ao clicar em Imprimir abre uma nova guia com a logo no canto esquerdo e o nome do sistema no direito.</Simulado>
-    </div>
-  );
-}

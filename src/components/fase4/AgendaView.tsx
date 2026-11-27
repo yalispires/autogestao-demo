@@ -29,7 +29,7 @@ function Saldo({ alunoId }: { alunoId: string }) {
           {s.porCategoria.map((c) => (
             <div key={`${c.categoria}${c.cambio ?? ""}`} className={`rounded-xl border bg-white p-3 ${c.livres === 0 ? "border-amber-200" : "border-slate-200"}`}>
               <p className="text-xs font-medium text-slate-500">{ICONE_CATEGORIA[c.categoria] ?? ""} {rotuloModalidade(c.categoria, c.cambio)}</p>
-              <p className={`mt-0.5 text-2xl font-semibold ${c.livres === 0 ? "text-amber-600" : "text-emerald-600"}`}>{c.livres} <span className="text-sm font-normal text-slate-500">{c.livres === 1 ? "aula livre" : "aulas livres"}</span></p>
+              <p className={`mt-0.5 text-2xl font-semibold ${c.livres === 0 ? "text-amber-800" : "text-emerald-700"}`}>{c.livres} <span className="text-sm font-normal text-slate-500">{c.livres === 1 ? "aula livre" : "aulas livres"}</span></p>
               <p className="text-[11px] text-slate-500">de {c.contratadas} · {c.utilizadas} usadas · {c.bloqueadas} bloqueadas · {c.marcadas} marcadas</p>
             </div>
           ))}
@@ -162,7 +162,7 @@ function MarcacaoInteligente({ alunoId }: { alunoId: string }) {
     setMsg(r.ok ? { t: `${plano?.aulas.length ?? 0} aula(s) marcada(s) com ${escolhido?.nome}.`, ok: true } : { t: r.erro, ok: false });
   };
   const sel = `${inputCls} !py-1.5 text-sm`;
-  const rot = (t: string) => <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t}</span>;
+  const rot = (t: string) => <span className="mb-1 block text-[11px] font-semibold text-slate-500">{t}</span>;
 
   return (
     <div className="space-y-4">
@@ -181,7 +181,7 @@ function MarcacaoInteligente({ alunoId }: { alunoId: string }) {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2">{rot("Dias da semana")}
               <div className="flex flex-wrap gap-1.5">
-                {DIAS.map((d) => { const on = dias.includes(d.n); return <button key={d.n} type="button" aria-pressed={on} onClick={() => setDias(on ? dias.filter((x) => x !== d.n) : [...dias, d.n].sort())} className={`min-w-12 rounded-lg border px-2.5 py-1.5 text-sm font-medium ${on ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{d.l}</button>; })}
+                {DIAS.map((d) => { const on = dias.includes(d.n); return <button key={d.n} type="button" aria-pressed={on} onClick={() => setDias(on ? dias.filter((x) => x !== d.n) : [...dias, d.n].sort())} className={`min-w-12 rounded-lg border px-2.5 py-1.5 text-sm font-medium ${on ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{d.l}</button>; })}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -209,7 +209,7 @@ function MarcacaoInteligente({ alunoId }: { alunoId: string }) {
                     <button type="button" onClick={() => { setInstrEsc(r.id); setConfirmado(false); setMsg(null); }} className={`w-full rounded-xl border px-3 py-2 text-left ${ativo ? "border-orange-400 bg-orange-50/70" : "border-slate-200 hover:bg-slate-50"}`}>
                       <span className="flex items-center justify-between gap-2 text-sm">
                         <span className="font-medium text-slate-900">{r.nome}{r.aviso && <span className="ml-1.5 text-xs font-normal text-amber-700">outra cidade</span>}</span>
-                        <span className={`text-xs font-semibold tabular-nums ${r.pode >= qtdEf ? "text-emerald-700" : r.pode > 0 ? "text-amber-700" : "text-red-600"}`}>{r.pode >= qtdEf ? "pode todas" : r.pode > 0 ? `${r.pode} de ${qtdEf}` : "não pode"}</span>
+                        <span className={`text-xs font-semibold tabular-nums ${r.pode >= qtdEf ? "text-emerald-700" : r.pode > 0 ? "text-amber-700" : "text-red-700"}`}>{r.pode >= qtdEf ? "pode todas" : r.pode > 0 ? `${r.pode} de ${qtdEf}` : "não pode"}</span>
                       </span>
                       <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full rounded-full ${pct >= 1 ? "bg-emerald-500" : pct > 0 ? "bg-amber-400" : "bg-red-300"}`} style={{ width: `${Math.max(4, pct * 100)}%` }} /></span>
                       {r.pode === 0 && r.motivo && <span className="mt-1 block truncate text-[11px] text-slate-500" title={r.motivo}>{r.motivo}</span>}

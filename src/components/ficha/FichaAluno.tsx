@@ -1,4 +1,5 @@
 "use client";
+import { ResumoDaFicha } from "./ResumoDaFicha";
 import { matriculaEmAberto } from "@/domain/types";
 import { useEffect, useRef, useState } from "react";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -29,7 +30,7 @@ const ABAS: { id: Aba; label: string; icone: string }[] = [
   { id: "comprar", label: "Comprar serviços", icone: "shopping-bag" }, { id: "lancamentos", label: "Financeiro", icone: "receipt" }, { id: "financeiro", label: "Caixa do aluno", icone: "wallet" },
 ];
 const Campo = ({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) => (
-  <div><dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-200/80">{rotulo}</dt><dd className={`mt-0.5 text-sm font-semibold ${alerta ? "text-red-300" : "text-white"}`}>{valor}{alerta ? " (vencido)" : ""}</dd></div>
+  <div><dt className="text-[10px] font-semibold text-orange-200/80">{rotulo}</dt><dd className={`mt-0.5 text-sm font-semibold ${alerta ? "text-red-300" : "text-white"}`}>{valor}{alerta ? " (vencido)" : ""}</dd></div>
 );
 /** Guia aberta por cima da ficha (fecha com o X, com Esc ou clicando fora). */
 function PainelPorCima({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: React.ReactNode }) {
@@ -43,7 +44,7 @@ function PainelPorCima({ titulo, onFechar, children }: { titulo: string; onFecha
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-sm sm:p-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
       <div role="dialog" aria-modal="true" aria-label={titulo} className="w-full max-w-4xl overflow-hidden rounded-2xl bg-[#fff] shadow-2xl ring-1 ring-white/40">
-        <div className="flex items-center justify-between gap-3 bg-slate-900 px-5 py-3.5 text-white">
+        <div className="flex items-center justify-between gap-3 bg-apoio-800 px-5 py-3.5 text-white">
           <p className="flex items-center gap-2 text-sm font-semibold"><Icone nome="file-text" className="h-4 w-4 text-orange-300" /> {titulo}</p>
           <button type="button" className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/20" onClick={onFechar}><Icone nome="x" className="h-3.5 w-3.5" /> Fechar</button>
         </div>
@@ -97,9 +98,9 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
   return (
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-6" aria-label={`Ficha de ${aluno.nome}`}>
       {/* Cartão do aluno */}
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-5 text-white shadow-xl shadow-orange-950/20 sm:p-6">
+      <div className="relative overflow-hidden rounded-xl bg-apoio-800 p-4 text-white sm:p-5">
         <div className="relative flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-200/90"><Icone nome="graduation-cap" className="h-4 w-4" /> Cartão do aluno</p>
+          <p className="flex items-center gap-2 text-[11px] font-semibold text-orange-200/90"><Icone nome="graduation-cap" className="h-4 w-4" /> Cartão do aluno</p>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tom={matricula?.status === "ativa" ? "ok" : "baixa"}>{matricula ? (matricula.status === "ativa" ? "Matrícula ativa" : matricula.status === "aguardando_pagamento" ? "Matrícula aguardando pagamento" : matricula.status) : "Sem matrícula"}</Badge>
             <button type="button" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-orange-700 shadow-sm transition hover:bg-orange-100" onClick={() => setDocs(true)}><Icone nome="file-text" className="h-3.5 w-3.5" /> Documentos{(aluno.documentos?.length ?? 0) > 0 ? ` (${aluno.documentos!.length})` : ""}</button>
@@ -109,7 +110,7 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
 
         <div className="relative mt-4 flex gap-3.5 sm:gap-5">
           <div className="shrink-0">
-            <div className="relative h-28 w-[5.25rem] overflow-hidden rounded-2xl bg-white/10 ring-2 ring-white/30 sm:h-44 sm:w-[7.5rem]">
+            <div className="relative h-24 w-[4.5rem] overflow-hidden rounded-xl bg-white/10 ring-2 ring-white/30 sm:h-32 sm:w-24">
               {aluno.foto
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={aluno.foto} alt={`Foto de ${aluno.nome}`} className="h-full w-full object-cover" />
@@ -127,8 +128,8 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
             {aluno.nomeSocial && <p className="text-xs text-orange-100/80">Nome social: {aluno.nomeSocial}</p>}
             <div className="mt-2 inline-flex items-center gap-2.5 rounded-2xl bg-white/10 px-3 py-2 ring-1 ring-white/20 backdrop-blur sm:mt-3 sm:gap-3 sm:px-4 sm:py-2.5">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-orange-200/90">CPF</p>
-                <p className="whitespace-nowrap font-mono text-base font-bold tracking-normal sm:text-2xl sm:tracking-wider">{formatCpf(aluno.cpf)}</p>
+                <p className="text-[10px] font-semibold text-orange-200/90">CPF</p>
+                <p className="whitespace-nowrap font-mono text-base font-bold tracking-normal tabular-nums sm:text-lg sm:tracking-wide">{formatCpf(aluno.cpf)}</p>
               </div>
               <button type="button" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-orange-700 shadow-sm transition hover:bg-orange-100" onClick={copiar} aria-label="Copiar CPF"><Copy className="h-3.5 w-3.5" aria-hidden /><span className="hidden sm:inline">Copiar</span></button>
             </div>
@@ -156,6 +157,8 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
         </div>
       </div>
 
+      <ResumoDaFicha aluno={aluno} onIr={(a) => { setAba(a); setAcao(0); setAgendarEm(undefined); setComprar(undefined); }} />
+
       <Mais resumo="Andamento do processo"><EtapasAluno alunoId={aluno.id} compacto /></Mais>
 
       {(!fin.ok || !pratica.ok) && (
@@ -174,7 +177,7 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
           <select id="secao-ficha" className={`${inputCls} !rounded-2xl !py-3 font-semibold`} value={aba} onChange={(e) => { setAba(e.target.value as Aba); setAcao(0); }}>{ABAS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
         </div>
         <div className="hidden min-w-0 flex-1 md:block">
-        <Abas label="Seções da ficha" value={aba} onChange={(v) => { setAba(v); setAcao(0); setAgendarEm(undefined); setComprar(undefined); }} options={ABAS.map((x) => x.id === "lancamentos" ? { ...x, label: <span className={estadoLanc === "atraso" ? "text-red-600" : estadoLanc === "quitado" ? "text-emerald-600" : ""}>{x.label}</span> } : x)} />
+        <Abas label="Seções da ficha" value={aba} onChange={(v) => { setAba(v); setAcao(0); setAgendarEm(undefined); setComprar(undefined); }} options={ABAS.map((x) => x.id === "lancamentos" ? { ...x, label: <span className={estadoLanc === "atraso" ? "text-red-700" : estadoLanc === "quitado" ? "text-emerald-700" : ""}>{x.label}</span> } : x)} />
         </div>
         <a
           href={foneWhats ? `https://wa.me/55${foneWhats}` : undefined} target="_blank" rel="noreferrer"

@@ -234,7 +234,7 @@ export function FrotaView() {
                 : <button type="button" className={btn2Cls} onClick={() => escolherDestino(origem, vg.destino)}>Informar a distância até {vg.destino}</button>)}
 
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{ehProva ? "Horário da prova" : "Até quando o veículo fica lá"}</p>
+                <p className="text-xs font-semibold text-slate-500">{ehProva ? "Horário da prova" : "Até quando o veículo fica lá"}</p>
                 {ehProva ? (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Campo rotulo="Prova começa"><input type="time" className={inputCls} value={vg.ativIni} onChange={(e) => setVg({ ...vg, ativIni: e.target.value })} /></Campo>
@@ -368,8 +368,8 @@ function EditorGrade({ veiculoId, onSalvar }: { veiculoId: string; onSalvar: (r:
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de horário">
-        <button type="button" aria-pressed={modo === "intervalo"} onClick={() => setF({ ...f, intervaloMin: num.intervaloMin > 0 ? f.intervaloMin : "10" })} className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${modo === "intervalo" ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>Com intervalo (07:00, 08:00…)</button>
-        <button type="button" aria-pressed={modo === "corrido"} onClick={() => setF({ ...f, intervaloMin: "0" })} className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${modo === "corrido" ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>Corrido (07:00, 07:50, 08:40…)</button>
+        <button type="button" aria-pressed={modo === "intervalo"} onClick={() => setF({ ...f, intervaloMin: num.intervaloMin > 0 ? f.intervaloMin : "10" })} className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${modo === "intervalo" ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>Com intervalo (07:00, 08:00…)</button>
+        <button type="button" aria-pressed={modo === "corrido"} onClick={() => setF({ ...f, intervaloMin: "0" })} className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${modo === "corrido" ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>Corrido (07:00, 07:50, 08:40…)</button>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <label className="block">{rot("Primeira aula")}<input type="time" className={inputCls} value={f.horaInicio} onChange={(e) => setF({ ...f, horaInicio: e.target.value })} /></label>

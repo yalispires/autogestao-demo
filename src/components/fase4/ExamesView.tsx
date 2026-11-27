@@ -77,7 +77,7 @@ function Cadastro() {
     cadastrarCom({}, "Exame cadastrado.");
   };
   const modalImp = impedimentos && <ImpedimentosModal titulo={impedimentos.titulo} lista={impedimentos.lista} grupos={impedimentos.grupos} onFechar={() => setImpedimentos(null)} />;
-  const rot = (t: string, obrig = false) => <label className="mb-1 block text-xs font-medium text-slate-600">{t}{obrig && <span className="text-red-600"> *</span>}</label>;
+  const rot = (t: string, obrig = false) => <label className="mb-1 block text-xs font-medium text-slate-600">{t}{obrig && <span className="text-red-700"> *</span>}</label>;
   return (
     <div className="space-y-4">
       {modalImp}
@@ -113,10 +113,10 @@ function Cadastro() {
               <Card title="Exames contratados pelo aluno">
                 {contratados.length === 0 ? <p className="text-sm text-slate-500">Nenhum exame contratado.</p> : (
                   <table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="py-1 font-medium">Tipo</th><th className="font-medium">Categoria</th><th className="text-right font-medium">Disponível</th></tr></thead>
-                    <tbody>{contratados.map((l) => <tr key={`${l.vendaId}${l.servico}${l.categoria ?? ""}${l.cambio ?? ""}`} className="border-t border-slate-100"><td className="py-1.5">{l.servico === "exame_pratico" ? "Exame prático" : "Exame teórico"}</td><td>{l.categoria ? rotuloModalidade(l.categoria, l.cambio) : l.cambio ? rotuloCambio(l.cambio) : "—"}</td><td className={`text-right font-semibold tabular-nums ${l.disponivel > 0 ? "text-emerald-700" : "text-red-600"}`}>{l.disponivel}</td></tr>)}</tbody></table>
+                    <tbody>{contratados.map((l) => <tr key={`${l.vendaId}${l.servico}${l.categoria ?? ""}${l.cambio ?? ""}`} className="border-t border-slate-100"><td className="py-1.5">{l.servico === "exame_pratico" ? "Exame prático" : "Exame teórico"}</td><td>{l.categoria ? rotuloModalidade(l.categoria, l.cambio) : l.cambio ? rotuloCambio(l.cambio) : "—"}</td><td className={`text-right font-semibold tabular-nums ${l.disponivel > 0 ? "text-emerald-700" : "text-red-700"}`}>{l.disponivel}</td></tr>)}</tbody></table>
                 )}
               </Card>
-              {req && <Card title={`Conferência para o exame ${tipo === "teorico" ? "teórico" : "prático"}`}><Badge tom={req.ok ? "ok" : "media"}>{req.ok ? "tudo certo para marcar" : `${req.itens.filter((i) => !i.ok).length} pendência(s)`}</Badge><ul className="mt-2 space-y-1 text-sm">{req.itens.map((i) => <li key={i.rotulo}>{i.ok ? <Icone nome="check-circle" className="inline h-4 w-4 text-emerald-600" /> : <Icone nome="x-circle" className="inline h-4 w-4 text-red-500" />} {i.rotulo}{i.detalhe && !i.ok ? <span className="text-xs text-slate-500"> — {i.detalhe}</span> : null}</li>)}</ul></Card>}
+              {req && <Card title={`Conferência para o exame ${tipo === "teorico" ? "teórico" : "prático"}`}><Badge tom={req.ok ? "ok" : "media"}>{req.ok ? "tudo certo para marcar" : `${req.itens.filter((i) => !i.ok).length} pendência(s)`}</Badge><ul className="mt-2 space-y-1 text-sm">{req.itens.map((i) => <li key={i.rotulo}>{i.ok ? <Icone nome="check-circle" className="inline h-4 w-4 text-emerald-700" /> : <Icone nome="x-circle" className="inline h-4 w-4 text-red-500" />} {i.rotulo}{i.detalhe && !i.ok ? <span className="text-xs text-slate-500"> — {i.detalhe}</span> : null}</li>)}</ul></Card>}
             </div>
           </div>
           <Card title="Resultado de exames">
@@ -149,7 +149,7 @@ function Cadastro() {
 
 const ROTULO_RES: Record<string, string> = { marcado: "Agendado", aprovado: "Apto", reprovado: "Inapto", ausente: "Ausente" };
 const OPCOES_RES: ResultadoExame[] = ["marcado", "aprovado", "reprovado", "ausente"];
-const COR_RES: Record<string, string> = { marcado: "text-slate-700", aprovado: "font-semibold text-emerald-700", reprovado: "font-semibold text-red-600", ausente: "font-semibold text-amber-700" };
+const COR_RES: Record<string, string> = { marcado: "text-slate-700", aprovado: "font-semibold text-emerald-700", reprovado: "font-semibold text-red-700", ausente: "font-semibold text-amber-700" };
 
 type FiltroUI = { de: string; ate: string; tipo: TipoExame | ""; unidade: string; resultado: ResultadoExame | ""; avisado: "" | "sim" | "nao"; telefone: boolean; categoria: string; por: "" | "instrutor" | "veiculo"; instrutores: string[]; veiculos: string[] };
 const FILTRO_INICIAL: FiltroUI = { de: HOJE, ate: HOJE, tipo: "", unidade: "", resultado: "", avisado: "", telefone: true, categoria: "", por: "", instrutores: [], veiculos: [] };
@@ -161,7 +161,7 @@ function Marcar({ titulo, itens, marcados, onChange }: { titulo: string; itens: 
     <div className="sm:col-span-2 lg:col-span-4">
       <span className={lbl}>{titulo} <span className="font-normal text-slate-400">· nenhum marcado = todos</span></span>
       <div className="flex flex-wrap gap-1.5">
-        {itens.map((i) => { const on = marcados.includes(i.id); return <button key={i.id} type="button" aria-pressed={on} onClick={() => onChange(on ? marcados.filter((x) => x !== i.id) : [...marcados, i.id])} className={`rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{i.label}</button>; })}
+        {itens.map((i) => { const on = marcados.includes(i.id); return <button key={i.id} type="button" aria-pressed={on} onClick={() => onChange(on ? marcados.filter((x) => x !== i.id) : [...marcados, i.id])} className={`rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{i.label}</button>; })}
       </div>
     </div>
   );
@@ -226,7 +226,7 @@ function Resultados() {
       <Card title="Resultados a serem lançados">
         <div className="space-y-3">
           {campos}
-          <p className="text-xs text-slate-500">Alunos com <strong className="text-red-600">***</strong> na frente do nome têm parcela em atraso. O resultado libera a partir do dia e horário do exame.</p>
+          <p className="text-xs text-slate-500">Alunos com <strong className="text-red-700">***</strong> na frente do nome têm parcela em atraso. O resultado libera a partir do dia e horário do exame.</p>
         </div>
       </Card>
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
@@ -235,7 +235,7 @@ function Resultados() {
         {lista.length === 0 ? <p className="text-sm text-slate-500">Nenhum exame neste filtro.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
-              <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500"><th className="py-2 pr-2 font-semibold">Avisado</th><th className="pr-2 font-semibold">Data</th><th className="pr-2 font-semibold">Horário</th><th className="pr-2 font-semibold">Aluno</th><th className="pr-2 font-semibold">Processo</th><th className="font-semibold">Lançar resultado</th></tr></thead>
+              <thead><tr className="text-left text-xs text-slate-500"><th className="py-2 pr-2 font-semibold">Avisado</th><th className="pr-2 font-semibold">Data</th><th className="pr-2 font-semibold">Horário</th><th className="pr-2 font-semibold">Aluno</th><th className="pr-2 font-semibold">Processo</th><th className="font-semibold">Lançar resultado</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {lista.map((e) => {
                   const a = state.alunos.find((x) => x.id === e.alunoId);
@@ -245,7 +245,7 @@ function Resultados() {
                       <td className="py-2.5 pr-2"><input type="checkbox" className="h-4 w-4 accent-orange-600" aria-label="Aluno avisado" checked={!!e.avisado} onChange={(ev) => { const x = run((s) => marcarAvisado(s, e.id, ev.target.checked)); setMsg(x.ok ? { t: ev.target.checked ? "Aluno marcado como avisado." : "Aviso desmarcado.", ok: true } : { t: x.erro, ok: false }); }} /></td>
                       <td className="whitespace-nowrap pr-2 py-2.5">{data(e.data)}</td>
                       <td className="pr-2 py-2.5 tabular-nums">{e.hora}</td>
-                      <td className="pr-2 py-2.5"><span className="font-medium">{a && alunoComAtraso(state, a.id, HOJE) ? <span className="text-red-600">*** </span> : null}{a?.nome ?? "—"}</span><span className="block text-xs text-slate-500">{NOME_EXAME[e.tipo].replace("Exame ", "")} · {e.local} · {e.cidade}{e.novaTentativaPendente ? " · nova tentativa pendente" : ""}</span></td>
+                      <td className="pr-2 py-2.5"><span className="font-medium">{a && alunoComAtraso(state, a.id, HOJE) ? <span className="text-red-700">*** </span> : null}{a?.nome ?? "—"}</span><span className="block text-xs text-slate-500">{NOME_EXAME[e.tipo].replace("Exame ", "")} · {e.local} · {e.cidade}{e.novaTentativaPendente ? " · nova tentativa pendente" : ""}</span></td>
                       <td className="pr-2 py-2.5 tabular-nums">{e.protocolo || "—"}</td>
                       <td className="py-2.5">
                         <div className="flex flex-nowrap gap-x-4" role="radiogroup" aria-label={`Resultado de ${a?.nome ?? ""}`}>

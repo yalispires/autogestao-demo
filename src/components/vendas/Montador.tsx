@@ -15,7 +15,7 @@ import type { Cambio } from "@/domain/types";
 import { brl, parseBrl, toInput } from "@/lib/money";
 
 const rot = "mb-1 block text-xs font-medium text-slate-600";
-const opc = (on: boolean) => `min-h-10 rounded-xl border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-orange-600 ${on ? "border-transparent bg-orange-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-orange-300 hover:text-orange-800"}`;
+const opc = (on: boolean) => `min-h-10 rounded-xl border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-orange-600 ${on ? "border-transparent bg-orange-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-orange-300 hover:text-orange-800"}`;
 
 function Opcoes<T extends string | number>({ rotulo, valor, opcoes, onChange }: { rotulo: string; valor: T | undefined; opcoes: { id: T; nome: string }[]; onChange: (v: T) => void }) {
   return (

@@ -2,6 +2,8 @@
 import { useAbrirPendencia } from "@/components/navegacao";
 import { podeVer } from "@/domain/propostas";
 import { useState } from "react";
+import { Icone } from "@/components/Icone";
+import { acoesDoPerfil } from "@/lib/menu";
 import { BotaoEncaixe } from "./Encaixe";
 import { JanelaDoPainel } from "./JanelaDoPainel";
 import { Chips } from "@/components/ui";
@@ -97,6 +99,19 @@ export function DashAtendente() {
     <div className="space-y-6">
       <CabecalhoPainel titulo="Meu dia" saudacao={`${saudacao}, ${nome}`} contexto={`${unidade ? unidade.replace("Unidade ", "") : "Empresa"} · ${dia}${caixa ? ` · caixa com ${brl(gavetaDoCaixa(state, caixa.id))}` : ""}`} />
 
+      <section aria-label="Atalhos do dia">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+          {acoesDoPerfil("atendente").map((a, i) => (
+            <li key={a.id}>
+              <button type="button" onClick={() => irPara(a.slug, a.intencao)} className={`flex h-full min-h-14 w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${i === 0 ? "border-orange-700 bg-orange-700 text-white hover:bg-orange-800" : "border-slate-200 bg-white text-slate-800 hover:border-orange-400 hover:bg-orange-50"}`}>
+                <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${i === 0 ? "bg-white/15" : "bg-orange-100 text-orange-700"}`}><Icone nome={a.icone} className="h-[18px] w-[18px]" /></span>
+                <span className="leading-tight text-pretty">{a.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <Secao id="a-atividades" titulo="Minhas atividades" solta>
         <FaixaMetricas colunas="lg:grid-cols-3 xl:grid-cols-5">
           <Metrica rotulo="Retornos comerciais" cor="laranja" icone="users" valor={String(retornos)} nota={retornos ? "tarefas comerciais suas" : "nenhum agora"} onAbrir={abrirJanela("comercial")} rotuloAbrir="Ver a lista" />
@@ -106,6 +121,23 @@ export function DashAtendente() {
           <Metrica rotulo="Documentos pendentes" cor="violeta" icone="clipboard-check" valor={String(docs)} nota="contrato, exame toxicológico" onAbrir={abrirJanela("documentacao")} rotuloAbrir="Ver a lista" />
         </FaixaMetricas>
       </Secao>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Secao id="a-trabalho" titulo={`Minha lista de trabalho (${lista.length})`} className="scroll-mt-20 lg:col-span-3" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Abrir pendências</button>}>
+          <Superficie>
+            <div className="mb-2"><Chips small label="Mostrar" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: `${f.label} (${minhas.filter((p) => casa(f.id, p)).length})` }))} /></div>
+            <ListaCurta itens={lista} inicial={5} passo={8} vazio={filtro === "todas" ? "Nenhuma tarefa para você. Bom trabalho!" : "Nada nesta lista."} render={(p) => linhaTarefa(p)} />
+            <p className="mt-2 text-xs text-slate-500">Fazer o contato não quita a parcela nem fecha a venda: a tarefa só some quando o motivo é resolvido ou você marca “aguardando retorno”.</p>
+          </Superficie>
+        </Secao>
+        <Secao id="a-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<span className="flex items-center gap-2"><BotaoEncaixe unidade={unidade} /><button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button></span>}>
+          <Superficie>
+            <ListaCurta itens={agenda} inicial={5} vazio={<>Nenhuma aula ou exame para hoje. <button type="button" className="rounded font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda", "agenda:rapido")}>Agendar uma aula</button></>} render={(x) => (
+              <LinhaItem key={x.k} rotulo={`${x.tipo} às ${x.hora}, ${nomeAluno(x.aluno)}. Abrir a ficha`} onClick={() => abrirFicha(x.aluno)} aux={x.hora} principal={nomeAluno(x.aluno)} secundario={`${x.tipo} · ${x.det}`} />
+            )} />
+          </Superficie>
+        </Secao>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
         <Secao id="a-meta" titulo="Minha meta do mês" className="lg:col-span-2 xl:col-span-5"><Superficie><MinhaMeta funcionarioId={u.id} /></Superficie></Secao>
@@ -148,23 +180,6 @@ export function DashAtendente() {
       </div>
 
       <PainelPropostas perfil="atendente" />
-
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Secao id="a-trabalho" titulo={`Minha lista de trabalho (${lista.length})`} className="scroll-mt-20 lg:col-span-3" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Abrir pendências</button>}>
-          <Superficie>
-            <div className="mb-2"><Chips small label="Mostrar" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ id: f.id, label: `${f.label} (${minhas.filter((p) => casa(f.id, p)).length})` }))} /></div>
-            <ListaCurta itens={lista} inicial={5} passo={8} vazio={filtro === "todas" ? "Nenhuma tarefa para você. Bom trabalho!" : "Nada nesta lista."} render={(p) => linhaTarefa(p)} />
-            <p className="mt-2 text-xs text-slate-500">Fazer o contato não quita a parcela nem fecha a venda: a tarefa só some quando o motivo é resolvido ou você marca “aguardando retorno”.</p>
-          </Superficie>
-        </Secao>
-        <Secao id="a-agenda" titulo="Agenda de hoje" className="lg:col-span-2" acao={<span className="flex items-center gap-2"><BotaoEncaixe unidade={unidade} /><button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda")}>Abrir a agenda</button></span>}>
-          <Superficie>
-            <ListaCurta itens={agenda} inicial={5} vazio={<>Nenhuma aula ou exame para hoje. <button type="button" className="rounded font-medium text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("agenda", "agenda:rapido")}>Agendar uma aula</button></>} render={(x) => (
-              <LinhaItem key={x.k} rotulo={`${x.tipo} às ${x.hora}, ${nomeAluno(x.aluno)}. Abrir a ficha`} onClick={() => abrirFicha(x.aluno)} aux={x.hora} principal={nomeAluno(x.aluno)} secundario={`${x.tipo} · ${x.det}`} />
-            )} />
-          </Superficie>
-        </Secao>
-      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Secao id="a-cobrancas" titulo={`Cobranças (${cobrar.length})`} className="scroll-mt-20" acao={<button type="button" className="rounded underline-offset-4 hover:text-orange-700 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600" onClick={() => irPara("pendencias")}>Marcar como cobrado</button>}>

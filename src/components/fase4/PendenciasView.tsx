@@ -21,11 +21,11 @@ const ESPERAVEIS = ["cobranca", "contrato", "orc", "tox", "novatentativa"];
 const rotulo = "mb-1 block text-xs font-semibold text-slate-600";
 
 function Resumo({ icone, rot, valor, nota, tom, ativo, onClick }: { icone: string; rot: string; valor: number; nota: string; tom: "normal" | "alerta" | "ok"; ativo?: boolean; onClick?: () => void }) {
-  const cor = tom === "alerta" ? "bg-red-100 text-red-600" : tom === "ok" ? "bg-emerald-100 text-emerald-600" : "bg-orange-100 text-orange-600";
+  const cor = tom === "alerta" ? "bg-red-100 text-red-700" : tom === "ok" ? "bg-emerald-100 text-emerald-700" : "bg-orange-100 text-orange-600";
   return (
     <button type="button" onClick={onClick} aria-pressed={ativo} className={`flex items-center gap-3 rounded-2xl border bg-white/90 p-4 text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ativo ? "border-orange-400 ring-orange-300" : "border-white ring-slate-900/[0.04]"}`}>
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${cor}`}><Icone nome={icone} className="h-5 w-5" /></span>
-      <span className="min-w-0"><span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">{rot}</span><span className="block text-2xl font-bold leading-tight tabular-nums text-slate-900">{valor}</span><span className="block truncate text-xs text-slate-500">{nota}</span></span>
+      <span className="min-w-0"><span className="block truncate text-[11px] font-semibold text-slate-500">{rot}</span><span className="block text-2xl font-bold leading-tight tabular-nums text-slate-900">{valor}</span><span className="block truncate text-xs text-slate-500">{nota}</span></span>
     </button>
   );
 }
@@ -67,8 +67,8 @@ export function PendenciasView() {
   const busca = { q, setQ, modo: p.modo, achados: lista.length, total: filtradas.length, restam: 0, mais: () => undefined };
   const ordenar = (l: Pendencia[]) => [...l].sort((a, b) => ORDEM[a.prioridade] - ORDEM[b.prioridade] || a.prazo.localeCompare(b.prazo));
   const grupos = [
-    { id: "venc", titulo: "Vencidas", itens: ordenar(lista.filter((x) => x.prazo < HOJE)), cor: "text-red-600" },
-    { id: "hoje", titulo: "Para hoje", itens: ordenar(lista.filter((x) => x.prazo === HOJE)), cor: "text-amber-600" },
+    { id: "venc", titulo: "Vencidas", itens: ordenar(lista.filter((x) => x.prazo < HOJE)), cor: "text-red-700" },
+    { id: "hoje", titulo: "Para hoje", itens: ordenar(lista.filter((x) => x.prazo === HOJE)), cor: "text-amber-800" },
     { id: "prox", titulo: "Próximos dias", itens: ordenar(lista.filter((x) => x.prazo > HOJE)), cor: "text-slate-500" },
   ];
   const cont = (pr: PrioridadePend) => escopoLista.filter((x) => x.prioridade === pr).length;
@@ -101,12 +101,12 @@ export function PendenciasView() {
               {a && <button type="button" className="font-medium text-orange-700 hover:underline" onClick={() => abrirFicha(a.id)}>{a.nome} · {a.codigo}</button>}
               <span>{x.unidade.replace("Unidade ", "")}</span>
               <span>responsável: <strong className="text-slate-700">{nomeInstrutor(state, x.responsavelId)}</strong></span>
-              <span className={vencida ? "font-semibold text-red-600" : x.prazo === HOJE ? "font-semibold text-amber-600" : ""}>prazo {data(x.prazo)}</span>
+              <span className={vencida ? "font-semibold text-red-700" : x.prazo === HOJE ? "font-semibold text-amber-800" : ""}>prazo {data(x.prazo)}</span>
             </p>
             {x.descricao && <p className="mt-1 text-xs text-slate-600">{x.descricao}</p>}
             {x.parcelas && (
               <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/60 text-xs">
-                {x.parcelas.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5"><span className="text-slate-700">{c.descricao} · venceu em {data(c.vencimento)}</span><span className="font-semibold tabular-nums text-red-600">{brl(c.valorCents)} · {c.diasAtraso} dia{c.diasAtraso === 1 ? "" : "s"} de atraso</span></li>)}
+                {x.parcelas.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5"><span className="text-slate-700">{c.descricao} · venceu em {data(c.vencimento)}</span><span className="font-semibold tabular-nums text-red-700">{brl(c.valorCents)} · {c.diasAtraso} dia{c.diasAtraso === 1 ? "" : "s"} de atraso</span></li>)}
               </ul>
             )}
           </div>
@@ -199,7 +199,7 @@ export function PendenciasView() {
       {mostrar && lista.length === 0 && <p className="rounded-2xl bg-emerald-50 px-4 py-6 text-center text-sm font-medium text-emerald-800">Nada pendente aqui. Bom trabalho!</p>}
       {grupos.filter((g) => g.itens.length > 0).map((g) => (
         <section key={g.id} aria-label={g.titulo}>
-          <h2 className={`mb-2 text-xs font-bold uppercase tracking-[0.14em] ${g.cor}`}>{g.titulo} ({g.itens.length})</h2>
+          <h2 className={`mb-2 text-xs font-bold ${g.cor}`}>{g.titulo} ({g.itens.length})</h2>
           <ul className="space-y-2.5">{g.itens.slice(0, porGrupo[g.id] ?? 50).map(linha)}</ul>
           {g.itens.length > (porGrupo[g.id] ?? 50) && <button type="button" className="mt-2 text-sm font-semibold text-orange-700 underline-offset-4 hover:underline" onClick={() => setPorGrupo({ ...porGrupo, [g.id]: (porGrupo[g.id] ?? 50) + 50 })}>Ver mais {Math.min(50, g.itens.length - (porGrupo[g.id] ?? 50))}</button>}
         </section>

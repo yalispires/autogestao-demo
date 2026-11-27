@@ -118,7 +118,7 @@ describe("cabeçalho do relatório e dados da empresa", () => {
   it("só gerente/gestor cadastram a empresa; a logo precisa ser imagem", () => {
     const s = must(definirEmpresa(seed, { nome: "CFC Teste", logo: "data:image/png;base64,iVBORw0KGgo=", usuarioId: "F1" }));
     expect(s.cadastro.empresa).toEqual({ nome: "CFC Teste", logo: "data:image/png;base64,iVBORw0KGgo=" });
-    expect(falha(definirEmpresa(seed, { nome: "X", usuarioId: "F3" }))).toMatch(/exige gerente/);
+    expect(falha(definirEmpresa(seed, { nome: "X", usuarioId: "F3" }))).toMatch(/gestor, ou quem ele autorizar/);
     expect(falha(definirEmpresa(seed, { logo: "http://x/y.png", usuarioId: "F1" }))).toMatch(/PNG, JPG ou WebP/);
     expect(must(definirEmpresa(s, { logo: null, usuarioId: "F1" })).cadastro.empresa?.logo).toBeUndefined();
     expect(must(definirEmpresa(s, { logo: null, usuarioId: "F1" })).cadastro.empresa?.nome).toBe("CFC Teste");

@@ -110,7 +110,7 @@ export function Ficha({ leadId, acaoInicial, orcInicial, onFechar, onRevisar, on
   return (
     <Gaveta titulo={`${lead.nome} · categoria ${lead.categoria}`} onFechar={onFechar} travada={!!acao || !!cancelando}>
       <header className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold text-[#c2410c]">{lead.nome}</h2><SeloEtapa e={o.etapa} /></div>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold text-apoio-800">{lead.nome}</h2><SeloEtapa e={o.etapa} /></div>
         <p className="text-sm text-slate-600">{o.proposta ? <><strong className="text-slate-900">{brl(o.totalCents)}</strong> · </> : null}Categoria {lead.categoria} · {lead.whatsapp}</p>
       </header>
       {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}

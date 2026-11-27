@@ -9,10 +9,13 @@ export function janelaImpressao(titulo: string, corpo: string) {
 }
 
 /** Abre o documento numa nova guia e já chama a impressão (como no sistema antigo). Devolve false se o navegador bloqueou a guia. */
+/** A linha do topo dos relatórios usa a cor da empresa que está na tela. */
+const comCorDaEmpresa = (html: string) => { const c = getComputedStyle(document.documentElement).getPropertyValue("--marca-600").trim(); return c ? html.replaceAll("#ea580c", c) : html; };
+
 export function abrirImpressao(html: string): boolean {
   const w = window.open("", "_blank");
   if (!w) return false;
-  w.document.write(html.replace("</body>", `<script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script></body>`));
+  w.document.write(comCorDaEmpresa(html).replace("</body>", `<script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script></body>`));
   w.document.close();
   return true;
 }

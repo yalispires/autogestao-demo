@@ -27,6 +27,8 @@ const COLUNAS: { id: ColunaId; nome: string; etapas: EtapaOp[]; destino: EtapaOp
   { id: "aprovada", nome: "Aprovados", etapas: ["aprovada"], destino: "aprovada" },
   { id: "ganha", nome: "Convertidos (30 dias)", etapas: ["ganha"], destino: "ganha" },
 ];
+// a cor acompanha o sentido: cinza chegou agora, azul em andamento, âmbar esperando, laranja negociando, verde ganho
+const COR_COLUNA: Record<string, string> = { novos: "bg-slate-400", aguardando_proposta: "bg-sky-600", aguardando_resposta: "bg-amber-500", negociacao: "bg-orange-600", aprovada: "bg-violet-600", ganha: "bg-emerald-600", encerradas: "bg-slate-400" };
 const ENCERRADAS = { id: "encerradas" as const, nome: "Perdidas, sem resposta e arquivadas", etapas: ["perdida", "sem_resposta", "arquivada"] as EtapaOp[], destino: "perdida" as EtapaOp };
 
 function NovoInteressado({ onPronto }: { onPronto: (leadId: string) => void }) {
@@ -150,6 +152,7 @@ export function Acompanhamento({ ops, recorte, onLimparRecorte, abrir, onFazerOr
             return (
               <section key={c.id} aria-label={`${c.nome}: ${l.length}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); mover(e.dataTransfer.getData("text/plain"), c.destino); }}
                 className={`${etapaMovel === c.id ? "flex" : "hidden"} w-full shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-2.5 md:flex md:w-60`}>
+                <span aria-hidden className={`mb-2 block h-1.5 rounded-full ${COR_COLUNA[c.id] ?? "bg-slate-400"}`} />
                 <h3 className="text-sm font-bold text-slate-900">{c.nome} <span className="font-semibold text-slate-500">({l.length})</span></h3>
                 <p className="mb-2 text-xs text-slate-600">{brl(l.reduce((a, o) => a + o.comercialCents, 0))}{atrasados ? <span className="font-semibold text-red-700"> · {atrasados} atrasado(s)</span> : null}</p>
                 <ul className="space-y-2">{l.slice(0, limite).map(cartao)}</ul>

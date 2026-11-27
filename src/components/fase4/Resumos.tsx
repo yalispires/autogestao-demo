@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Circle, CircleCheck, CircleDot, CircleMinus } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
 import { todasPendencias } from "@/domain/pendencias";
 import { etapasDoAluno, type EstadoEtapa } from "@/domain/processo";
@@ -33,7 +34,10 @@ export function PendenciasResumo({ max = 6 }: { max?: number }) {
   );
 }
 
-const ICON: Record<EstadoEtapa, string> = { feito: "✅", atual: "▶️", pendente: "⬜", nao_aplica: "➖" };
+const ICON: Record<EstadoEtapa, { I: typeof Circle; cls: string; nome: string }> = {
+  feito: { I: CircleCheck, cls: "text-emerald-700", nome: "concluída" }, atual: { I: CircleDot, cls: "text-orange-700", nome: "próximo passo" },
+  pendente: { I: Circle, cls: "text-slate-400", nome: "pendente" }, nao_aplica: { I: CircleMinus, cls: "text-slate-400", nome: "não se aplica" },
+};
 /** Etapas do processo do aluno, calculadas do que de fato aconteceu. */
 export function EtapasAluno({ alunoId, titulo = "Etapa do meu processo", compacto }: { alunoId: string; titulo?: string; compacto?: boolean }) {
   const { state } = useStore();
@@ -44,9 +48,9 @@ export function EtapasAluno({ alunoId, titulo = "Etapa do meu processo", compact
     <ol className={compacto ? "flex flex-wrap gap-x-4 gap-y-1 text-xs" : "space-y-2 text-sm"}>
       {etapas.map((e) => (
         <li key={e.id} className="flex items-center gap-1.5" title={e.detalhe}>
-          <span aria-hidden>{ICON[e.estado]}</span>
+          {(() => { const { I, cls, nome } = ICON[e.estado]; return <><I className={`${compacto ? "h-3.5 w-3.5" : "h-[18px] w-[18px]"} shrink-0 ${cls}`} aria-hidden /><span className="sr-only">{nome}: </span></>; })()}
           <span className={e.estado === "feito" || e.estado === "nao_aplica" ? "text-slate-500" : "font-medium"}>{e.nome}{e.detalhe && e.estado !== "nao_aplica" && !compacto ? <span className="text-xs font-normal text-slate-500"> — {e.detalhe}</span> : null}</span>
-          {e.estado === "atual" && <Badge>Próximo passo</Badge>}
+          {e.estado === "atual" && <Badge tom="marca">Próximo passo</Badge>}
         </li>
       ))}
     </ol>

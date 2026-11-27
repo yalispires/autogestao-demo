@@ -26,7 +26,7 @@ function useAlunoLogado(): Aluno | null {
   return state.alunos.find((a) => a.id === u.alunoId) ?? null;
 }
 const SemAluno = () => <Card><p className="text-sm text-slate-600">Nenhum aluno cadastrado ainda.</p></Card>;
-const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
+const th = "px-2 py-2 text-left text-[11px] font-semibold text-slate-500";
 
 function Atalho({ href, icone, titulo, texto }: { href: string; icone: string; titulo: string; texto: string }) {
   return (
@@ -53,11 +53,19 @@ export function AlunoProcesso() {
   const feitas = etapas.filter((e) => e.estado === "feito" || e.estado === "nao_aplica").length;
   const pct = etapas.length ? Math.round((feitas / etapas.length) * 100) : 0;
   const base = `/aluno`;
+  const proximo = etapas.find((e) => e.estado === "atual");
 
   return (
     <div className="space-y-5">
+      {proximo && (
+        <div role="note" className="rounded-xl border border-orange-300 bg-orange-100 px-4 py-3">
+          <p className="text-sm font-semibold text-orange-800">Seu próximo passo</p>
+          <p className="text-lg font-bold leading-snug text-slate-900">{proximo.nome}</p>
+          <p className="text-sm text-slate-700">Se tiver dúvida sobre como fazer, fale com a secretaria.</p>
+        </div>
+      )}
       <QuestionarioInteresse alunoId={aluno.id} usuarioId={aluno.id} doAluno />
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-5 text-white sm:p-6">
+      <div className="relative overflow-hidden rounded-2xl bg-apoio-800 p-5 text-white sm:p-6">
         <div className="relative flex items-center gap-4">
           <div className="h-20 w-16 shrink-0 overflow-hidden rounded-2xl bg-orange-600 ring-2 ring-white/30">
             {aluno.foto
@@ -66,7 +74,7 @@ export function AlunoProcesso() {
               : <span className="flex h-full w-full items-center justify-center text-xl font-bold">{aluno.nome.split(" ").slice(0, 2).map((p) => p[0]).join("")}</span>}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-200">Meu processo</p>
+            <p className="text-xs font-semibold text-orange-200">Meu processo</p>
             <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">{aluno.nome.split(" ")[0]}, seja bem-vindo(a)!</h1>
             <p className="text-sm text-orange-100/90">{matricula ? `Categoria ${matricula.categoria} · ${matricula.tipoProcesso}` : "Sem matrícula completa"}</p>
           </div>
@@ -78,9 +86,9 @@ export function AlunoProcesso() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Próxima aula</p>{proxAula ? <><p className="mt-1 text-lg font-bold">{diaLabel(proxAula.data)} · {proxAula.hora}</p><p className="text-xs text-slate-500">{state.funcionarios.find((f) => f.id === proxAula.instrutorId)?.nome} · {proxAula.cidade}</p></> : <p className="mt-1 text-sm text-slate-500">Nenhuma aula marcada.</p>}</div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Próximo exame</p>{proxExame ? <><p className="mt-1 text-lg font-bold">{data(proxExame.data)} · {proxExame.hora}</p><p className="text-xs text-slate-500">{NOME_EXAME[proxExame.tipo]} · {proxExame.local || proxExame.cidade}</p></> : <p className="mt-1 text-sm text-slate-500">Nenhum exame marcado.</p>}</div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pagamentos</p>{vencidas.length ? <><p className="mt-1 text-lg font-bold text-red-600">{vencidas.length} parcela(s) vencida(s)</p><p className="text-xs text-slate-500">Procure a secretaria para regularizar.</p></> : proxParcela ? <><p className="mt-1 text-lg font-bold">{brl(abertoRecebivel(proxParcela))}</p><p className="text-xs text-slate-500">vence em {data(proxParcela.vencimento)}</p></> : <p className="mt-1 text-sm font-semibold text-emerald-700">Em dia, nada a pagar.</p>}</div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]"><p className="text-[11px] font-semibold text-slate-500">Próxima aula</p>{proxAula ? <><p className="mt-1 text-lg font-bold">{diaLabel(proxAula.data)} · {proxAula.hora}</p><p className="text-xs text-slate-500">{state.funcionarios.find((f) => f.id === proxAula.instrutorId)?.nome} · {proxAula.cidade}</p></> : <p className="mt-1 text-sm text-slate-500">Nenhuma aula marcada.</p>}</div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]"><p className="text-[11px] font-semibold text-slate-500">Próximo exame</p>{proxExame ? <><p className="mt-1 text-lg font-bold">{data(proxExame.data)} · {proxExame.hora}</p><p className="text-xs text-slate-500">{NOME_EXAME[proxExame.tipo]} · {proxExame.local || proxExame.cidade}</p></> : <p className="mt-1 text-sm text-slate-500">Nenhum exame marcado.</p>}</div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04]"><p className="text-[11px] font-semibold text-slate-500">Pagamentos</p>{vencidas.length ? <><p className="mt-1 text-lg font-bold text-red-700">{vencidas.length} parcela(s) vencida(s)</p><p className="text-xs text-slate-500">Procure a secretaria para regularizar.</p></> : proxParcela ? <><p className="mt-1 text-lg font-bold">{brl(abertoRecebivel(proxParcela))}</p><p className="text-xs text-slate-500">vence em {data(proxParcela.vencimento)}</p></> : <p className="mt-1 text-sm font-semibold text-emerald-700">Em dia, nada a pagar.</p>}</div>
       </div>
 
       {contrato && contrato.assinatura !== "assinado" && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Seu contrato ainda não foi assinado. Fale com a secretaria.</p>}
@@ -231,9 +239,9 @@ export function AlunoFinanceiro() {
     <div className="space-y-4">
       <PageHeader titulo="Créditos e pagamentos" subtitulo="Suas parcelas e o que você contratou. Os pagamentos são feitos na autoescola." />
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Já pago</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{brl(pago)}</p></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Falta pagar</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{brl(aberto)}</p></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Vencido</p><p className={`text-lg font-bold tabular-nums sm:text-2xl ${vencido ? "text-red-600" : ""}`}>{brl(vencido)}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold text-slate-500">Já pago</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{brl(pago)}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold text-slate-500">Falta pagar</p><p className="text-lg font-bold tabular-nums sm:text-2xl">{brl(aberto)}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-4"><p className="text-[11px] font-semibold text-slate-500">Vencido</p><p className={`text-lg font-bold tabular-nums sm:text-2xl ${vencido ? "text-red-700" : ""}`}>{brl(vencido)}</p></div>
       </div>
       <Card title="Parcelas">
         {recs.length === 0 && <p className="text-sm text-slate-500">Nenhuma cobrança.</p>}

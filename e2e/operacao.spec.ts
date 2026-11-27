@@ -134,8 +134,8 @@ test("cadastros: cadastra um local de prova e a cidade nova", async ({ page }) =
 test("cadastros: define o nome da empresa (aparece nos relatórios)", async ({ page }) => {
   await abrir(page, "/gestor/cadastros");
   await page.getByRole("tab", { name: "Empresa" }).click();
-  await campo(page, "Nome da empresa").fill("Autoescola Modelo");
-  await campo(page, "Nome da empresa").blur(); // o nome é salvo ao sair do campo
+  await page.getByLabel("Nome comercial da empresa").fill("Autoescola Modelo");
+  await page.getByRole("button", { name: "Salvar personalização" }).click();
   await expect.poll(async () => (await estado(page)).cadastro.empresa?.nome).toBe("Autoescola Modelo");
 });
 

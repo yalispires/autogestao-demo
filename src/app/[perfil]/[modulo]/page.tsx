@@ -67,7 +67,7 @@ export default async function ModuloPage({ params }: PageProps<"/[perfil]/[modul
   if (perfil === "instrutor" && modulo in portalInstrutor) { const V = portalInstrutor[modulo as keyof typeof portalInstrutor]; return <V />; }
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight text-[#c2410c]">{item.label}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-apoio-800">{item.label}</h1>
       <Card>
         <p className="text-sm text-slate-600">
           Módulo planejado para a <strong>Fase {item.fase}</strong>. Ainda não implementado — apenas a estrutura de navegação existe.

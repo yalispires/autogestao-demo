@@ -7,7 +7,7 @@ const ICONES: Record<PerfilId, typeof Users> = { gestor: ShieldCheck, gerente: B
 export default function Home() {
   return (
     <div className="min-h-screen">
-      <section className="relative overflow-hidden bg-slate-900 px-5 pb-28 pt-12 text-white">
+      <section className="relative overflow-hidden bg-apoio-800 px-5 pb-28 pt-12 text-white">
         <div className="relative mx-auto max-w-4xl">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-600 text-base font-bold">AG</span>
@@ -19,7 +19,7 @@ export default function Home() {
       </section>
 
       <main className="relative z-10 mx-auto -mt-16 max-w-4xl px-5 pb-16">
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-orange-200">Entrar como</p>
+        <p className="mb-3 text-xs font-bold text-orange-200">Entrar como</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {Object.values(perfis).map((p) => {
             const I = ICONES[p.id];

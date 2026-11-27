@@ -16,7 +16,7 @@ export function ImpedimentosModal({ titulo, subtitulo, lista, grupos, onFechar }
         </div>
         <div className="max-h-[72vh] space-y-4 overflow-y-auto p-5">
           <ul className="space-y-2">{lista.map((m, i) => <li key={i} className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800"><X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{m}</span></li>)}</ul>
-          {grupos.length > 0 && <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Resolver com um clique</p>}
+          {grupos.length > 0 && <p className="text-xs font-semibold text-slate-500">Resolver com um clique</p>}
           {grupos.map((g) => (
             <div key={g.titulo} className="rounded-xl border border-slate-200 p-3">
               <p className="text-sm font-medium text-slate-800">{g.titulo}</p>

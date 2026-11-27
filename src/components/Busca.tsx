@@ -34,7 +34,7 @@ export function CampoBusca({ b, placeholder = "Pesquisar por nome, CPF ou ID", r
           maxLength={60} autoComplete="off" value={b.q} onChange={(e) => b.setQ(e.target.value)}
         />
       </div>
-      <p className={`text-xs ${b.modo === "busca" && b.achados === 0 ? "text-red-600" : "text-slate-500"}`} role="status">{msg}</p>
+      <p className={`text-xs ${b.modo === "busca" && b.achados === 0 ? "text-red-700" : "text-slate-500"}`} role="status">{msg}</p>
     </div>
   );
 }

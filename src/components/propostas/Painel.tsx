@@ -9,9 +9,9 @@ import { HOJE } from "@/domain/relogio";
 import { brl } from "@/lib/money";
 import { dmCurto, linkCls, nomeCurto, pct } from "./comum";
 
-const Numero = ({ t, v, nota, alerta, onClick }: { t: string; v: string; nota?: string; alerta?: boolean; onClick: () => void }) => (
-  <li><button type="button" onClick={onClick} aria-label={`${t}: ${v}${nota ? `, ${nota}` : ""}. Abrir na Central de Propostas`} className="flex h-full w-full flex-col rounded-lg bg-slate-50 px-3 py-2 text-left hover:ring-1 hover:ring-orange-400 focus-visible:outline-2 focus-visible:outline-orange-600">
-    <span className="text-xs text-slate-600">{t}</span><span className={`text-xl font-bold tabular-nums ${alerta ? "text-red-700" : "text-slate-900"}`}>{v}</span>{nota && <span className="text-[11px] text-slate-500">{nota}</span>}
+const Numero = ({ t, v, nota, alerta, destaque, onClick }: { t: string; v: string; nota?: string; alerta?: boolean; /** oportunidade à espera de ação */ destaque?: boolean; onClick: () => void }) => (
+  <li><button type="button" onClick={onClick} aria-label={`${t}: ${v}${nota ? `, ${nota}` : ""}. Abrir na Central de Propostas`} className={`flex h-full w-full flex-col rounded-lg px-3 py-2 text-left ${destaque ? "bg-orange-100" : "bg-slate-50"} hover:ring-1 hover:ring-orange-400 focus-visible:outline-2 focus-visible:outline-orange-600`}>
+    <span className="text-[13px] font-semibold text-slate-600">{t}</span><span className={`text-2xl font-bold tabular-nums ${alerta ? "text-red-700" : destaque ? "text-orange-800" : "text-slate-900"}`}>{v}</span>{nota && <span className="text-[11px] text-slate-500">{nota}</span>}
   </button></li>
 );
 
@@ -41,7 +41,7 @@ export function PainelPropostas({ perfil, unidade, periodo }: { perfil: "gestor"
           <Numero t="Retornos de hoje" v={String(de("hoje").length)} onClick={ir("hoje")} />
           <Numero t="Retornos atrasados" v={String(m.atrasadas.length)} alerta={m.atrasadas.length > 0} onClick={ir("atrasada")} />
           <Numero t="Aguardando resposta" v={String(m.abertas.filter((o) => o.etapa === "aguardando_resposta").length)} onClick={() => irPara("orcamentos", `orcamentos:etapa:aguardando_resposta:${unidade ?? ""}:${eu}`)} />
-          <Numero t="Aprovadas sem venda" v={String(m.aprovadas.length)} nota={brl(m.aprovadoSemVendaCents)} alerta={m.aprovadas.length > 0} onClick={ir("aprovada")} />
+          <Numero t="Aprovadas sem venda" v={String(m.aprovadas.length)} nota={brl(m.aprovadoSemVendaCents)} destaque={m.aprovadas.length > 0} onClick={ir("aprovada")} />
           <Numero t="Minhas vendas de propostas" v={String(minhas.length)} nota={brl(minhas.reduce((a, c) => a + c.valorCents, 0))} onClick={verRelatorios} />
           <Numero t="Minha conversão" v={pct(m.conversaoPct)} nota={`${m.convCoorte.length} de ${m.coorte.length} no mês`} onClick={verRelatorios} />
         </ul>
@@ -58,7 +58,7 @@ export function PainelPropostas({ perfil, unidade, periodo }: { perfil: "gestor"
     <Secao id="p-propostas" titulo={perfil === "gestor" ? "Propostas e oportunidades" : "Propostas da unidade"} sub={`Vendas e conversão em ${per.rotulo}; o restante é a posição de hoje`} acao={central}>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         <Numero t="Em aberto" v={String(m.abertas.length)} nota={`${brl(m.potencialCents)} em potencial`} onClick={verAbertas} />
-        <Numero t="Aprovadas sem venda" v={String(m.aprovadas.length)} nota={brl(m.aprovadoSemVendaCents)} alerta={m.aprovadas.length > 0} onClick={ir("aprovada")} />
+        <Numero t="Aprovadas sem venda" v={String(m.aprovadas.length)} nota={brl(m.aprovadoSemVendaCents)} destaque={m.aprovadas.length > 0} onClick={ir("aprovada")} />
         <Numero t="Retornos atrasados" v={String(m.atrasadas.length)} alerta={m.atrasadas.length > 0} onClick={ir("atrasada")} />
         {perfil === "gestor"
           ? <Numero t="Vendas de propostas" v={String(m.doPeriodo.length)} nota={brl(m.vendidoCents)} onClick={verRelatorios} />

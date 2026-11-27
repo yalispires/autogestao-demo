@@ -95,7 +95,7 @@ function Qualidade() {
       <Card>
         <div className="flex flex-wrap items-center gap-2">
           {([["", `Todas (${lista.length})`], ["alta", `Graves (${cont("alta")})`], ["media", `Atenção (${cont("media")})`], ["baixa", `Leves (${cont("baixa")})`]] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={grav === id} onClick={() => setGrav(id)} className={`rounded-full border px-3 py-1.5 text-sm font-medium ${grav === id ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{label}</button>
+            <button key={id} type="button" aria-pressed={grav === id} onClick={() => setGrav(id)} className={`rounded-full border px-3 py-1.5 text-sm font-medium ${grav === id ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{label}</button>
           ))}
         </div>
         <p className="mt-3 text-xs text-slate-500">Conferência automática dos registros. Nada é corrigido sozinho: cada item diz o que fazer. Enquanto houver itens graves, os relatórios podem mostrar números errados.</p>

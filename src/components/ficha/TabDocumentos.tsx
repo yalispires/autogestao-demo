@@ -92,7 +92,7 @@ export function TabDocumentos({ aluno }: { aluno: Aluno }) {
       <Card title={`Arquivos do aluno (${docs.length})`}>
         <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.06]">
           <table className="w-full min-w-[40rem] text-sm">
-            <thead className="bg-slate-50"><tr>{["Arquivo", "Tipo", "Enviado em", "Por", "Tamanho", ""].map((h, i) => <th key={i} className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{h}</th>)}</tr></thead>
+            <thead className="bg-slate-50"><tr>{["Arquivo", "Tipo", "Enviado em", "Por", "Tamanho", ""].map((h, i) => <th key={i} className="px-2 py-2 text-left text-[11px] font-semibold text-slate-500">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">
               {docs.length === 0 && <tr><td colSpan={6} className="px-2 py-6 text-center text-slate-400">Nenhum arquivo enviado.</td></tr>}
               {docs.map((d) => (
@@ -105,7 +105,7 @@ export function TabDocumentos({ aluno }: { aluno: Aluno }) {
                   <td className="px-2 py-2"><span className="flex flex-wrap justify-end gap-1">
                     <button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => void abrir(d.id, d.nome, false)}>Abrir</button>
                     <button className={`${btn2Cls} !px-2 !py-1 !text-xs`} onClick={() => void abrir(d.id, d.nome, true)}>Baixar</button>
-                    {u.gerencia && <button className="rounded-xl px-2 py-1 text-xs text-red-600 hover:bg-red-50" onClick={() => void remover(d.id, d.nome)}>Remover</button>}
+                    {u.gerencia && <button className="rounded-xl px-2 py-1 text-xs text-red-700 hover:bg-red-50" onClick={() => void remover(d.id, d.nome)}>Remover</button>}
                   </span></td>
                 </tr>
               ))}

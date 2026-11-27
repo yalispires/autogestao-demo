@@ -40,12 +40,13 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
   const todas = equipe ? todasPendencias(state, HOJE) : [];
   const minhas = perfil.id === "atendente" ? todas.filter((p) => p.responsavelId === usuarioId) : todas;
 
+  // menu claro: o laranja (a cor da empresa) marca onde a pessoa está
   const nav = (compacto: boolean) => (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Menu principal">
+    <nav className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4 pt-3" aria-label="Menu principal">
       {grupos.map((g) => (
         <div key={g.id}>
-          {g.titulo && !compacto && <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-300/60">{g.titulo}</p>}
-          {g.titulo && compacto && <div className="mx-3 mb-2 border-t border-white/10" />}
+          {g.titulo && !compacto && <p className="mb-1 px-3 text-xs font-semibold text-slate-500">{g.titulo}</p>}
+          {g.titulo && compacto && <div className="mx-3 mb-2 border-t border-slate-200" />}
           <ul className="space-y-0.5">
             {g.itens.map((n) => {
               const href = `/${perfil.id}/${n.slug}`;
@@ -55,12 +56,12 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
                 <li key={n.slug}>
                   <Link
                     href={href} onClick={() => { setGaveta(false); irCom(null, n.slug); }} title={compacto ? n.label : undefined} aria-current={ativo ? "page" : undefined}
-                    className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${ativo ? "bg-white/12 font-semibold text-white shadow-inner ring-1 ring-white/10" : breve ? "text-orange-300/40 hover:bg-white/5" : "text-orange-100/75 hover:bg-white/8 hover:text-white"} ${compacto ? "justify-center" : ""}`}
+                    className={`group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${ativo ? "bg-orange-100 font-semibold text-orange-800" : breve ? "text-slate-400 hover:bg-slate-100" : "font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"} ${compacto ? "justify-center" : ""}`}
                   >
-                    {ativo && <span aria-hidden className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-orange-400" />}
-                    <Icone nome={iconeDe(n.slug)} className={`h-[18px] w-[18px] shrink-0 ${ativo ? "text-orange-300" : ""}`} />
+                    {ativo && <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-orange-600" />}
+                    <Icone nome={iconeDe(n.slug)} className={`h-[19px] w-[19px] shrink-0 ${ativo ? "text-orange-700" : "text-slate-500 group-hover:text-apoio-800"}`} />
                     {!compacto && <span className="flex-1 truncate">{n.label}</span>}
-                    {!compacto && breve && <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-orange-200/70">em breve</span>}
+                    {!compacto && breve && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">em breve</span>}
                   </Link>
                 </li>
               );
@@ -71,21 +72,28 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
     </nav>
   );
 
+  // a logomarca e o nome são da empresa; o AutoGestão assina embaixo
+  const empresa = state.cadastro.empresa ?? {};
   const marca = (compacto: boolean) => (
-    <div className={`flex items-center gap-2.5 px-5 py-5 ${compacto ? "justify-center px-0" : ""}`}>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-600 text-sm font-bold text-white">AG</span>
-      {!compacto && <span className="text-lg font-bold tracking-tight text-white">Auto<span className="text-orange-300">Gestão</span></span>}
+    <div className={`flex h-[4.25rem] shrink-0 items-center gap-2.5 border-b border-slate-200 px-4 ${compacto ? "justify-center px-0" : ""}`}>
+      {empresa.logo
+        // eslint-disable-next-line @next/next/no-img-element -- logo em base64 (data URL)
+        ? <img src={empresa.logo} alt={compacto ? empresa.nome ?? "Logomarca da empresa" : ""} width={40} height={40} className="h-10 w-10 shrink-0 object-contain" />
+        : <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-700 text-sm font-bold text-white">AG</span>}
+      {!compacto && (empresa.nome
+        ? <span className="min-w-0"><span className="block truncate text-[15px] font-bold leading-tight text-apoio-800">{empresa.nome}</span><span className="block text-[11px] font-medium text-slate-500" translate="no">AutoGestão</span></span>
+        : <span className="text-lg font-bold tracking-tight text-apoio-800" translate="no">Auto<span className="text-orange-700">Gestão</span></span>)}
     </div>
   );
 
   const usuario = (compacto: boolean) => (
-    <div className={`border-t border-white/10 p-3 ${compacto ? "flex justify-center" : ""}`}>
-      <div className={`flex items-center gap-3 rounded-2xl bg-white/8 p-2.5 ring-1 ring-white/10 ${compacto ? "p-1.5" : ""}`}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-200 text-xs font-bold text-orange-950">{iniciais(nomeAtor ?? perfil.usuario)}</span>
+    <div className={`border-t border-slate-200 p-3 ${compacto ? "flex justify-center" : ""}`}>
+      <div className={`flex items-center gap-3 rounded-xl bg-slate-100 p-2.5 ${compacto ? "p-1.5" : ""}`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-apoio-800 text-xs font-bold text-white">{iniciais(nomeAtor ?? perfil.usuario)}</span>
         {!compacto && (
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{nomeAtor ?? perfil.usuario}</p>
-            <Link href="/" className="inline-flex items-center gap-1 text-xs text-orange-200/70 hover:text-white"><RefreshCw className="h-3 w-3" aria-hidden /> Trocar perfil · {perfil.nome}</Link>
+            <p className="truncate text-sm font-semibold text-slate-900">{nomeAtor ?? perfil.usuario}</p>
+            <Link href="/" className="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-orange-800"><RefreshCw className="h-3 w-3" aria-hidden /> Trocar perfil · {perfil.nome}</Link>
           </div>
         )}
       </div>
@@ -94,12 +102,13 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
 
   return (
     <div className="min-h-screen md:flex">
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-orange-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">Pular para o conteúdo</a>
       {/* Menu lateral (computador): fica recolhido e abre sozinho quando o mouse passa (ou ao navegar por teclado) */}
       <div className="hidden w-[4.5rem] shrink-0 md:block" aria-hidden />
       <aside
         onMouseEnter={() => setAberto(true)} onMouseLeave={() => setAberto(false)}
         onFocus={() => setAberto(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false); }}
-        className={`fixed left-0 top-0 z-40 hidden h-screen flex-col overflow-hidden bg-slate-900 transition-[width,box-shadow] duration-200 md:flex ${aberto ? "w-64 shadow-2xl shadow-black/40" : "w-[4.5rem]"}`}
+        className={`fixed left-0 top-0 z-40 hidden h-screen flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width,box-shadow] duration-200 md:flex ${aberto ? "w-64 shadow-xl shadow-slate-900/10" : "w-[4.5rem]"}`}
       >
         {marca(!aberto)}
         {nav(!aberto)}
@@ -110,8 +119,8 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
       {gaveta && (
         <div className="fixed inset-0 z-50 md:hidden">
           <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-slate-900/40" onClick={() => setGaveta(false)} />
-          <div className="relative flex h-full w-72 max-w-[85%] flex-col bg-slate-900 shadow-2xl">
-            <div className="flex items-center justify-between pr-3">{marca(false)}<button type="button" onClick={() => setGaveta(false)} aria-label="Fechar" className="rounded-lg p-2 text-orange-200 hover:bg-white/10"><X className="h-5 w-5" /></button></div>
+          <div className="relative flex h-full w-72 max-w-[85%] flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between pr-3">{marca(false)}<button type="button" onClick={() => setGaveta(false)} aria-label="Fechar" className="rounded-lg p-2.5 text-slate-600 hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
             {nav(false)}
             {usuario(false)}
           </div>
@@ -128,7 +137,7 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
               : <><strong>Não foi possível salvar neste navegador</strong> (espaço cheio ou bloqueado). O que for feito agora pode se perder: exporte um backup em Cadastros, Dados e backup.</>}
           </div>
         )}
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-900/[0.06] bg-white/70 px-4 py-3 backdrop-blur-xl md:px-8">
+        <header className="sticky top-0 z-30 flex min-h-[4.25rem] items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5 md:px-8">
           <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden" onClick={() => setGaveta(true)} aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
           <p className="hidden text-sm font-semibold text-slate-700 sm:block">{atual?.label ?? perfil.nome}</p>
           <div className="flex-1" />
@@ -154,11 +163,11 @@ export function AppShell({ perfil: perfilBase, children }: { perfil: Perfil; chi
           {equipe && (
             <Link href={`/${perfil.id}/pendencias`} onClick={() => irCom(null, "pendencias")} className="relative rounded-2xl border border-slate-200 bg-white/80 p-2.5 text-slate-600 shadow-sm transition hover:border-orange-300 hover:text-orange-700" aria-label={`Pendências: ${minhas.length}`} title="Pendências">
               <Bell className="h-5 w-5" aria-hidden />
-              {minhas.length > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">{minhas.length}</span>}
+              {minhas.length > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-semibold text-white">{minhas.length}</span>}
             </Link>
           )}
         </header>
-        <main className={`tema-cartoes mx-auto w-full flex-1 space-y-6 p-4 pb-32 md:pb-32 ${painel ? "max-w-[96rem] md:p-6" : "max-w-6xl md:p-8"}`}><Fragment key={`${pronto ? "dados" : "inicial"}:${path}:${navegacao}`}>{children}</Fragment></main>
+        <main id="conteudo" className={`mx-auto w-full flex-1 space-y-6 p-4 pb-32 md:pb-32 ${painel ? "max-w-[96rem] md:p-6" : "max-w-6xl md:p-8"}`}><Fragment key={`${pronto ? "dados" : "inicial"}:${path}:${navegacao}`}>{children}</Fragment></main>
         {perfil.id === "instrutor" && (
           <nav aria-label="Menu do instrutor" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur md:hidden">
             {perfil.nav.map((n) => {

@@ -241,6 +241,6 @@ export function Aviso({ msg, ok }: { msg: string; ok?: boolean }) {
   return (<><span ref={ancora} hidden />{msg && !visto.fechado && <Balao key={chave} texto={msg} ok={ok} onFechar={fechar} />}</>);
 }
 
-export const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400";
-export const btnCls = "inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 active:scale-[.98] disabled:opacity-40";
-export const btn2Cls = "inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-800 active:scale-[.98] disabled:opacity-50";
+export const inputCls = "w-full min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 disabled:bg-slate-100 disabled:text-slate-500";
+export const btnCls = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-orange-700 px-4 py-2 text-sm font-semibold text-white transition-[background-color,transform] hover:bg-orange-800 active:scale-[.98] disabled:bg-slate-200 disabled:text-slate-500 disabled:hover:bg-slate-200 disabled:active:scale-100";
+export const btn2Cls = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-[background-color,border-color,color,transform] hover:border-orange-400 hover:bg-orange-50 hover:text-orange-800 active:scale-[.98] disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:hover:border-slate-200 disabled:active:scale-100";

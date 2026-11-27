@@ -23,7 +23,7 @@ const COR: Record<Situacao, string> = {
   quitado: "bg-emerald-100/70", aguardando: "bg-[#f1fbd8]", atrasado: "bg-red-100/80", hoje: "bg-amber-100/80",
   avencer: "bg-white", renegociada: "bg-slate-50 text-slate-400",
 };
-const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-300";
+const th = "px-2 py-2 text-left text-[11px] font-semibold text-slate-300";
 
 /** Lançamentos do aluno: todas as cobranças, com cores por situação, totais e atalhos (cobrança, renegociação, contrato, concluir processo). */
 export function TabLancamentos({ aluno, destaque, onIr, onQuitar }: { aluno: Aluno; /** venda recém-registrada */ destaque?: string; onIr: (aba: "contratado" | "pratica") => void; onQuitar: (recebiveisIds: string[]) => void }) {
@@ -99,7 +99,7 @@ export function TabLancamentos({ aluno, destaque, onIr, onQuitar }: { aluno: Alu
           <p className="text-xs text-slate-600">As parcelas desta venda estão contornadas na lista abaixo.</p>
         </section>
       )}
-      <div className="overflow-hidden rounded-2xl bg-slate-800 shadow-lg ring-1 ring-slate-900/10">
+      <div className="overflow-hidden rounded-2xl bg-apoio-900 shadow-lg ring-1 ring-slate-900/10">
         <p className="px-4 py-2.5 text-center text-sm font-semibold text-white">Lançamentos do aluno</p>
         <div className="overflow-x-auto bg-white">
           <table className="w-full min-w-[56rem] text-sm">
@@ -123,7 +123,7 @@ export function TabLancamentos({ aluno, destaque, onIr, onQuitar }: { aluno: Alu
                       <td className="px-2 py-2 font-bold tabular-nums">{sit === "renegociada" ? "—" : brl(livre)}</td>
                       <td className="whitespace-nowrap px-2 py-2">{venda ? data(venda.criadaEm) : "—"}</td>
                       <td className="px-2 py-2 text-xs">{NOME_FORMA[r.meio]}{r.descricao.startsWith("Entrada") ? " · entrada" : ""}</td>
-                      <td className="whitespace-nowrap px-2 py-2 font-semibold">{data(r.vencimento)}{sit === "atrasado" && <span className="block text-[10px] font-bold uppercase text-red-600">atrasado</span>}{sit === "hoje" && <span className="block text-[10px] font-bold uppercase text-amber-700">vence hoje</span>}{sit === "renegociada" && <span className="block text-[10px] uppercase">renegociada</span>}{sit === "aguardando" && <span className="block text-[10px] font-bold uppercase text-lime-800">aguardando baixa</span>}</td>
+                      <td className="whitespace-nowrap px-2 py-2 font-semibold">{data(r.vencimento)}{sit === "atrasado" && <span className="block text-[10px] font-bold uppercase text-red-700">atrasado</span>}{sit === "hoje" && <span className="block text-[10px] font-bold uppercase text-amber-700">vence hoje</span>}{sit === "renegociada" && <span className="block text-[10px] uppercase">renegociada</span>}{sit === "aguardando" && <span className="block text-[10px] font-bold uppercase text-lime-800">aguardando baixa</span>}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-xs">{pagoEm ? data(pagoEm) : r.pagoCents > 0 ? "parcial" : "—"}</td>
                       <td className="px-2 py-2"><button type="button" className="text-xs font-medium text-orange-700 underline" onClick={() => setVer(ver === r.id ? null : r.id)}>Visualizar</button></td>
                       <td className="px-2 py-2 text-xs">{sit === "quitado"
@@ -152,9 +152,9 @@ export function TabLancamentos({ aluno, destaque, onIr, onQuitar }: { aluno: Alu
           </table>
         </div>
         <div className="grid grid-cols-1 gap-px bg-slate-600 text-xs font-bold text-white sm:grid-cols-3">
-          <p className="bg-slate-800 px-4 py-2.5">Total de parcelas ABERTAS: <span className="tabular-nums">{brl(abertas)}</span></p>
-          <p className="bg-slate-800 px-4 py-2.5">AGUARDANDO BAIXA: <span className="tabular-nums">{brl(aguardando)}</span></p>
-          <p className="bg-slate-800 px-4 py-2.5">Total de parcelas QUITADAS: <span className="tabular-nums">{brl(quitadas)}</span></p>
+          <p className="bg-apoio-900 px-4 py-2.5">Total de parcelas ABERTAS: <span className="tabular-nums">{brl(abertas)}</span></p>
+          <p className="bg-apoio-900 px-4 py-2.5">AGUARDANDO BAIXA: <span className="tabular-nums">{brl(aguardando)}</span></p>
+          <p className="bg-apoio-900 px-4 py-2.5">Total de parcelas QUITADAS: <span className="tabular-nums">{brl(quitadas)}</span></p>
         </div>
       </div>
 

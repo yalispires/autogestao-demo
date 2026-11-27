@@ -92,9 +92,9 @@ export function InstrutorInicio() {
   ];
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl bg-orange-600 px-5 py-4 text-white">
+      <div className="rounded-xl bg-orange-700 px-5 py-4 text-white">
         <h1 className="text-xl font-bold tracking-tight">{saud}, {eu?.nome.split(" ")[0]}!</h1>
-        <p className="text-sm text-orange-100">{dia === HOJE ? "Seu dia" : rotuloDia}{resumo ? `: ${resumo}` : ": nada marcado"}{feitos && itens.length ? ` · ${feitos} lançado${feitos > 1 ? "s" : ""}` : ""}</p>
+        <p className="text-sm text-white">{dia === HOJE ? "Seu dia" : rotuloDia}{resumo ? `: ${resumo}` : ": nada marcado"}{feitos && itens.length ? ` · ${feitos} lançado${feitos > 1 ? "s" : ""}` : ""}</p>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -206,7 +206,7 @@ export function InstrutorVeiculo() {
       {aba2 === "problema" && (
         <Card title="Avisar um problema">
           <div className="space-y-4">
-            <div><span className={rot}>O que é? *</span><div className="flex flex-wrap gap-2">{TIPOS_MANUTENCAO.map((t) => <button key={t.id} type="button" aria-pressed={pb.tipo === t.id} onClick={() => setPb({ ...pb, tipo: t.id })} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${pb.tipo === t.id ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{t.label}</button>)}</div></div>
+            <div><span className={rot}>O que é? *</span><div className="flex flex-wrap gap-2">{TIPOS_MANUTENCAO.map((t) => <button key={t.id} type="button" aria-pressed={pb.tipo === t.id} onClick={() => setPb({ ...pb, tipo: t.id })} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${pb.tipo === t.id ? "border-orange-500 bg-orange-700 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{t.label}</button>)}</div></div>
             <label className="block"><span className={rot}>Descreva o problema *</span><textarea className={`${inputCls} h-28 resize-none !text-base`} maxLength={300} value={pb.descricao} onChange={(e) => setPb({ ...pb, descricao: e.target.value })} /></label>
             <button className={`${btnG} w-full`} disabled={!vid || !pb.tipo || pb.descricao.trim().length < 5} onClick={avisar}>Enviar aviso</button>
           </div>

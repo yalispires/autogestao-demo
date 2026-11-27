@@ -67,7 +67,7 @@ export function CommandPalette({ perfil, aberto, onFechar }: { perfil: Perfil; a
             const cab = it.grupo !== ultimoGrupo; ultimoGrupo = it.grupo;
             return (
               <div key={it.id}>
-                {cab && <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{it.grupo}</p>}
+                {cab && <p className="px-3 pb-1 pt-3 text-[11px] font-semibold text-slate-400">{it.grupo}</p>}
                 <button type="button" onMouseEnter={() => setIdx(i)} onClick={it.executar} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${i === atual ? "bg-orange-50 text-orange-900" : "text-slate-700 hover:bg-slate-50"}`}>
                   <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${i === atual ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-500"}`}><Icone nome={it.icone} className="h-4 w-4" /></span>
                   <span className="flex-1 truncate font-medium">{it.titulo}</span>

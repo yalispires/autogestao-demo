@@ -1,3 +1,4 @@
+import { TemaDaEmpresa } from "@/components/TemaDaEmpresa";
 import { notFound } from "next/navigation";
 import { StoreProvider } from "@/components/fase2/store";
 import { AppShell } from "@/components/AppShell";
@@ -12,6 +13,7 @@ export default async function PerfilLayout({ children, params }: LayoutProps<"/[
   if (!isPerfil(perfil)) notFound();
   return (
     <StoreProvider>
+      <TemaDaEmpresa />
       <AppShell perfil={perfis[perfil]}>{children}</AppShell>
     </StoreProvider>
   );

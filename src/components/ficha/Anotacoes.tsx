@@ -7,7 +7,7 @@ import type { Aluno } from "@/domain/types";
 import { Aviso, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
 
-const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
+const th = "px-2 py-2 text-left text-[11px] font-semibold text-slate-500";
 
 /** Histórico com o aluno: anotações internas com data e quem anotou. */
 export function Anotacoes({ aluno, titulo = "Anotações" }: { aluno: Aluno; titulo?: string }) {

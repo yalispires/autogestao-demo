@@ -126,7 +126,7 @@ export function TabPratica({ aluno, abrirAgenda, modalidade }: { aluno: Aluno; a
                     {horariosDaGrade(state, veiculoId, "padrao").map((h) => {
                       const e = estadoSlot(state, veiculoId, dia, h);
                       const livre = e.tipo === "livre";
-                      return <button key={h} type="button" disabled={!livre} aria-pressed={h === hora} onClick={() => setHora(h)} title={livre ? "Livre" : e.tipo} className={`rounded-lg border px-2 py-1.5 text-xs font-medium ${!livre ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through" : h === hora ? "border-orange-600 bg-orange-600 text-white" : "border-slate-300 bg-white hover:border-orange-400"}`}>{h}</button>;
+                      return <button key={h} type="button" disabled={!livre} aria-pressed={h === hora} onClick={() => setHora(h)} title={livre ? "Livre" : e.tipo} className={`rounded-lg border px-2 py-1.5 text-xs font-medium ${!livre ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through" : h === hora ? "border-orange-600 bg-orange-700 text-white" : "border-slate-300 bg-white hover:border-orange-400"}`}>{h}</button>;
                     })}
                   </div>
                   <p className="text-xs text-slate-500">Riscado = veículo ocupado, em viagem ou fora da cidade.</p>
@@ -152,7 +152,7 @@ export function TabPratica({ aluno, abrirAgenda, modalidade }: { aluno: Aluno; a
           <div key={g.cat || "todas"} className="mb-3 overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.06]">
             {porCategoria && <p className="bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600">{rotuloCategoria(g.cat)}</p>}
             <table className="w-full min-w-[44rem] text-sm">
-              <thead className="bg-slate-50"><tr>{["Qtd", "Cat", "Sem", "Data", "Hora", "Instrutor", "Veículo", "Presença", "Desmarcar"].map((h) => <th key={h} className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{h}</th>)}</tr></thead>
+              <thead className="bg-slate-50"><tr>{["Qtd", "Cat", "Sem", "Data", "Hora", "Instrutor", "Veículo", "Presença", "Desmarcar"].map((h) => <th key={h} className="px-2 py-2 text-left text-[11px] font-semibold text-slate-500">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {g.itens.map(({ a, n, v }) => (
                   <tr key={a.id} className={a.status === "cancelada" ? "text-slate-400 line-through" : ""}>
@@ -238,7 +238,7 @@ export function TabExames({ aluno, abrirForm }: { aluno: Aluno; abrirForm: boole
         <Card title="Marcação oficial de exame">
           <div className="space-y-4">
             <Secao titulo="Qual exame?"><Chips label="Tipo" value={tipo} onChange={setTipo} options={TIPOS_FORM.map((t) => ({ id: t, label: NOME_EXAME[t].replace("Exame ", "") }))} /></Secao>
-            {pre && <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="mb-1 text-xs font-medium text-slate-600">Conferência de requisitos</p><ul className="space-y-0.5">{pre.itens.map((i) => <li key={i.rotulo}>{i.ok ? <Icone nome="check-circle" className="inline h-4 w-4 text-emerald-600" /> : <Icone nome="x-circle" className="inline h-4 w-4 text-red-500" />} {i.rotulo}</li>)}</ul></div>}
+            {pre && <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="mb-1 text-xs font-medium text-slate-600">Conferência de requisitos</p><ul className="space-y-0.5">{pre.itens.map((i) => <li key={i.rotulo}>{i.ok ? <Icone nome="check-circle" className="inline h-4 w-4 text-emerald-700" /> : <Icone nome="x-circle" className="inline h-4 w-4 text-red-500" />} {i.rotulo}</li>)}</ul></div>}
             <Secao titulo="Data e hora"><div className="flex flex-wrap items-center gap-2"><Chips small label="Data rápida" value={[7, 14, 21, 30].map((n) => addDays(HOJE, n)).find((d) => d === f.data) ?? null} onChange={(v) => setF({ ...f, data: v })} options={[7, 14, 21, 30].map((n) => ({ id: addDays(HOJE, n), label: `Em ${n} dias` }))} /><input type="date" className={`${inputCls} !w-40`} min={u.pode("retroativo") ? undefined : HOJE} aria-label="Data do exame" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /><input type="time" className={`${inputCls} !w-28`} aria-label="Horário do exame" value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} /></div></Secao>
             {tipo === "teorico" || tipo === "pratico"
               ? <Secao titulo="Local da prova"><CampoLocalProva tipo={tipo} cidade={f.cidade} value={f.local} onPick={(l, c) => setF({ ...f, local: l, cidade: c })} onText={(v) => setF({ ...f, local: v })} inputClass={inputCls} />{!f.cidade && <p className="mt-1 text-xs text-slate-500">Escolha um dos locais acima para definir a cidade.</p>}</Secao>
@@ -256,7 +256,7 @@ export function TabExames({ aluno, abrirForm }: { aluno: Aluno; abrirForm: boole
       <Card title={`Exame(s) (${exames.length})`}>
         <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.06]">
           <table className="w-full min-w-[52rem] text-sm">
-            <thead className="bg-slate-50"><tr>{["Descrição", "Data", "Hora", "Veículo", "Resultado", "Histórico", "Avisado", "Imprimir"].map((h) => <th key={h} className="px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{h}</th>)}</tr></thead>
+            <thead className="bg-slate-50"><tr>{["Descrição", "Data", "Hora", "Veículo", "Resultado", "Histórico", "Avisado", "Imprimir"].map((h) => <th key={h} className="px-2 py-2 text-left text-[11px] font-semibold text-slate-500">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">
               {exames.length === 0 && <tr><td colSpan={8} className="px-2 py-4 text-center text-slate-400">Nenhum exame marcado.</td></tr>}
               {exames.map((e) => (<Fragment key={e.id}>

@@ -2,8 +2,8 @@
 // Regras ficam aqui no domínio (não só na tela): na Fase 7 as mesmas funções passam a rodar no servidor.
 import type { Cargo, Resultado, State } from "./types";
 
-export type PermissaoId = "painel" | "relatorios" | "exportar_relatorios" | "fluxo_caixa" | "auditoria" | "confirmar_recebimentos" | "pagar_contas" | "retroativo" | "comercial" | "conferir_envelopes" | "metas" | "folha";
-export interface DefinicaoPermissao { id: PermissaoId; nome: string; descricao: string; grupo: "Consultar" | "Dinheiro" | "Agenda"; padrao: Cargo[] }
+export type PermissaoId = "painel" | "relatorios" | "exportar_relatorios" | "fluxo_caixa" | "auditoria" | "confirmar_recebimentos" | "pagar_contas" | "retroativo" | "comercial" | "conferir_envelopes" | "metas" | "folha" | "identidade_visual";
+export interface DefinicaoPermissao { id: PermissaoId; nome: string; descricao: string; grupo: "Consultar" | "Dinheiro" | "Agenda" | "Empresa"; padrao: Cargo[] }
 
 export const PERMISSOES: DefinicaoPermissao[] = [
   { id: "painel", grupo: "Consultar", nome: "Painel do gestor", descricao: "Ver os 12 indicadores e as listas por trás deles.", padrao: ["gestor", "gerente"] },
@@ -17,6 +17,7 @@ export const PERMISSOES: DefinicaoPermissao[] = [
   { id: "metas", grupo: "Consultar", nome: "Metas individuais", descricao: "Definir e acompanhar as metas das vendedoras e dos instrutores.", padrao: ["gestor", "gerente"] },
   { id: "conferir_envelopes", grupo: "Dinheiro", nome: "Conferir envelopes do caixa", descricao: "Abrir a conferência de envelopes e registrar o resultado. Por padrão, só o gestor.", padrao: ["gestor"] },
   { id: "folha", grupo: "Dinheiro", nome: "Salários e pagamento de funcionários", descricao: "Definir salários, ver o pagamento do mês e dar baixa. Por padrão, só o gestor.", padrao: ["gestor"] },
+  { id: "identidade_visual", grupo: "Empresa", nome: "Identidade visual da empresa", descricao: "Mudar logomarca, nome comercial e cores. Por padrão, só o gestor.", padrao: ["gestor"] },
   { id: "retroativo", grupo: "Agenda", nome: "Lançar em datas passadas", descricao: "Agendar e lançar com data que já passou: aulas, exames, viagens, contas a pagar, vencimentos, abastecimentos e contatos. Por padrão, só o gestor.", padrao: ["gestor"] },
 ];
 export const permissao = (id: string) => PERMISSOES.find((p) => p.id === id);

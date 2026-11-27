@@ -43,7 +43,7 @@ export function RelatorioDoDia({ caixaId }: { caixaId: string }) {
   const linha = (l: LinhaRecebida, extra?: string) => (
     <tr key={l.id}>
       <Td>{l.alunoNome}</Td><Td fraco>{l.estorno ? "estorno" : l.descricao}{extra ? ` · ${extra}` : ""}</Td>
-      <Td fim>{!l.confirmado && !l.estorno && <span className="mr-2 align-middle"><Badge tom="media">aguardando</Badge></span>}<span className={l.valorCents < 0 ? "text-red-600" : ""}>{brl(l.valorCents)}</span></Td>
+      <Td fim>{!l.confirmado && !l.estorno && <span className="mr-2 align-middle"><Badge tom="media">aguardando</Badge></span>}<span className={l.valorCents < 0 ? "text-red-700" : ""}>{brl(l.valorCents)}</span></Td>
     </tr>
   );
   const soma = (l: LinhaRecebida[]) => l.reduce((a, x) => a + x.valorCents, 0);
@@ -61,14 +61,14 @@ export function RelatorioDoDia({ caixaId }: { caixaId: string }) {
         </dl>
         <div className="space-y-4">
           <div className="space-y-5 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4">
-          <h2 className="flex items-baseline justify-between text-sm font-bold uppercase tracking-wide text-emerald-800"><span>Entradas</span><span className="tabular-nums">{brl(entradas)}</span></h2>
+          <h2 className="flex items-baseline justify-between text-sm font-bold text-emerald-800"><span>Entradas</span><span className="tabular-nums">{brl(entradas)}</span></h2>
           <Tabela titulo="Recebido em dinheiro" total={soma(r.dinheiro)} vazio={r.dinheiro.length === 0} colunas={["Aluno", "Referente a", "Valor"]}>{r.dinheiro.map((l) => linha(l))}</Tabela>
           <Tabela titulo="Recebido por Pix e transferência" total={soma(r.pix)} vazio={r.pix.length === 0} colunas={["Aluno", "Referente a", "Valor"]}>{r.pix.map((l) => linha(l, l.contaNome))}</Tabela>
           <Tabela titulo="Recebido no cartão (para conferir)" total={soma(r.cartao)} vazio={r.cartao.length === 0} colunas={["Aluno", "Referente a", "Valor"]}>{r.cartao.map((l) => linha(l, [l.detalhe, l.contaNome].filter(Boolean).join(" · ")))}</Tabela>
           {r.outros.length > 0 && <Tabela titulo="Boleto e outros" total={soma(r.outros)} vazio={false} colunas={["Aluno", "Referente a", "Valor"]}>{r.outros.map((l) => linha(l))}</Tabela>}
           </div>
           <section aria-label="Saídas do caixa" className="break-inside-avoid rounded-2xl border border-red-300 bg-red-50/70 p-4">
-            <h3 className="mb-2 flex items-baseline justify-between text-sm font-bold uppercase tracking-wide text-red-800"><span>Saídas do caixa</span><span className="tabular-nums">{brl(r.resumo.saidasCents)}</span></h3>
+            <h3 className="mb-2 flex items-baseline justify-between text-sm font-bold text-red-800"><span>Saídas do caixa</span><span className="tabular-nums">{brl(r.resumo.saidasCents)}</span></h3>
             {r.saidas.length === 0 ? <p className="py-1 text-sm text-slate-500">Nenhuma despesa hoje.</p> : r.saidas.map((g) => (
               <div key={g.grupo} className="mb-2">
                 <p className="flex justify-between text-xs font-semibold text-slate-500"><span>{g.grupo}</span><span className="tabular-nums">{brl(g.totalCents)}</span></p>

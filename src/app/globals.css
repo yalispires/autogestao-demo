@@ -1,28 +1,100 @@
 @import "tailwindcss";
 
+/*
+ * Design system do AutoGestão (docs/autogestao-design-system.md).
+ * Só dois conjuntos de cor mudam por empresa: --marca-* (primária) e --apoio-* (secundária). Os valores abaixo são o
+ * padrão do AutoGestão; a identidade da empresa os substitui em tempo de execução (components/TemaDaEmpresa.tsx).
+ * Todas as classes `orange-*` do Tailwind apontam para a marca e `apoio-*` para a cor institucional, então nenhuma tela
+ * precisa ser duplicada. Verde, vermelho e âmbar são de situação e nunca mudam.
+ */
 :root {
   color-scheme: light;
-  --fundo: #ffffff;
-  --tinta: #1c1917;
-  --marca: #ea580c;
+  --marca-50: #fff7ed; --marca-100: #fff1e6; --marca-200: #fed7aa; --marca-300: #fdba74; --marca-400: #fb923c; --marca-500: #f97316;
+  --marca-600: #ea580c; --marca-700: #c2410c; --marca-800: #9a3412; --marca-900: #7c2d12; --marca-950: #431407;
+  --apoio-50: #f1f5f9; --apoio-100: #e3eaf2; --apoio-200: #c5d3e3; --apoio-300: #98aec9; --apoio-400: #6585a8; --apoio-500: #46668a;
+  --apoio-600: #33516f; --apoio-700: #24425f; --apoio-800: #16324f; --apoio-900: #102a44; --apoio-950: #0a1b2e;
+
+  --fundo: #f5f6f8;
+  --superficie: #ffffff;
+  --superficie-2: #f0f3f7;
+  --borda: #e2e8f0;
+  --tinta: #1e293b;
+  --tinta-2: #556275;
+
+  /* séries dos gráficos: comercial na marca, comparação na cor institucional, o resto é cor de situação */
+  --serie-laranja: var(--marca-600);
+  --serie-azul: var(--apoio-600);
+  --serie-verde: #15803d;
+  --serie-ambar: #b45309;
+  --serie-violeta: #6d28d9;
+  --serie-ciano: #0e7490;
+  --serie-vermelho: #b91c1c;
+  --serie-cinza: #64748b;
 }
+
+@theme inline {
+  --color-orange-50: var(--marca-50);
+  --color-orange-100: var(--marca-100);
+  --color-orange-200: var(--marca-200);
+  --color-orange-300: var(--marca-300);
+  --color-orange-400: var(--marca-400);
+  --color-orange-500: var(--marca-500);
+  --color-orange-600: var(--marca-600);
+  --color-orange-700: var(--marca-700);
+  --color-orange-800: var(--marca-800);
+  --color-orange-900: var(--marca-900);
+  --color-orange-950: var(--marca-950);
+  --color-apoio-50: var(--apoio-50);
+  --color-apoio-100: var(--apoio-100);
+  --color-apoio-200: var(--apoio-200);
+  --color-apoio-300: var(--apoio-300);
+  --color-apoio-400: var(--apoio-400);
+  --color-apoio-500: var(--apoio-500);
+  --color-apoio-600: var(--apoio-600);
+  --color-apoio-700: var(--apoio-700);
+  --color-apoio-800: var(--apoio-800);
+  --color-apoio-900: var(--apoio-900);
+  --color-apoio-950: var(--apoio-950);
+}
+
+/* neutros: texto secundário um pouco mais escuro que o padrão, para passar de 4,5:1 também sobre o fundo cinza */
+@theme {
+  --color-slate-50: #f6f8fa;
+  --color-slate-100: #f0f3f7;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #626e84; /* ainda é o cinza mais claro para texto: 4,5:1 no branco e no fundo */
+  --color-slate-500: #556275;
+  --color-slate-600: #47546a;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #152238;
+}
+
 html { scroll-behavior: smooth; }
 body {
   background: var(--fundo);
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--tinta);
   -webkit-font-smoothing: antialiased;
+  accent-color: var(--marca-700);
+  caret-color: var(--marca-700);
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--marca-500) 18%, transparent);
 }
-::selection { background: rgba(249, 115, 22, 0.22); }
-:focus-visible { outline: 2px solid #ea580c; outline-offset: 2px; border-radius: 8px; }
+h1, h2, h3 { text-wrap: balance; }
+::selection { background: color-mix(in srgb, var(--marca-500) 24%, transparent); }
+:focus-visible { outline: 2px solid var(--marca-600); outline-offset: 2px; border-radius: 8px; }
 input, select, textarea { transition: border-color .15s, box-shadow .15s; }
-input:focus, select:focus, textarea:focus { outline: none; border-color: #f97316; box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--marca-600); box-shadow: 0 0 0 3px color-mix(in srgb, var(--marca-500) 22%, transparent); }
+button, a, label, select, input { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-/* números de tabelas alinhados em coluna */
+
+/* tabelas: números em coluna, cabeçalho em frase (sem caixa alta) e linha com destaque suave */
 td, th { font-variant-numeric: tabular-nums; }
+thead th { text-transform: none; letter-spacing: 0; font-size: .78rem; font-weight: 600; line-height: 1.25; }
 tbody tr { transition: background-color .12s; }
-tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
+tbody tr:hover { background-color: color-mix(in srgb, var(--marca-500) 5%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition-duration: .01ms !important; } }
 
@@ -32,46 +104,6 @@ tbody tr:hover { background-color: rgba(249, 115, 22, 0.05); }
 .anim-barra { transform-box: fill-box; transform-origin: 50% 100%; animation: crescer .5s cubic-bezier(.2, .7, .2, 1) both; }
 .anim-surgir { animation: surgir .45s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .anim-barra, .anim-surgir { animation: none !important; } }
-
-
-/* Conteúdo de todas as telas, em todos os perfis: página branca e cartões em off-white (pedido do dono), para combinar
-   com o laranja da marca. Redefinir as variáveis de cor aqui faz listas, filtros e gavetas acompanharem. Os cinzas
-   viram tons quentes e escuros para o texto continuar legível em cima do off-white. */
-.tema-cartoes {
-  --color-white: #e1d8c4;
-  --color-slate-50: #ece6d7;
-  --color-slate-100: #cbbfa5;
-  --color-slate-200: #cfc4ab;
-  --color-slate-300: #b3a588;
-  --color-slate-400: #655d4f;
-  --color-slate-500: #4d463a;
-  --color-slate-600: #3f392f;
-  --color-slate-700: #302b23;
-  --color-slate-800: #221e18;
-  --color-slate-900: #15120d;
-  --color-orange-50: #ede3cf;
-  --color-orange-700: #8f3305;
-  --color-emerald-700: #05603f;
-  --color-red-700: #9f1717;
-  --color-amber-700: #7a4100;
-  /* tons escuros: os valores coloridos são texto sobre o off-white */
-  --serie-laranja: #a83c06;
-  --serie-azul: #174ea6;
-  --serie-verde: #0a653a;
-  --serie-ambar: #7d4e00;
-  --serie-violeta: #5b24b5;
-  --serie-ciano: #075c72;
-  --serie-vermelho: #a3201a;
-  --serie-cinza: #4d463a;
-}
-.tema-cartoes .text-white { color: #fff; }
-/* blocos escuros (cartão do aluno, cabeçalhos) continuam no azul-marinho do menu */
-.tema-cartoes .bg-slate-900 { background-color: #0f172a; }
-.tema-cartoes .bg-slate-800 { background-color: #1e293b; }
-/* onde a pessoa digita ou escolhe continua branco, para se destacar dentro do cartão */
-.tema-cartoes input:not([type="checkbox"], [type="radio"], [type="range"], :disabled), .tema-cartoes select:not(:disabled), .tema-cartoes textarea:not(:disabled) { background-color: #fff; }
-/* no papel, tudo volta a ser branco */
-@media print { .tema-cartoes { --color-white: #fff; --color-slate-50: #f8fafc; --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0; } }
 
 /* Imprimir o relatório do dia: só a área do relatório aparece. */
 @media print {

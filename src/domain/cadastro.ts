@@ -1,4 +1,5 @@
 // Cadastros da empresa: cidades, distâncias, locais de prova e funcionários. Funções puras sobre o State.
+import { temPermissao } from "./permissoes";
 import { chaveDistancia } from "./frota";
 import { HOJE } from "./relogio";
 import { tiposBloqueioPadrao } from "./padroes";
@@ -174,7 +175,7 @@ export function removerTipoBloqueio(s: State, id: string): Resultado {
 const LOGO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 export function definirEmpresa(s: State, d: { nome?: string; logo?: string | null; usuarioId: string }): Resultado {
   const f = s.funcionarios.find((x) => x.id === d.usuarioId && x.ativo);
-  if (!f || (f.cargo !== "gestor" && f.cargo !== "gerente")) return erro("Alterar os dados da empresa exige gerente/gestor.");
+  if (!f || !temPermissao(s, f.id, "identidade_visual")) return erro("Só o gestor, ou quem ele autorizar, altera os dados e a identidade da empresa.");
   const nome = d.nome?.trim().slice(0, 60);
   if (d.logo && !LOGO_RE.test(d.logo)) return erro("A logo precisa ser uma imagem PNG, JPG ou WebP.");
   if (d.logo && d.logo.length > 400_000) return erro("A logo ficou grande demais; use uma imagem menor.");

@@ -120,13 +120,13 @@ export function EnviarForm({ lead, orc, feito }: { lead: Lead; orc: Orcamento; f
       <p className="text-sm text-slate-700">{orc.id}: <strong>{brl(c.total)}</strong>, válido até {dm(v.validade)}.</p>
       <ol className="space-y-3">
         <li className="flex flex-wrap items-center gap-2">
-          {orc.status === "rascunho" && <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-orange-600 text-xs font-bold text-white">1</span>}
+          {orc.status === "rascunho" && <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-orange-700 text-xs font-bold text-white">1</span>}
           <a className={btnCls} href={wa(lead.whatsapp, mensagem)} target="_blank" rel="noreferrer">Abrir WhatsApp</a>
           <button type="button" className={linkCls + " text-sm"} onClick={imprimir}>ou imprimir / salvar PDF</button>
         </li>
         {orc.status === "rascunho" && (
           <li className="flex flex-wrap items-center gap-2">
-            <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-orange-600 text-xs font-bold text-white">2</span>
+            <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-orange-700 text-xs font-bold text-white">2</span>
             <button type="button" className={btn2Cls} onClick={() => feito(run((s) => apresentarProposta(s, orc.id, { usuarioId: u.id, hoje: HOJE, confirmado: true })), "Proposta apresentada. O primeiro retorno já está agendado.")}>Já enviei ao cliente</button>
             <span className="text-xs text-slate-500">Marque depois de enviar: o sistema não confirma a entrega.</span>
           </li>

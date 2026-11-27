@@ -65,7 +65,7 @@ export function QuitarParcelas({ ids, onFechar, onVer }: { ids: string[]; onFech
 
   return (
     <section aria-label="Acertar parcelas marcadas" className="space-y-4 rounded-2xl border border-orange-300 bg-white p-4 shadow-sm sm:p-5">
-      <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">Acertar {itens.length} parcela(s) em aberto</p>
+      <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold text-slate-700">Acertar {itens.length} parcela(s) em aberto</p>
       <ul className="divide-y divide-slate-100 rounded-2xl bg-slate-50 px-4 text-sm">
         {itens.map((x) => <li key={x.r.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{x.r.descricao} · vence {data(x.r.vencimento)}{x.r.vencimento < HOJE && <strong className="ml-1 text-red-700">(atrasada)</strong>}</span><span className="font-medium tabular-nums">{brl(x.valor)}</span></li>)}
         <li className="flex justify-between gap-2 py-2 font-bold"><span>Total</span><span className="tabular-nums">{brl(total)}</span></li>

@@ -146,6 +146,7 @@ export function DashGestor() {
   const comprometido = pagar7 !== null && saldo !== null && saldo > 0 ? (pagar7 / saldo) * 100 : null;
   const kpi = (id: string, cor: Cor, icone: string, anel?: { pct: number | null; legenda: string }) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={abrir(id)} cor={cor} icone={icone} anel={anel} />;
 
+  const kpiC = (id: string, cor: Cor, icone: string, anel?: { pct: number | null; legenda: string }) => <MetricaDeIndicador compacto r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={abrir(id)} cor={cor} icone={icone} anel={anel} />;
   const nomeDe = (id: string) => state.funcionarios.find((x) => x.id === id)?.nome ?? "—";
   const alunoDe = (id: string) => state.alunos.find((a) => a.id === id);
   const verFicha = (id: string, aba?: string) => () => { setJanela(null); abrirFicha(id, aba); };
@@ -189,19 +190,6 @@ export function DashGestor() {
         <Secao id="g-unidades" titulo="Comparativo entre unidades" className="order-3 xl:col-span-3"><Comparativo per={p} unidades={unidades} /></Secao>
       </div>
 
-      <Secao id="g-estrategicos" titulo="Indicadores estratégicos" solta>
-        <FaixaMetricas colunas="lg:grid-cols-4">
-          {kpi("matriculas", "azul", "users")}
-          {kpi("conversao", "laranja", "users", { pct: valorPct("conversao"), legenda: "" })}
-          <Metrica rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => setJanela("ticket")} rotuloAbrir="Ver as vendas" />
-          {kpi("ocupacao_frota", "ciano", "calendar", { pct: valorPct("ocupacao_frota"), legenda: "dos horários usados" })}
-          {kpi("aprov_teorica", "violeta", "clipboard-check", { pct: valorPct("aprov_teorica"), legenda: "" })}
-          {kpi("aprov_pratica", "verde", "clipboard-check", { pct: valorPct("aprov_pratica"), legenda: "" })}
-          {kpi("parados", "ambar", "users")}
-          <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => setJanela("faltas")} rotuloAbrir="Ver as aulas" />
-        </FaixaMetricas>
-      </Secao>
-
       <PainelPropostas perfil="gestor" unidade={unidade || undefined} periodo={p} />
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
@@ -228,7 +216,7 @@ export function DashGestor() {
             </div>
           )}
         </Secao>
-        <Secao id="g-decisoes" titulo={`Depende de você${decisoes.length ? ` (${decisoes.length})` : ""}`} className="xl:col-span-4" acao={<button type="button" className={link} onClick={() => irPara("pendencias")}>Todas as pendências</button>}>
+        <Secao id="g-decisoes" titulo={`Depende de você${decisoes.length ? ` (${decisoes.length})` : ""}`} className={`xl:col-span-4 ${decisoes.length ? "!border-orange-300" : ""}`} acao={<button type="button" className={link} onClick={() => irPara("pendencias")}>Todas as pendências</button>}>
           <ListaCurta itens={decisoes} inicial={3} vazio="Nenhuma decisão esperando por você." render={(d) => (
             <LinhaItem key={d.id} rotulo={`${d.tipo}: ${d.titulo}`} onClick={() => irPara(d.destino.slug, d.destino.intencao)} principal={d.titulo} secundario={`${d.tipo} · ${d.unidade.replace("Unidade ", "")}${d.detalhe ? ` · ${d.detalhe}` : ""}`} direita={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${d.prioridade === "alta" ? "bg-red-50 text-red-700" : "bg-amber-100 text-amber-800"}`}>{d.prioridade === "alta" ? "urgente" : "atenção"}</span>} />
           )} />
@@ -244,6 +232,19 @@ export function DashGestor() {
           </ul>
         </Secao>
       </div>
+
+      <Secao id="g-estrategicos" titulo="Indicadores estratégicos" solta>
+        <FaixaMetricas colunas="lg:grid-cols-4">
+          {kpiC("matriculas", "azul", "users")}
+          {kpiC("conversao", "laranja", "users", { pct: valorPct("conversao"), legenda: "" })}
+          <Metrica compacto rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => setJanela("ticket")} rotuloAbrir="Ver as vendas" />
+          {kpiC("ocupacao_frota", "ciano", "calendar", { pct: valorPct("ocupacao_frota"), legenda: "dos horários usados" })}
+          {kpiC("aprov_teorica", "violeta", "clipboard-check", { pct: valorPct("aprov_teorica"), legenda: "" })}
+          {kpiC("aprov_pratica", "verde", "clipboard-check", { pct: valorPct("aprov_pratica"), legenda: "" })}
+          {kpiC("parados", "ambar", "users")}
+          <Metrica compacto rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => setJanela("faltas")} rotuloAbrir="Ver as aulas" />
+        </FaixaMetricas>
+      </Secao>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Secao id="g-meta" titulo="Meta comercial do mês"><Superficie><MetaComercial unidade={unidade || undefined} /></Superficie></Secao>
