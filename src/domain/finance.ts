@@ -83,6 +83,16 @@ export function gerarFinanceiro(s: State, v: Venda, opts: { primeiroVencDias?: n
   return withFin(st, { recebiveis: [...st.fin.recebiveis, ...novos], repasses, creditos });
 }
 
+/** A matrícula só fica ativa quando o pagamento é concluído: forma definida no Caixa do aluno e a entrada confirmada (com baixa). */
+export function ativarMatriculasPagas(s: State): State {
+  const prontas = new Set(s.matriculas.filter((m) => {
+    if (m.status !== "aguardando_pagamento") return false;
+    const v = s.vendas.find((x) => x.id === m.vendaId);
+    return !!v && !v.pagamentoPendente && recebidoDaVenda(s, v.id) >= (v.pagamento?.entradaCents ?? 0);
+  }).map((m) => m.id));
+  return prontas.size ? { ...s, matriculas: s.matriculas.map((m) => (prontas.has(m.id) ? { ...m, status: "ativa" as const } : m)) } : s;
+}
+
 /** Define COMO a compra será paga (entrada, parcelas, formas) e gera as cobranças. Só para compras com pagamento pendente. */
 export function definirPagamento(s: State, vendaId: string, pag: Pagamento): Resultado {
   const v = s.vendas.find((x) => x.id === vendaId);
@@ -93,7 +103,7 @@ export function definirPagamento(s: State, vendaId: string, pag: Pagamento): Res
   if (pag.entradaCents < total && (!Number.isInteger(pag.parcelas) || pag.parcelas < 1 || pag.parcelas > 36)) return erro("Informe o número de parcelas (1 a 36).");
   const v2: Venda = { ...v, pagamento: pag, pagamentoPendente: false };
   const st = { ...s, vendas: s.vendas.map((x) => (x.id === vendaId ? v2 : x)) };
-  return { ok: true, state: gerarFinanceiro(st, v2, { somenteRecebiveis: true }) };
+  return { ok: true, state: ativarMatriculasPagas(gerarFinanceiro(st, v2, { somenteRecebiveis: true })) };
 }
 
 /** Define o pagamento e, opcionalmente, já dá baixa da ENTRADA no caixa (dinheiro entra confirmado; Pix/cartão ficam aguardando confirmação, como em todo recebimento). */
@@ -144,8 +154,8 @@ export function registrarRecebimento(s: State, d: { recebivelId: string; valorCe
   const regra = confirmado ? undefined : meiosDe(s).baixa[cartao ? meioDoCartao(cartao) : "pix"];
   const auto = regra?.modo === "automatica" ? regra : undefined;
   const [st, mov] = novoMov(s, { ...(auto && auto.dias > 0 ? { baixaPrevista: addDays(d.hoje, auto.dias) } : {}), data: d.hoje, tipo: "entrada", valorCents: d.valorCents, unidade: r.unidade, contaDestinoId: d.contaId, categoria: "recebimento", descricao: `${r.descricao} — ${d.meio}${cartao ? ` (${cartao.modo === "debito" ? "débito" : cartao.parcelas > 1 ? `crédito ${cartao.parcelas}x` : "crédito à vista"})` : ""}`, usuarioId: d.usuarioId, ...(cartao ? { cartao } : {}), confirmado, meio: d.meio, recebivelId: r.id });
-  if (auto && auto.dias === 0) return ok(darBaixa(st, mov.id, d.usuarioId, true));
-  return ok(confirmado ? withFin(st, { recebiveis: st.fin.recebiveis.map((x) => x.id === r.id ? { ...x, pagoCents: x.pagoCents + d.valorCents } : x) }) : st);
+  if (auto && auto.dias === 0) return ok(ativarMatriculasPagas(darBaixa(st, mov.id, d.usuarioId, true)));
+  return ok(ativarMatriculasPagas(confirmado ? withFin(st, { recebiveis: st.fin.recebiveis.map((x) => x.id === r.id ? { ...x, pagoCents: x.pagoCents + d.valorCents } : x) }) : st));
 }
 
 export function confirmarMovimento(s: State, movId: string, usuarioId: string): Resultado {
@@ -157,7 +167,7 @@ export function confirmarMovimento(s: State, movId: string, usuarioId: string): 
   if (conta?.donoId !== usuarioId && !veUnidade(s, usuarioId, m.unidade)) return erro("Esse recebimento é de uma unidade que você não acompanha.");
   const alvo = s.fin.recebiveis.find((r) => r.id === m.recebivelId);
   if (alvo?.substituidoPor || alvo?.cancelado) return erro("Essa parcela foi renegociada ou cancelada. Marque este lançamento como \"Não caiu\" ou fale com a gerência.");
-  return ok(darBaixa(s, movId, usuarioId, false));
+  return ok(ativarMatriculasPagas(darBaixa(s, movId, usuarioId, false)));
 }
 
 /** Efetiva um recebimento pendente: entra no caixa, abate a parcela e lança acréscimo e taxa do cartão. */
@@ -185,7 +195,7 @@ export function aplicarBaixasAutomaticas(s: State, hoje: string): State {
     if (r?.substituidoPor || r?.cancelado) continue;
     st = darBaixa(st, m.id, m.usuarioId, true);
   }
-  return st;
+  return st === s ? s : ativarMatriculasPagas(st);
 }
 
 /** Quita várias parcelas do mesmo aluno de uma vez, com a mesma forma de pagamento. Ou entram todas, ou nenhuma. */

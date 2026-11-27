@@ -1,4 +1,5 @@
 "use client";
+import { matriculaEmAberto } from "@/domain/types";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { FichaAluno } from "@/components/ficha/FichaAluno";
@@ -22,7 +23,7 @@ export function AlunosView() {
           {b.achados === 0 && <p className="text-sm text-slate-500">Ninguém encontrado.</p>}
           <ul className="divide-y divide-slate-100 text-sm">
             {b.visiveis.map((a) => {
-              const m = state.matriculas.find((x) => x.alunoId === a.id && x.status === "ativa");
+              const m = state.matriculas.find((x) => x.alunoId === a.id && matriculaEmAberto(x));
               return (
                 <li key={a.id}>
                   <button className="flex w-full flex-wrap items-center justify-between gap-2 py-2.5 text-left hover:bg-slate-50" onClick={() => setSel(a.id)}>

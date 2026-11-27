@@ -104,7 +104,7 @@ export function MeiosPagamentoView() {
       </Card>
 
       <Card title="Boleto e promissória: limite de parcelas por tipo de compra">
-        <p className="text-xs text-slate-500">A entrada não conta no limite. Ex.: limite 1 na promissória com entrada obrigatória = entrada + 1x. Limite 0 = não aceita.</p>
+        <p className="text-xs text-slate-500">Boleto e promissória só são aceitos com algum pagamento agora (dinheiro, Pix ou cartão). Na entrada mínima, 0 = qualquer valor; 30 = pelo menos 30% do total. A entrada não conta no limite de parcelas. Limite 0 = não aceita.</p>
         <div className="divide-y divide-slate-100">
           {TIPOS_PARCELAMENTO.map((t) => {
             const r = d.parcelamento[t];
@@ -114,7 +114,7 @@ export function MeiosPagamentoView() {
                 <p className="w-48 text-sm font-medium">{t}</p>
                 <label className="block"><span className={lbl}>Boleto (máx. de parcelas)</span><input className={`${inputCls} !w-24 !py-1.5`} inputMode="numeric" aria-label={`Boleto, máximo de parcelas: ${t}`} value={r.maxBoleto} onChange={(e) => parc(t, { maxBoleto: so2(e.target.value) })} /></label>
                 <label className="block"><span className={lbl}>Promissória (máx.)</span><input className={`${inputCls} !w-24 !py-1.5`} inputMode="numeric" aria-label={`Promissória, máximo de parcelas: ${t}`} value={r.maxPromissoria} onChange={(e) => parc(t, { maxPromissoria: so2(e.target.value) })} /></label>
-                <label className="flex items-center gap-2 pb-2 text-sm text-slate-700"><input type="checkbox" className="h-4 w-4 accent-orange-600" checked={r.promissoriaExigeEntrada} onChange={(e) => parc(t, { promissoriaExigeEntrada: e.target.checked })} /> Promissória exige entrada</label>
+                <label className="block"><span className={lbl}>Entrada mínima (%)</span><input className={`${inputCls} !w-24 !py-1.5`} inputMode="numeric" aria-label={`Entrada mínima em porcentagem: ${t}`} value={r.entradaMinimaPct ?? 0} onChange={(e) => parc(t, { entradaMinimaPct: Math.min(100, Number(e.target.value.replace(/\D/g, "").slice(0, 3))) })} /></label>
               </fieldset>
             );
           })}

@@ -3,12 +3,13 @@
 import { temPermissao } from "./permissoes";
 import { precisaConferir, temCambio } from "./modalidades";
 import { barraDataPassada } from "./permissoes";
-import { HOJE } from "./relogio";
+import { HOJE, agoraTexto } from "./relogio";
 import { rotuloCategoria, rotuloModalidade } from "../lib/categorias";
 import { cambioDo, creditoServe } from "./cambio";
 import { addMin, diaSemana, hhmmDe, HORA_RE, minDoDia, ts, tsDe } from "../lib/tempo";
 import { addMonths, carteira, consumirCredito, contratoVencido, podeAgendar, recebidoDaVenda } from "./finance";
 import { dentroDaGrade, duracaoViagemMin, instrutorFora, instrutorOcupadoPorViagem, localizacaoVeiculo, motoristaEmViagem, veiculoNaCidade } from "./frota";
+import { matriculaEmAberto } from "./types";
 import { type Aula, type Cambio, type Cidade, type Exame, type Regras, type Resultado, type ServicoCredito, type State, type StatusAula, type TipoExame, type Veiculo, type Credito } from "./types";
 
 export const DURACAO_AULA_MIN = 50;
@@ -28,6 +29,12 @@ export function podeRetroativo(s: State, usuarioId: string, autorizadoPorId?: st
   return temPermissao(s, usuarioId, "retroativo") || !!(autorizadoPorId && temPermissao(s, autorizadoPorId, "retroativo"));
 }
 const MSG_RETRO = "Aula em data que já passou: só quem tem a permissão “Lançar em datas passadas” (o gestor, ou quem ele liberar).";
+/** Horário de hoje que já ficou para trás. Sem `agora` informado, vale o relógio, só quando `hoje` é mesmo o dia de hoje. */
+export function horarioPassou(data: string, hora: string, hoje: string, agora?: string): boolean {
+  const a = agora ?? (hoje === HOJE ? agoraTexto() : undefined);
+  return !!a && data === hoje && `${data} ${hora}` < a;
+}
+const MSG_HORA = "Esse horário de hoje já passou: só quem tem a permissão “Lançar em datas passadas” (o gestor, ou quem ele liberar).";
 const gerencia = (s: State, id: string) => { const f = s.funcionarios.find((x) => x.id === id && x.ativo); return !!f && (f.cargo === "gestor" || f.cargo === "gerente"); };
 
 /** Padrão: 50 min de aula + 10 de intervalo (07:00, 08:00...). Corrido: 50 em 50 (07:00, 07:50, 08:40...). */
@@ -48,10 +55,14 @@ const ativas = (s: State) => s.agenda.aulas.filter((a) => a.status !== "cancelad
 // ---------------- Regras do aluno ----------------
 export const teoricoAprovado = (s: State, alunoId: string) => s.agenda.exames.some((e) => e.alunoId === alunoId && e.tipo === "teorico" && e.status === "aprovado");
 const aprovado = (s: State, alunoId: string, tipo: TipoExame) => s.agenda.exames.some((e) => e.alunoId === alunoId && e.tipo === tipo && e.status === "aprovado");
-export const exigeTeoricoParaAula = (s: State, alunoId: string) => s.matriculas.some((m) => m.alunoId === alunoId && m.status === "ativa" && m.tipoProcesso === "Primeira habilitação");
+export const exigeTeoricoParaAula = (s: State, alunoId: string) => s.matriculas.some((m) => m.alunoId === alunoId && matriculaEmAberto(m) && m.tipoProcesso === "Primeira habilitação");
+/** Só tem processo esperando o pagamento: nada de aula ou exame até concluir. */
+export const aguardandoPagamento = (s: State, alunoId: string) => { const abertas = s.matriculas.filter((m) => m.alunoId === alunoId && matriculaEmAberto(m)); return abertas.length > 0 && abertas.every((m) => m.status === "aguardando_pagamento"); };
+const MSG_AGUARDANDO = "Matrícula aguardando pagamento: conclua no Caixa do aluno (ou dê a baixa da entrada) para marcar.";
 export const exigeExamesMedicos = exigeTeoricoParaAula;
 
 export function podeAgendarAula(s: State, alunoId: string): { ok: boolean; motivo?: string } {
+  if (aguardandoPagamento(s, alunoId)) return { ok: false, motivo: MSG_AGUARDANDO };
   if (s.config.exigirTeoricoParaAula !== false && exigeTeoricoParaAula(s, alunoId) && !teoricoAprovado(s, alunoId)) return { ok: false, motivo: "As aulas práticas só são liberadas após a aprovação no exame teórico." };
   return { ok: true };
 }
@@ -59,7 +70,7 @@ export function podeAgendarAula(s: State, alunoId: string): { ok: boolean; motiv
 /** Categorias cadastradas do aluno (AB = A e B) e as que ele tem aulas contratadas. null = nenhuma informação (sem restrição). */
 export function categoriasDoAluno(s: State, alunoId: string): string[] | null {
   const set = new Set<string>();
-  for (const m of s.matriculas.filter((x) => x.alunoId === alunoId && x.status === "ativa")) {
+  for (const m of s.matriculas.filter((x) => x.alunoId === alunoId && matriculaEmAberto(x))) {
     const c = m.categoria.toUpperCase();
     if (c === "AB") { set.add("A"); set.add("B"); } else set.add(c);
   }
@@ -116,6 +127,8 @@ export interface DadosAula {
   autorizadoPorId?: string;
   /** Troca só de instrutor: a aula já estava marcada. */
   jaMarcada?: boolean;
+  /** "AAAA-MM-DD HH:MM" de agora; sem ele vale o relógio. */
+  agora?: string;
 }
 
 /** Aviso para confirmar antes de marcar: o instrutor é de outra cidade ou estará em outra cidade (viagem). null = pode marcar direto. */
@@ -143,6 +156,7 @@ export function conferirAula(s: State, d: DadosAula): string[] {
   const m: string[] = [];
   const nome = ins.nome.split(" ")[0];
   if (d.data < d.hoje && !podeRetroativo(s, d.usuarioId, d.autorizadoPorId)) m.push("Data no passado: só quem tem a permissão “Lançar em datas passadas” (o gestor, ou quem ele liberar).");
+  if (!d.jaMarcada && horarioPassou(d.data, d.hora, d.hoje, d.agora) && !podeRetroativo(s, d.usuarioId, d.autorizadoPorId)) m.push(MSG_HORA);
   if (diaSemana(d.data) === 0 && !s.config.mostrarDomingo) m.push("Domingo não está habilitado na agenda (ajuste em Regras).");
   // ---- aluno
   const regra = podeAgendarAula(s, d.alunoId);
@@ -240,7 +254,7 @@ export function agendarAula(s: State, d: DadosAula): Resultado {
   if (!cr.ok) return cr;
   const [st, id] = nid(cr.state, "AU");
   const [vendaId, conversaoId] = (cr.id ?? "").split("|");
-  const aula: Aula = { ...(vendaId ? { credito: { vendaId, ...(conversaoId ? { conversaoId } : {}) } } : {}), id, alunoId: d.alunoId, instrutorId: d.instrutorId, veiculoId: v.id, cidade: localizacaoVeiculo(s, v.id, d.data, d.hora).cidade, data: d.data, hora: d.hora, duracaoMin: s.frota.grades.find((g) => g.veiculoId === v.id)!.duracaoMin, status: "agendada", criadaPorId: d.usuarioId, ...(d.data < d.hoje ? { retroativo: { porId: d.usuarioId, ...(d.autorizadoPorId ? { autorizadoPorId: d.autorizadoPorId } : {}) } } : {}) };
+  const aula: Aula = { ...(vendaId ? { credito: { vendaId, ...(conversaoId ? { conversaoId } : {}) } } : {}), id, alunoId: d.alunoId, instrutorId: d.instrutorId, veiculoId: v.id, cidade: localizacaoVeiculo(s, v.id, d.data, d.hora).cidade, data: d.data, hora: d.hora, duracaoMin: s.frota.grades.find((g) => g.veiculoId === v.id)!.duracaoMin, status: "agendada", criadaPorId: d.usuarioId, ...(d.data < d.hoje || (!d.jaMarcada && horarioPassou(d.data, d.hora, d.hoje, d.agora)) ? { retroativo: { porId: d.usuarioId, ...(d.autorizadoPorId ? { autorizadoPorId: d.autorizadoPorId } : {}) } } : {}) };
   return ok({ ...st, agenda: { ...st.agenda, aulas: [...st.agenda.aulas, aula] } }, id);
 }
 
@@ -474,7 +488,7 @@ export const NOME_EXAME: Record<TipoExame, string> = { medico: "Exame médico e 
 
 export interface DadosExame {
   alunoId: string; tipo: TipoExame; categoria?: string; data: string; hora: string; cidade: string; local: string;
-  veiculoId?: string; protocolo: string; hoje: string; usuarioId: string; instrutorId?: string;
+  veiculoId?: string; protocolo: string; hoje: string; usuarioId: string; instrutorId?: string; agora?: string;
 }
 
 /** Confere TODOS os impedimentos da marcação de exame (lista vazia = pode marcar). Não altera nada. */
@@ -484,6 +498,8 @@ export function conferirExame(s: State, d: DadosExame): string[] {
   const m: string[] = [];
   const passado = barraDataPassada(s, d.usuarioId, d.data, d.hoje);
   if (passado) m.push(passado);
+  else if (horarioPassou(d.data, d.hora, d.hoje, d.agora) && !podeRetroativo(s, d.usuarioId)) m.push(MSG_HORA);
+  if ((d.tipo === "teorico" || d.tipo === "pratico") && aguardandoPagamento(s, d.alunoId)) m.push(MSG_AGUARDANDO);
   if (!d.cidade.trim() || !d.local.trim()) m.push("Informe cidade e local do exame.");
   if (s.config.exigirProcessoNoExame && !d.protocolo.trim()) m.push("Informe o protocolo/nº do processo: a marcação oficial precisa estar registrada no sistema do Detran.");
   if (s.agenda.exames.some((e) => e.alunoId === d.alunoId && e.tipo === d.tipo && e.status === "marcado")) m.push("Já existe exame deste tipo marcado para o aluno.");
@@ -553,7 +569,7 @@ export function marcarExame(s: State, d: DadosExame): Resultado {
   const veEx = d.tipo === "pratico" ? s.frota.veiculos.find((x) => x.id === d.veiculoId) : undefined;
   if (serv) { const cr = consumirCredito(st, { alunoId: d.alunoId, servico: serv, ...(veEx ? { categoria: veEx.categoria, cambio: cambioDo(veEx) } : {}), qtd: 1, hoje: d.hoje, marcacaoOficial: true }); if (!cr.ok) return cr; st = cr.state; }
   const [st2, id] = nid(st, "EX");
-  const categoria = d.categoria ?? s.matriculas.find((m) => m.alunoId === d.alunoId && m.status === "ativa")?.categoria;
+  const categoria = d.categoria ?? s.matriculas.find((m) => m.alunoId === d.alunoId && matriculaEmAberto(m))?.categoria;
   const ex: Exame = { id, alunoId: d.alunoId, tipo: d.tipo, categoria, data: d.data, hora: d.hora, cidade: d.cidade.trim(), local: d.local.trim(), veiculoId: d.tipo === "pratico" ? d.veiculoId : undefined, protocolo: d.protocolo.trim(), status: "marcado", criadoPorId: d.usuarioId, ...(d.instrutorId && (d.tipo === "teorico" || d.tipo === "pratico") ? { instrutorId: d.instrutorId } : {}) };
   const alunos = d.tipo === "toxicologico" ? st2.alunos.map((a) => a.id === d.alunoId ? { ...a, toxicologicoColeta: d.data } : a) : st2.alunos; // coleta registrada na marcação
   const prelista = st2.prelista.map((p) => (p.alunoId === d.alunoId && p.tipo === d.tipo && p.status === "aguardando" ? { ...p, status: "marcado" as const } : p));
@@ -741,6 +757,7 @@ export function celulaGrade(s: State, d: { veiculoId: string; instrutorId: strin
   if (e.tipo === "viagem") return { tipo: "viagem" };
   if (e.tipo === "bloqueado") return { tipo: "bloqueado", motivo: e.motivo };
   if (e.tipo !== "livre") return { tipo: "bloqueado" };
+  if (!d.permitirPassado && horarioPassou(d.data, d.hora, d.hoje)) return { tipo: "passado" };
   const dur0 = s.frota.grades.find((x) => x.veiculoId === d.veiculoId)!.duracaoMin;
   if (d.alunoId) { // o aluno já tem aula neste horário em outro veículo
     const oc = ativas(s).find((a) => a.alunoId === d.alunoId && sobrepoe(a.data, a.hora, a.duracaoMin, d.data, d.hora, dur0));

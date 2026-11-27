@@ -1,4 +1,5 @@
 // Fluxo do aluno (cap. 9 do documento): etapas calculadas do que realmente aconteceu no sistema.
+import { matriculaEmAberto } from "./types";
 import { carteira, recebidoDaVenda } from "./finance";
 import { exigeExamesMedicos, teoricoAprovado } from "./agenda";
 import type { Resultado, State } from "./types";
@@ -7,7 +8,7 @@ export type EstadoEtapa = "feito" | "atual" | "pendente" | "nao_aplica";
 export interface Etapa { id: string; nome: string; estado: EstadoEtapa; detalhe?: string }
 
 export function etapasDoAluno(s: State, alunoId: string): Etapa[] {
-  const m = s.matriculas.find((x) => x.alunoId === alunoId && x.status === "ativa") ?? s.matriculas.filter((x) => x.alunoId === alunoId).at(-1);
+  const m = s.matriculas.find((x) => x.alunoId === alunoId && matriculaEmAberto(x)) ?? s.matriculas.filter((x) => x.alunoId === alunoId).at(-1);
   if (!m) return [];
   const venda = s.vendas.find((v) => v.id === m.vendaId);
   const ct = s.fin.contratos.find((c) => c.matriculaId === m.id);

@@ -1,4 +1,5 @@
 "use client";
+import { matriculaEmAberto } from "@/domain/types";
 import Link from "next/link";
 import { QuestionarioInteresse } from "@/components/dash/QuestionarioInteresse";
 import { useState } from "react";
@@ -41,7 +42,7 @@ export function AlunoProcesso() {
   const { state } = useStore();
   const aluno = useAlunoLogado();
   if (!aluno) return <SemAluno />;
-  const matricula = state.matriculas.find((m) => m.alunoId === aluno.id && m.status === "ativa") ?? state.matriculas.find((m) => m.alunoId === aluno.id);
+  const matricula = state.matriculas.find((m) => m.alunoId === aluno.id && matriculaEmAberto(m)) ?? state.matriculas.find((m) => m.alunoId === aluno.id);
   const contrato = state.fin.contratos.find((c) => c.alunoId === aluno.id);
   const proxAula = aulasDoAluno(state, aluno.id).find((a) => a.status === "agendada" && a.data >= HOJE);
   const proxExame = examesDoAluno(state, aluno.id).find((e) => e.status === "marcado" && e.data >= HOJE);

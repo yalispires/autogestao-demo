@@ -84,3 +84,14 @@ Verificação: 584 testes de regras, montagem e lint sem erros, 191 testes de na
 - Boleto passou a ser sempre cobrança futura (nome "Boleto 1/1", nunca recebe baixa na venda).
 
 Verificação: 590 testes de regras, tipos, lint e montagem sem erros, testes de navegador em três partes (novo arquivo `e2e/caixa-do-aluno.spec.ts`), 79 telas em 7 larguras sem achados.
+
+## Venda, matrícula e promissória (27/11/2026)
+- **Toda venda termina no Caixa do aluno:** venda rápida, matrícula completa (sem o passo de pagamento, agora 6 passos), conversão de proposta e compra pela ficha registram a venda como pagamento pendente. `PagamentoDireto` e `PagamentoEmEtapas` (telas antigas) foram removidos; as regras antigas seguem no domínio para os dados de exemplo e testes.
+- **Matrícula "aguardando pagamento":** fica ativa quando o pagamento é definido e a entrada tem baixa (`ativarMatriculasPagas`). Enquanto aguarda, não marca aula nem exame teórico ou prático, e não conta como aluno ativo. Matrículas que já existiam continuam ativas.
+- **Promissória e boleto:** exigem algum pagamento agora em dinheiro, Pix ou cartão. Em Meios de pagamento o gestor define a entrada mínima em % por tipo de compra (0 = qualquer valor); substitui a opção "Promissória exige entrada". Não vale para renegociação de parcelas.
+- **Desconto e acréscimo por item** na própria linha do Caixa do aluno. O limite de desconto de cada cargo continua valendo. A venda guarda os totais, não o valor por item.
+- **Horário de hoje que já passou:** aula e exame só com a permissão de datas passadas; a grade trava a célula.
+- **Aluno de teste:** botão na venda rápida e na matrícula (`domain/alunoTeste.ts`). **Tirar antes do uso real.**
+- A entrada e as parcelas previstas no orçamento não são mais preenchidas sozinhas: o pagamento é montado no Caixa do aluno.
+
+Verificação: 601 testes de regras, tipos, lint (0 erros) e montagem; testes de navegador em três partes; 79 telas em 7 larguras sem achados. Testes alterados porque a regra mudou: fluxo da venda rápida, matrícula e conversão, e venda toda na promissória (agora recusada).

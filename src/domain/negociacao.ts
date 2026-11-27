@@ -3,8 +3,8 @@
 import { addDays } from "../lib/money";
 import { barraDataPassada } from "./permissoes";
 import { ALCADA_DESCONTO_PCT } from "./engine";
-import { errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
-import { registrarRecebimento } from "./finance";
+import { ehFormaDePagar, errosDeEntrada, errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
+import { ativarMatriculasPagas, registrarRecebimento } from "./finance";
 import type { FormaPagamento, Recebivel, Resultado, State } from "./types";
 
 const erro = (m: string): Resultado => ({ ok: false, erro: m });
@@ -75,6 +75,12 @@ export function definirNegociacao(
   const tipo = s.matriculas.find((m) => m.vendaId === v.id)?.tipoProcesso;
   const limite = errosDeParcelamento(regraDeParcelamento(s, tipo), d.linhas.map((l) => ({ forma: l.forma, parcelas: l.parcelas, entrada: !semEntrada(l) })));
   if (limite.length) return erro(limite[0]);
+  const semMinimo = errosDeEntrada(regraDeParcelamento(s, tipo), {
+    totalCents: total,
+    agoraCents: totalLinhas(d.linhas.filter((l) => !semEntrada(l) && l.forma !== "boleto" && ehFormaDePagar(l.forma))),
+    aPrazo: d.linhas.some((l) => l.forma === "boleto" || l.forma === "promissoria"),
+  });
+  if (semMinimo.length) return erro(semMinimo[0]);
 
   // gera as cobranças
   const previa = previaNegociacao(d.linhas);
@@ -116,5 +122,5 @@ export function definirNegociacao(
     if (!r.ok) return r;
     st = r.state;
   }
-  return { ok: true, state: st };
+  return { ok: true, state: ativarMatriculasPagas(st) };
 }

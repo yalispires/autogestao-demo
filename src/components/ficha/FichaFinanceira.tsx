@@ -7,7 +7,7 @@ import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Secao } from "@/components/ui";
-import { calcularOrcamento, registrarVenda } from "@/domain/engine";
+import { ALCADA_DESCONTO_PCT, calcularOrcamento, registrarVenda } from "@/domain/engine";
 import { carteira, contratoVencido, enviarParaAssinatura, registrarAssinatura } from "@/domain/finance";
 import { devolverCredito, registrarEntrega, removerCredito, removerItemDaCompra } from "@/domain/contratados";
 import { HOJE, agoraTexto } from "@/domain/relogio";
@@ -214,13 +214,12 @@ export function TabComprar({ aluno, blocoInicial, onConcluida }: { aluno: Aluno;
  * Caixa do aluno — negociação: acréscimo/desconto e VÁRIAS linhas de recebimento (pagamento misto: dinheiro, cartão, Pix e/ou promissória).
  * A soma das linhas precisa fechar o total. Linhas à vista podem ser baixadas no caixa na hora.
  */
-const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
+const colunas = "md:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_7.5rem_6.5rem_5rem]";
 const Faixa = ({ children }: { children: React.ReactNode }) => <p className="rounded-lg bg-slate-200/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">{children}</p>;
 
 export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (vendaId: string) => void }) {
   const { state, run, avisar } = useStore();
   const u = useUsuarioAtual();
-  const [ajustar, setAjustar] = useState(false);
   const [acrIt, setAcrIt] = useState<Record<number, string>>({});
   const [descIt, setDescIt] = useState<Record<number, string>>({});
   const [removendo, setRemovendo] = useState<number | null>(null);
@@ -232,10 +231,16 @@ export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (ve
   const comercial = venda.comercialCents + acrescimo - desconto;
   const total = comercial + venda.taxasCents;
   const tipoProcesso = state.matriculas.find((m) => m.vendaId === venda.id)?.tipoProcesso;
+  const cargo = state.funcionarios.find((f) => f.id === u.id)?.cargo ?? "atendente";
+  // mesma conta da regra: o desconto já dado na venda mais o de agora, sobre o valor sem desconto
+  const podeDescontar = Math.max(0, Math.floor(((venda.comercialCents + venda.descontoCents) * ALCADA_DESCONTO_PCT[cargo]) / 100) - venda.descontoCents);
+  const itemEstourado = itensDaCompra.find((x) => !x.taxa && parseBrl(descIt[x.i] ?? "") > x.valor + parseBrl(acrIt[x.i] ?? ""));
+  const bloqueio = itemEstourado ? `O desconto em ${itemEstourado.nome} é maior que o valor do item.` : desconto > podeDescontar ? `Seu limite de desconto nesta compra é ${brl(podeDescontar)} (${ALCADA_DESCONTO_PCT[cargo]}%). Acima disso, quem define o pagamento é um gerente ou o gestor.` : undefined;
   const confirmar = (linhas: LinhaNegociacao[]) => {
     const r = run((s) => definirNegociacao(s, venda.id, { acrescimoCents: acrescimo, descontoCents: desconto, linhas, usuarioId: u.id, hoje: HOJE }));
     if (!r.ok) return r.erro;
-    avisar("Venda registrada com sucesso. Confira abaixo os detalhes financeiros.");
+    const aguarda = r.state.matriculas.some((m) => m.vendaId === venda.id && m.status === "aguardando_pagamento");
+    avisar(aguarda ? "Pagamento registrado. A matrícula fica ativa quando a entrada tiver baixa." : "Pagamento concluído. Confira abaixo os detalhes financeiros.");
     onPago?.(venda.id);
     return null;
   };
@@ -250,44 +255,48 @@ export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (ve
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-5">
       <Faixa>Caixa do aluno — como será pago</Faixa>
-      <ul className="divide-y divide-slate-100 rounded-2xl bg-slate-50/80 px-4 text-sm ring-1 ring-slate-900/[0.05]">
-        {itensDaCompra.map((x) => (
-          <li key={x.i} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span>({x.qtd} unidade{x.qtd > 1 ? "s" : ""}) — <strong className="font-medium">{x.nome.toUpperCase()}</strong>{x.taxa && <span className="ml-1 text-[11px] text-slate-500">taxa: repasse ao órgão</span>}</span>
-            <span className="flex items-center gap-3">
-              <span className="font-medium tabular-nums">{brl(x.valor)}</span>
-              {removendo === x.i ? (
-                <span className="flex items-center gap-2">
-                  <button type="button" className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => remover(x.i)}>{venda.itens.length === 1 ? "Sim, cancelar a compra" : "Sim, remover"}</button>
-                  <button type="button" className="text-xs underline" onClick={() => setRemovendo(null)}>Manter</button>
-                </span>
-              ) : <button type="button" className="text-xs font-semibold text-red-700 underline" aria-label={`Remover item: ${x.nome}`} onClick={() => { setRemovendo(x.i); setMsg(""); }}>Remover</button>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="text-xs font-medium text-orange-700 underline" onClick={() => setAjustar(!ajustar)}>{ajustar ? "Ocultar ajustes" : "Ajustar valores (acréscimo ou desconto)"}{acrescimo || desconto ? ` — ${acrescimo ? `+${brl(acrescimo)}` : ""}${desconto ? ` −${brl(desconto)}` : ""}` : ""}</button>
-      {ajustar && (
-        <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.08]">
-          <table className="w-full min-w-[32rem] text-sm">
-            <thead className="bg-slate-100"><tr><th className={th}>Item</th><th className={`${th} text-right`}>Valor</th><th className={th}>Acréscimo (R$)</th><th className={th}>Desconto (R$)</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {itensDaCompra.map((x) => (
-                <tr key={x.i}>
-                  <td className="px-2 py-2 font-medium">{x.nome.toUpperCase()}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{brl(x.valor)}</td>
-                  <td className="px-2 py-2"><Dinheiro className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Acréscimo: ${x.nome}`} value={acrIt[x.i] ?? ""} onChange={(e) => setAcrIt({ ...acrIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
-                  <td className="px-2 py-2"><Dinheiro className={`${inputCls} !w-28 !py-1.5`} inputMode="decimal" disabled={x.taxa} aria-label={`Desconto: ${x.nome}`} value={descIt[x.i] ?? ""} onChange={(e) => setDescIt({ ...descIt, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) })} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="px-3 py-2 text-[11px] text-slate-500">Taxas estaduais são repasse e não aceitam acréscimo nem desconto.</p>
+      <div className="rounded-2xl bg-slate-50/80 px-4 text-sm ring-1 ring-slate-900/[0.05]">
+        <div aria-hidden className={`hidden gap-x-3 border-b border-slate-200 py-2 text-xs font-semibold text-slate-600 md:grid ${colunas}`}>
+          <span>Item</span><span className="text-right">Valor</span><span>Desconto (R$)</span><span>Acréscimo (R$)</span><span className="text-right">Fica por</span><span />
         </div>
-      )}
+        <ul className="divide-y divide-slate-200">
+          {itensDaCompra.map((x) => {
+            const fica = x.taxa ? x.valor : x.valor + parseBrl(acrIt[x.i] ?? "") - parseBrl(descIt[x.i] ?? "");
+            const campo = (rotulo: string, valores: Record<number, string>, mudar: (v: Record<number, string>) => void) => (
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-600 md:sr-only">{rotulo} (R$)</span>
+                {x.taxa ? <span className="block py-2 text-xs text-slate-500">não se aplica</span>
+                  : <Dinheiro className={`${inputCls} !w-full !py-2`} inputMode="decimal" placeholder="0,00" aria-label={`${rotulo}: ${x.nome}`} value={valores[x.i] ?? ""} onChange={(e) => { setMsg(""); mudar({ ...valores, [x.i]: e.target.value.replace(/[^\d,]/g, "").slice(0, 10) }); }} />}
+              </label>
+            );
+            return (
+              <li key={x.i} className={`grid grid-cols-2 items-center gap-x-3 gap-y-2 py-3 ${colunas}`}>
+                <span className="col-span-2 md:col-span-1">({x.qtd} unidade{x.qtd > 1 ? "s" : ""}) <strong className="font-medium">{x.nome.toUpperCase()}</strong>{x.taxa && <span className="ml-1 text-[11px] text-slate-500">taxa: repasse ao órgão</span>}</span>
+                <span className="col-span-2 tabular-nums md:col-span-1 md:text-right"><span className="text-xs text-slate-500 md:hidden">Valor: </span>{brl(x.valor)}</span>
+                {campo("Desconto", descIt, setDescIt)}
+                {campo("Acréscimo", acrIt, setAcrIt)}
+                <strong className={`tabular-nums md:text-right ${fica < x.valor ? "text-emerald-800" : fica > x.valor ? "text-orange-800" : ""}`}><span className="text-xs font-normal text-slate-500 md:hidden">Fica por: </span>{brl(fica)}</strong>
+                <span className="justify-self-end">
+                  {removendo === x.i ? (
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      <button type="button" className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => remover(x.i)}>{venda.itens.length === 1 ? "Sim, cancelar a compra" : "Sim, remover"}</button>
+                      <button type="button" className="text-xs underline" onClick={() => setRemovendo(null)}>Manter</button>
+                    </span>
+                  ) : <button type="button" className="py-2 text-xs font-semibold text-red-700 underline" aria-label={`Remover item: ${x.nome}`} onClick={() => { setRemovendo(x.i); setMsg(""); }}>Remover</button>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 border-t border-slate-200 py-2">
+          {(desconto > 0 || venda.descontoCents > 0) && <span>Desconto: <strong className="tabular-nums text-emerald-800">{brl(desconto + venda.descontoCents)}</strong></span>}
+          {acrescimo > 0 && <span>Acréscimo: <strong className="tabular-nums text-orange-800">{brl(acrescimo)}</strong></span>}
+          <span>Total: <strong className="tabular-nums">{brl(total)}</strong></span>
+        </p>
+      </div>
 
       <Aviso msg={msg} />
-      <CarrinhoPagamento total={total} tipoProcesso={tipoProcesso} onConfirmar={confirmar} />
+      <CarrinhoPagamento total={total} tipoProcesso={tipoProcesso} bloqueio={bloqueio} onConfirmar={confirmar} />
     </div>
   );
 }

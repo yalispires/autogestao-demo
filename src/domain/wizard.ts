@@ -18,6 +18,8 @@ export const PASSOS = [
   { id: "revisao", nome: "Revisão" },
 ] as const;
 export type PassoId = (typeof PASSOS)[number]["id"];
+/** Os passos da tela: o pagamento é feito depois, no Caixa do aluno. */
+export const PASSOS_DA_TELA = PASSOS.filter((p) => p.id !== "pagamento");
 
 export const FORMAS: { id: FormaPagamento; nome: string }[] = [
   { id: "dinheiro", nome: "Dinheiro" }, { id: "pix", nome: "Pix" }, { id: "cartao", nome: "Cartão" },
@@ -102,7 +104,8 @@ export const pagamentoDoRascunho = (r: Rascunho, hoje: string): Pagamento => pag
 /** Limites do pagamento deste rascunho (parcelas pelo tipo de processo; data passada só com permissão). */
 export const regrasDoRascunho = (s: State, r: Rascunho, hoje: string) => ({ regra: regraDeParcelamento(s, r.tipoProcesso), minVenc: temPermissao(s, r.operadorId, "retroativo") ? undefined : hoje });
 
-export function validarPasso(s: State, passo: PassoId, r: Rascunho, hoje: string): string[] {
+export interface OpcoesDaMatricula { /** o pagamento fica para o Caixa do aluno */ pagarNoCaixa?: boolean }
+export function validarPasso(s: State, passo: PassoId, r: Rascunho, hoje: string, o: OpcoesDaMatricula = {}): string[] {
   const e: string[] = [];
   const dig = (v: string) => v.replace(/\D/g, "");
   switch (passo) {
@@ -153,15 +156,15 @@ export function validarPasso(s: State, passo: PassoId, r: Rascunho, hoje: string
       }
       break;
     case "revisao":
-      for (const p of PASSOS.slice(0, -1)) e.push(...validarPasso(s, p.id, r, hoje).map((m) => `${p.nome}: ${m}`));
+      for (const p of o.pagarNoCaixa ? PASSOS_DA_TELA.slice(0, -1) : PASSOS.slice(0, -1)) e.push(...validarPasso(s, p.id, r, hoje).map((m) => `${p.nome}: ${m}`));
       break;
   }
   return e;
 }
 
 /** Conclui o roteiro: cria aluno (ou reaproveita), matrícula e venda; converte orçamento se houver. Idempotente via regras do engine. */
-export function finalizarMatricula(s: State, r: Rascunho, hoje: string): Resultado {
-  const erros = validarPasso(s, "revisao", r, hoje);
+export function finalizarMatricula(s: State, r: Rascunho, hoje: string, o: OpcoesDaMatricula = {}): Resultado {
+  const erros = validarPasso(s, "revisao", r, hoje, o);
   if (erros.length) return { ok: false, erro: erros[0] };
   const aluno = {
     nome: r.nome.trim(), cpf: r.cpf, telefone: r.telefone, unidade: r.unidade, nascimento: r.nascimento, email: r.email || undefined,
@@ -169,14 +172,15 @@ export function finalizarMatricula(s: State, r: Rascunho, hoje: string): Resulta
     naturalidade: r.naturalEstado ? { estado: r.naturalEstado, cidade: r.naturalCidade } : undefined,
     endereco: { cep: r.cep.replace(/\D/g, ""), rua: r.rua, numero: r.numero, complemento: r.complemento || undefined, bairro: r.bairro, cidade: r.cidade, uf: r.uf.toUpperCase() },
   };
-  const pagamento = pagamentoDoRascunho(r, hoje);
+  const pagamento = o.pagarNoCaixa ? undefined : pagamentoDoRascunho(r, hoje);
+  const condicao = o.pagarNoCaixa ? { aguardarPagamento: true } : { pagamento };
   if (r.orcamentoId) {
-    return converterOrcamento(s, r.orcamentoId, { aluno, operadorId: r.operadorId, caixaId: r.caixaId, categoria: r.categoria, tipoProcesso: r.tipoProcesso, hoje, unidade: r.unidade, pagamento });
+    return converterOrcamento(s, r.orcamentoId, { aluno, operadorId: r.operadorId, caixaId: r.caixaId, categoria: r.categoria, tipoProcesso: r.tipoProcesso, hoje, unidade: r.unidade, ...condicao });
   }
   const res = registrarVenda(s, {
     tipo: "matricula_completa", aluno, itens: r.itens, descontoCents: parseBrl(r.desconto), negociadorId: r.negociadorId,
     participantesIds: [], operadorId: r.operadorId, caixaId: r.caixaId, categoria: r.categoria, tipoProcesso: r.tipoProcesso,
-    hoje, unidade: r.unidade, aprovadorId: r.aprovadorId || undefined, pagamento,
+    hoje, unidade: r.unidade, aprovadorId: r.aprovadorId || undefined, ...condicao,
   });
   if (res.ok && r.leadId) {
     return { ...res, state: { ...res.state, leads: res.state.leads.map((l) => l.id === r.leadId ? { ...l, etapa: "convertido", vendaId: res.id, proximoContato: undefined, proximaAcao: undefined, desfecho: undefined, historico: [...l.historico, { em: hoje, porId: r.operadorId, tipo: "venda" as const, texto: `Venda ${res.id} registrada` }] } : l) } };

@@ -2,13 +2,13 @@
 import { useRef } from "react";
 import { useAbrirFicha, useStore } from "@/components/fase2/store";
 
-/** Depois de qualquer venda: abre o Financeiro do aluno certo (pelo identificador que a operação devolveu), com a venda destacada. */
-export function useVendaConcluida() {
+/** Depois de qualquer venda: abre o Caixa do aluno certo (pelo identificador que a operação devolveu) para definir o pagamento. */
+export function useIrAoCaixa() {
   const { avisar } = useStore();
   const abrirFicha = useAbrirFicha();
-  return (alunoId: string, vendaId: string) => {
-    avisar("Venda registrada com sucesso. Confira abaixo os detalhes financeiros.");
-    abrirFicha(alunoId, `lancamentos:${vendaId}`);
+  return (alunoId: string, texto = "Venda registrada. Agora defina como o aluno vai pagar.") => {
+    avisar(texto);
+    abrirFicha(alunoId, "financeiro");
   };
 }
 

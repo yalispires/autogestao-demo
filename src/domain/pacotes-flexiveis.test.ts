@@ -149,8 +149,9 @@ describe("venda com pagamento na mesma operação", () => {
     const pagou = must(registrarRecebimento(s, { recebivelId: recs[1].id, valorCents: 13334, meio: "dinheiro", contaId: caixa.id, hoje: HOJE, usuarioId: "F3" }));
     expect(resumo(pagou)["B-manual"]).toEqual([5, 3]);
   });
-  it("sem entrada: nada é liberado", () => {
-    const s = must(vender(base, itens(), [], [promissoria(80000)]));
+  it("tudo na promissória é recusado; com uma entrada pequena, libera só o proporcional", () => {
+    expect(falha(vender(base, itens(), [], [promissoria(80000)]))).toMatch(/algum pagamento agora/);
+    const s = must(vender(base, itens(), [dinheiro(1000)], [promissoria(79000)]));
     expect(resumo(s)).toEqual({ "B-manual": [5, 0], "A-automatico": [5, 0] });
   });
   it("Pix que aguarda conferência não libera; confirmado, libera", () => {

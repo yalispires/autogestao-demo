@@ -2,8 +2,8 @@
 // A "chave de envio" faz o mesmo envio repetido (duplo clique, tentativa de novo) devolver a venda já criada.
 import { addDays, brl } from "../lib/money";
 import { converterOrcamento, registrarVenda, type DadosVenda } from "./engine";
-import { registrarRecebimento } from "./finance";
-import { ehFormaDePagar, errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
+import { ativarMatriculasPagas, registrarRecebimento } from "./finance";
+import { ehFormaDePagar, errosDeEntrada, errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
 import { barraDataPassada } from "./permissoes";
 import type { FormaPagamento, LinhaPagamento, Recebivel, Resultado, State } from "./types";
 
@@ -49,6 +49,7 @@ export function errosDaCondicao(s: State, total: number, agora: PagoAgora[], dep
     }
     const regra = regraDeParcelamento(s, o.tipoProcesso);
     e.push(...errosDeParcelamento(regra, [...agora.map((p) => ({ forma: p.forma, entrada: true })), ...depois.map((p) => ({ forma: p.forma, parcelas: p.parcelas }))]));
+    e.push(...errosDeEntrada(regra, { totalCents: total, agoraCents: pago, aPrazo: depois.some((p) => p.forma === "boleto" || p.forma === "promissoria") }));
   }
   return [...new Set(e)];
 }
@@ -111,5 +112,5 @@ function pagarVendaNova(s: State, vendaId: string, d: { agora: PagoAgora[]; depo
     if (!x.ok) return x;
     st = x.state;
   }
-  return { ok: true, state: st, id: venda.id };
+  return { ok: true, state: ativarMatriculasPagas(st), id: venda.id };
 }

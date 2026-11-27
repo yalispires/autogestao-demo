@@ -71,9 +71,11 @@ test("jornada: novo orçamento entra no acompanhamento, aprovar não vende, e o 
   expect(d.s.vendas.length).toBe(vendasAntes);
 
   await ficha.getByRole("button", { name: "Converter em venda" }).click();
-  await ficha.getByRole("button", { name: "Dinheiro", exact: true }).click();
-  await ficha.getByRole("button", { name: "Confirmar venda" }).dblclick();
-  // abre o financeiro do aluno da venda, com ela em destaque
+  await ficha.getByRole("button", { name: "Concluir venda e ir ao Caixa do aluno" }).dblclick();
+  // abre o Caixa do aluno da venda; definido o pagamento, abre o financeiro com ela em destaque
+  await expect(page.getByText("Caixa do aluno — como será pago")).toBeVisible();
+  await page.getByRole("group", { name: "Adicionar forma de pagamento" }).getByRole("button", { name: "Dinheiro" }).click();
+  await page.getByRole("button", { name: "Confirmar pagamento" }).click();
   await expect(page).toHaveURL(/\/alunos\?aluno=/);
   await expect(page.getByRole("region", { name: "Venda recém-registrada" })).toBeVisible();
   const feita = (await estado(page)).vendas.at(-1); // CPF já cadastrado: abre a ficha do aluno reaproveitado

@@ -1,5 +1,6 @@
 // Meios de pagamento: como cada um dá baixa, quem paga a taxa do cartão e os limites de boleto e promissória.
 // O gestor ajusta na tela "Meios de pagamento". Sem configuração salva, vale o comportamento conservador (tudo espera conferência).
+import { brl } from "../lib/money";
 import type { MeioBaixa, MeiosPagamento, RegraParcelamento, State } from "./types";
 
 export const NOME_MEIO_BAIXA: Record<MeioBaixa, string> = {
@@ -57,11 +58,22 @@ export function errosDeParcelamento(regra: RegraParcelamento & { nome: string },
   return erros;
 }
 
+/** Boleto e promissória só entram com algum pagamento agora (dinheiro, Pix ou cartão) e, se o gestor definir, com um percentual mínimo. */
+export const entradaMinima = (regra: RegraParcelamento, totalCents: number) => Math.max(1, Math.ceil((totalCents * (regra.entradaMinimaPct ?? 0)) / 100));
+export function errosDeEntrada(regra: RegraParcelamento & { nome: string }, d: { totalCents: number; agoraCents: number; aPrazo: boolean }): string[] {
+  if (!d.aPrazo || d.agoraCents >= entradaMinima(regra, d.totalCents)) return [];
+  const pct = regra.entradaMinimaPct ?? 0;
+  return [pct > 0
+    ? `${regra.nome}: para usar promissória ou boleto, o aluno paga agora pelo menos ${brl(entradaMinima(regra, d.totalCents))} (${pct}% do total).`
+    : "Promissória e boleto só com algum pagamento agora, em dinheiro, Pix ou cartão."];
+}
+
 export function definirMeiosPagamento(s: State, meios: MeiosPagamento, o: { usuarioId: string; hoje: string }): { ok: true; state: State } | { ok: false; erro: string } {
   const u = s.funcionarios.find((f) => f.id === o.usuarioId && f.ativo);
   if (!u || u.cargo !== "gestor") return { ok: false, erro: "Só o gestor altera os meios de pagamento." };
   const inteiro = (x: number, min: number, max: number) => Number.isInteger(x) && x >= min && x <= max;
   for (const r of Object.values(meios.baixa)) if (!inteiro(r.dias, 0, 60)) return { ok: false, erro: "O prazo da baixa vai de 0 a 60 dias." };
   for (const r of Object.values(meios.parcelamento)) if (!inteiro(r.maxBoleto, 0, 36) || !inteiro(r.maxPromissoria, 0, 36)) return { ok: false, erro: "O limite de parcelas vai de 0 a 36." };
+  for (const r of Object.values(meios.parcelamento)) if (!inteiro(r.entradaMinimaPct ?? 0, 0, 100)) return { ok: false, erro: "A entrada mínima vai de 0 a 100%." };
   return { ok: true, state: { ...s, config: { ...s.config, meiosPagamento: meios, alteracoes: [...s.config.alteracoes, { em: o.hoje, porId: o.usuarioId, texto: "Meios de pagamento alterados" }] } } };
 }

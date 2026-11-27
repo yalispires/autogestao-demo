@@ -4,26 +4,26 @@ import { useState } from "react";
 import { Card, Chips, PageHeader } from "@/components/ui";
 import { unidadesLista } from "@/domain/cadastro";
 import { composicaoVazia, resolverComposicao } from "@/domain/composicao";
-import { ALCADA_DESCONTO_PCT, calcularOrcamento } from "@/domain/engine";
+import { ALCADA_DESCONTO_PCT, calcularOrcamento, registrarVenda } from "@/domain/engine";
 import { COMERCIAIS } from "@/domain/linhas";
 import { HOJE } from "@/domain/relogio";
-import { venderComPagamento, type PagoAgora, type ParaDepois } from "@/domain/vendaCompleta";
+import { alunoDeTeste } from "@/domain/alunoTeste";
 import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
 import { brl, parseBrl, primeiroNome, toInput } from "@/lib/money";
 import { SeletorAluno } from "@/components/fase4/shared";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { Montador, ResumoDaCompra } from "@/components/vendas/Montador";
-import { PagamentoDireto } from "@/components/vendas/PagamentoDireto";
-import { useChaveDeEnvio, useVendaConcluida } from "@/components/vendas/concluir";
-import { inputCls, useStore } from "./store";
+import { useChaveDeEnvio, useIrAoCaixa } from "@/components/vendas/concluir";
+import { Aviso, btnCls, inputCls, useStore } from "./store";
 
 const rot = "mb-1 block text-xs font-medium text-slate-600";
 
-/** Venda rápida numa tela só: quem compra, o que compra e o pagamento. Ao confirmar, abre o financeiro do aluno. */
+/** Venda rápida: quem compra e o que compra. Ao concluir, o pagamento é definido no Caixa do aluno. */
 export function VendaRapidaView() {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
-  const concluida = useVendaConcluida();
+  const irAoCaixa = useIrAoCaixa();
+  const [msg, setMsg] = useState("");
   const vendedores = state.funcionarios.filter((x) => x.ativo && x.cargo !== "instrutor");
   const [pessoaNova, setPessoaNova] = useState(false);
   const [alunoId, setAlunoId] = useState("");
@@ -46,17 +46,21 @@ export function VendaRapidaView() {
   const precisaAprovacao = calc.precisaAprovacao || calc.desconto > Math.floor((calc.comercial * ALCADA_DESCONTO_PCT[meuCargo]) / 100);
 
   const bloqueio = !pessoa ? "informe quem está comprando." : resolvida.pendencias[0] ?? (!por ? "selecione quem vendeu." : precisaAprovacao && !aprovador ? "escolha quem aprova o desconto." : undefined);
-  const confirmar = (agora: PagoAgora[], depois: ParaDepois[]) => {
-    if (!pessoa) return "Informe quem está comprando.";
-    const r = run((s) => venderComPagamento(s, {
+  const concluir = () => {
+    if (bloqueio || !pessoa) { setMsg(bloqueio ? `Para concluir, ${bloqueio.charAt(0).toLowerCase()}${bloqueio.slice(1)}` : "Informe quem está comprando."); return; }
+    const r = run((s) => registrarVenda(s, {
       tipo: "venda_rapida", aluno: pessoa, itens: resolvida.itens, descontoCents: calc.desconto, negociadorId: por, participantesIds: [], operadorId: u.id, caixaId: u.id,
-      hoje: HOJE, unidade: pessoa.unidade, aprovadorId: aprovador || undefined, agora, depois, chave: chaveDeEnvio(),
+      hoje: HOJE, unidade: pessoa.unidade, aprovadorId: aprovador || undefined, aguardarPagamento: true, chaveEnvio: chaveDeEnvio(),
     }));
-    if (!r.ok) return r.erro;
-    const venda = r.state.vendas.find((v) => v.id === r.id)!;
-    concluida(venda.alunoId, venda.id);
-    return null;
+    if (!r.ok) { setMsg(r.erro); return; }
+    irAoCaixa(r.state.vendas.find((v) => v.id === r.id)!.alunoId);
   };
+  const gerarTeste = () => {
+    const t = alunoDeTeste(state, Date.now());
+    setNovo({ nome: t.nome, cpf: t.cpf, telefone: t.telefone, unidade: unidadesLista(state)[0]?.id ?? "" });
+    setPessoaNova(true); setMsg("");
+  };
+  const botaoTeste = <button type="button" className="rounded-lg border border-dashed border-slate-400 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-orange-500 hover:text-orange-800" onClick={gerarTeste}>Gerar aluno de teste</button>;
 
   return (
     <div className="space-y-4">
@@ -66,7 +70,7 @@ export function VendaRapidaView() {
         {!pessoaNova ? (
           <div className="space-y-2">
             <SeletorAluno alunoId={alunoId} onChange={setAlunoId} />
-            {!alunoId && <button type="button" className="text-sm font-semibold text-orange-700 underline underline-offset-2" onClick={() => setPessoaNova(true)}>Pessoa sem cadastro</button>}
+            {!alunoId && <div className="flex flex-wrap items-center gap-3"><button type="button" className="text-sm font-semibold text-orange-700 underline underline-offset-2" onClick={() => setPessoaNova(true)}>Pessoa sem cadastro</button>{botaoTeste}</div>}
           </div>
         ) : (
           <div className="space-y-2">
@@ -76,7 +80,7 @@ export function VendaRapidaView() {
               <label className="block"><span className={rot}>Telefone</span><input className={inputCls} {...attrsTelefone} value={novo.telefone} onChange={(e) => setNovo({ ...novo, telefone: maskTelefone(e.target.value) })} /></label>
               <label className="block"><span className={rot}>Unidade *</span><select className={inputCls} value={novo.unidade} onChange={(e) => setNovo({ ...novo, unidade: e.target.value })}><option value="">Selecione…</option>{unidadesLista(state).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
             </div>
-            <button type="button" className="text-sm font-semibold text-orange-700 underline underline-offset-2" onClick={() => setPessoaNova(false)}>Voltar a pesquisar aluno</button>
+            <div className="flex flex-wrap items-center gap-3"><button type="button" className="text-sm font-semibold text-orange-700 underline underline-offset-2" onClick={() => setPessoaNova(false)}>Voltar a pesquisar aluno</button>{botaoTeste}</div>
           </div>
         )}
       </Card>
@@ -99,10 +103,11 @@ export function VendaRapidaView() {
               <Chips label="Aprovador" value={aprovador || null} onChange={setAprovador} options={state.funcionarios.filter((x) => x.ativo && (x.cargo === "gerente" || x.cargo === "gestor")).map((x) => ({ id: x.id, label: primeiroNome(x.nome) }))} />
             </div>
           )}
+          <button type="button" className={`${btnCls} w-full !py-3`} disabled={resolvida.itens.length === 0} onClick={concluir}>Concluir venda</button>
+          <p className="text-xs text-slate-600">A forma de pagamento você define no próximo passo, no Caixa do aluno.</p>
         </ResumoDaCompra>
       </div>
-
-      <PagamentoDireto total={calc.total} bloqueio={bloqueio} onConfirmar={confirmar} />
+      <Aviso msg={msg} />
     </div>
   );
 }

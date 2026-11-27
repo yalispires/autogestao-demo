@@ -125,7 +125,10 @@ export interface Pagamento {
   /** Pagamento em várias partes (entrada + blocos). Os campos acima ficam preenchidos como resumo, para telas e dados antigos. */
   linhas?: LinhaPagamento[];
 }
-export type StatusMatricula = "ativa" | "concluida" | "cancelada";
+/** "aguardando_pagamento": a venda foi registrada e o pagamento (a entrada) ainda não foi concluído no Caixa do aluno. */
+export type StatusMatricula = "aguardando_pagamento" | "ativa" | "concluida" | "cancelada";
+/** Processo aberto, pago ou não: vale para categoria, exigências e para não matricular duas vezes. */
+export const matriculaEmAberto = (m: { status: StatusMatricula }) => m.status === "ativa" || m.status === "aguardando_pagamento";
 export interface Matricula {
   id: string; alunoId: string; categoria: string; tipoProcesso: string;
   status: StatusMatricula; vendaId: string;
@@ -363,7 +366,7 @@ export interface PreItem { id: string; alunoId: string; tipo: "teorico" | "prati
 export type MeioBaixa = "pix" | "debito" | "credito_vista" | "credito_parcelado";
 /** Como o recebimento deixa de ficar "aguardando baixa": sozinho (após "dias"; 0 = na hora) ou só quando alguém autorizado confere. "dias" também é a previsão mostrada. */
 export interface RegraBaixa { modo: "automatica" | "autorizacao"; dias: number }
-export interface RegraParcelamento { maxBoleto: number; maxPromissoria: number; promissoriaExigeEntrada: boolean }
+export interface RegraParcelamento { maxBoleto: number; maxPromissoria: number; promissoriaExigeEntrada: boolean; /** % do total a pagar agora para aceitar boleto ou promissória (0 = qualquer valor). */ entradaMinimaPct?: number }
 export interface MeiosPagamento {
   baixa: Record<MeioBaixa, RegraBaixa>;
   taxaDe: Record<"debito" | "credito_vista" | "credito_parcelado", "empresa" | "aluno">;

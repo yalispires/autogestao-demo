@@ -1,3 +1,4 @@
+import { matriculaEmAberto } from "./types";
 import { fotografarLinha } from "./linhas";
 import { errosDasLinhas } from "./precos";
 import { itemDaLinha } from "./linhas";
@@ -183,7 +184,7 @@ export interface DadosVenda {
 /** Já existe matrícula ATIVA deste CPF na mesma categoria e tipo de processo? */
 export function temMatriculaAtiva(s: State, cpf: string, categoria: string, tipoProcesso: string): boolean {
   const a = s.alunos.find((x) => x.cpf === onlyDigits(cpf));
-  return !!a && s.matriculas.some((m) => m.alunoId === a.id && m.categoria === categoria && m.tipoProcesso === tipoProcesso && m.status === "ativa");
+  return !!a && s.matriculas.some((m) => m.alunoId === a.id && m.categoria === categoria && m.tipoProcesso === tipoProcesso && matriculaEmAberto(m));
 }
 
 export function registrarVenda(s: State, d: DadosVenda): Resultado {
@@ -213,14 +214,14 @@ export function registrarVenda(s: State, d: DadosVenda): Resultado {
   if ("erro" in r) return erro(r.erro);
 
   if (d.tipo === "matricula_completa") {
-    const dup = r.state.matriculas.find((m) => m.alunoId === r.aluno.id && m.categoria === d.categoria && m.tipoProcesso === d.tipoProcesso && m.status === "ativa");
+    const dup = r.state.matriculas.find((m) => m.alunoId === r.aluno.id && m.categoria === d.categoria && m.tipoProcesso === d.tipoProcesso && matriculaEmAberto(m));
     if (dup) return erro("Este aluno já possui matrícula ativa nesta categoria e tipo de processo.");
   }
   const [st0, vId] = nextId(r.state, "V");
   let st = st0; let mId: string | undefined;
   if (d.tipo === "matricula_completa") {
     [st, mId] = nextId(st, "M");
-    st = { ...st, matriculas: [...st.matriculas, { id: mId, alunoId: r.aluno.id, categoria: d.categoria!, tipoProcesso: d.tipoProcesso!, status: "ativa", vendaId: vId }] };
+    st = { ...st, matriculas: [...st.matriculas, { id: mId, alunoId: r.aluno.id, categoria: d.categoria!, tipoProcesso: d.tipoProcesso!, status: d.aguardarPagamento && !d.pagamento && c.comercialLiquido + c.taxas > 0 ? "aguardando_pagamento" : "ativa", vendaId: vId }] };
   }
   const venda: Venda = {
     id: vId, alunoId: r.aluno.id, tipo: d.tipo, itens: d.itens.map((i) => fotografarLinha(s, i, d.precos?.[i.itemId])), comercialCents: c.comercialLiquido, taxasCents: c.taxas,

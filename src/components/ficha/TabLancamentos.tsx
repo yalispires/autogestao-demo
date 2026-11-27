@@ -1,4 +1,5 @@
 "use client";
+import { matriculaEmAberto } from "@/domain/types";
 import { nomeDaLinha, precoDaLinha } from "@/domain/linhas";
 import { itemDaLinha } from "@/domain/linhas";
 import { Fragment, useState } from "react";
@@ -51,7 +52,7 @@ export function TabLancamentos({ aluno, destaque, onIr, onQuitar }: { aluno: Alu
   const marcadas$ = marcadas.reduce((a, r) => a + aReceber(r), 0);
   const podeBaixar = (contaId?: string) => u.pode("confirmar_recebimentos") || state.fin.contas.find((c) => c.id === contaId)?.donoId === u.id;
   const resolver = (id: string, caiu: boolean) => { const r = run((s) => (caiu ? confirmarMovimento(s, id, u.id) : rejeitarMovimento(s, id, u.id))); setMsg({ t: r.ok ? (caiu ? "Baixa feita." : "Marcado como não caiu: a parcela voltou a ficar em aberto.") : r.erro, ok: r.ok }); };
-  const matricula = state.matriculas.find((m) => m.alunoId === aluno.id && m.status === "ativa");
+  const matricula = state.matriculas.find((m) => m.alunoId === aluno.id && matriculaEmAberto(m));
   const conclusao = podeConcluir(state, aluno.id);
   const fone = aluno.telefone.replace(/\D/g, "");
 

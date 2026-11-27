@@ -4,7 +4,8 @@ import { composicaoVazia, resolverComposicao } from "@/domain/composicao";
 import { COMERCIAIS, nomeDaLinha } from "@/domain/linhas";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { Montador, ResumoDaCompra } from "@/components/vendas/Montador";
-import { useVendaConcluida } from "@/components/vendas/concluir";
+import { useIrAoCaixa } from "@/components/vendas/concluir";
+import { alunoDeTeste } from "@/domain/alunoTeste";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Aviso } from "@/components/fase2/store";
 import { useState } from "react";
@@ -13,16 +14,15 @@ import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
 import { HOJE } from "@/domain/relogio";
 import {
-  FORMAS, PASSOS, finalizarMatricula, novoRascunho, pagamentoDoRascunho, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
-  type PassoId, type Rascunho, regrasDoRascunho } from "@/domain/wizard";
-import type { FormaPagamento, State } from "@/domain/types";
+  PASSOS_DA_TELA as PASSOS, finalizarMatricula, novoRascunho, rascunhoDeLead, rascunhoDeOrcamento, totais, validarPasso,
+  type PassoId, type Rascunho } from "@/domain/wizard";
+import type { State } from "@/domain/types";
 import { brl, parseBrl, primeiroNome, toInput } from "@/lib/money";
 import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
 import { unidadesLista } from "@/domain/cadastro";
 import { CampoCep, CampoNaturalidade } from "@/components/CamposLocalidade";
 import { UFS_BR } from "@/lib/localidades";
 import { btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "./store";
-import { PagamentoEmEtapas } from "@/components/fase3/PagamentoEmEtapas";
 
 
 function Campo({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
@@ -47,10 +47,14 @@ export function MatriculaWizard() {
   const [passo, setPasso] = useState(0);
   const [alcancado, setAlcancado] = useState(0);
   const [erroFinal, setErroFinal] = useState("");
-  const concluida = useVendaConcluida();
+  const irAoCaixa = useIrAoCaixa();
   const eu = useUsuarioAtual();
   const [mostrarErros, setMostrarErros] = useState(false);
   const busca = useBusca(state.leads.filter((l) => l.etapa !== "convertido" && l.etapa !== "perdido"), (l) => [l.nome, l.whatsapp, l.id]);
+
+  /** Pessoa e endereço inventados: falta só o processo e o pacote. */
+  const comTeste = (base: Rascunho): Rascunho => ({ ...base, ...alunoDeTeste(state, Date.now()), unidade: base.unidade || (unidadesLista(state)[0]?.id ?? "") });
+  const classeTeste = "rounded-lg border border-dashed border-slate-400 px-3 py-2 text-sm font-semibold text-slate-700 hover:border-orange-500 hover:text-orange-800";
 
   // ---------- Tela de entrada: de onde partir ----------
   if (!rascunho) {
@@ -60,7 +64,7 @@ export function MatriculaWizard() {
     return (
       <div className="space-y-4">
         <PageHeader titulo="Matrícula completa" />
-        <p className="text-sm text-slate-600">Escolha por onde começar. O roteiro leva você passo a passo: dados, endereço, processo, pacote, pagamento e responsáveis.</p>
+        <p className="text-sm text-slate-600">Escolha por onde começar. O roteiro leva você passo a passo: dados, endereço, processo, pacote e responsáveis. O pagamento é no Caixa do aluno.</p>
         <CampoBusca b={busca} placeholder="Nome do interessado ou nº do orçamento" />
         {busca.modo === "curto" && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Pesquise acima para ver orçamentos aprovados e interessados — ou comece uma pessoa nova abaixo.</p>}
         {busca.modo !== "curto" && <Card title="1. Orçamento aprovado (recomendado)">
@@ -87,7 +91,7 @@ export function MatriculaWizard() {
           </ul>
           <MaisResultados b={busca} />
         </Card>}
-        <Card title="3. Pessoa nova"><button className={btn2Cls} onClick={() => iniciar(novoRascunho())}>Começar do zero</button></Card>
+        <Card title="3. Pessoa nova"><div className="flex flex-wrap items-center gap-3"><button className={btn2Cls} onClick={() => iniciar(novoRascunho())}>Começar do zero</button><button type="button" className={classeTeste} onClick={() => { iniciar(comTeste(novoRascunho())); setPasso(2); setAlcancado(2); }}>Gerar aluno de teste</button></div></Card>
       </div>
     );
   }
@@ -100,7 +104,7 @@ export function MatriculaWizard() {
   const r: Rascunho = resolvida ? { ...rascunho, itens: resolvida.itens } : rascunho;
   const set = (p: Partial<Rascunho>) => setRascunho({ ...r, ...p });
   const id: PassoId = PASSOS[passo].id;
-  const erros = [...validarPasso(state, id, r, HOJE), ...(id === "pacote" && resolvida ? resolvida.pendencias : [])];
+  const erros = [...validarPasso(state, id, r, HOJE, { pagarNoCaixa: true }), ...(id === "pacote" && resolvida ? resolvida.pendencias : [])];
   const c = totais(state, r);
   const ativos = state.funcionarios.filter((x) => x.ativo);
   const alunoExistente = state.alunos.find((a) => a.cpf === r.cpf.replace(/\D/g, ""));
@@ -110,15 +114,13 @@ export function MatriculaWizard() {
     setMostrarErros(false); setPasso(passo + 1); setAlcancado(Math.max(alcancado, passo + 1));
   };
   const concluir = () => {
-    const res = run((s) => finalizarMatricula(s, r, HOJE));
+    const res = run((s) => finalizarMatricula(s, r, HOJE, { pagarNoCaixa: true }));
     if (!res.ok) { setErroFinal(res.erro); return; }
-    // Matrícula concluída: abre o financeiro do aluno (o contrato fica a um clique, no destaque da venda).
+    // Matrícula registrada: segue para o Caixa do aluno; ela fica ativa quando o pagamento for concluído.
     const venda = res.state.vendas.find((v) => v.id === res.id)!;
     setRascunho(null); setErroFinal("");
-    concluida(venda.alunoId, venda.id);
+    irAoCaixa(venda.alunoId, "Matrícula registrada. Ela fica ativa quando o pagamento for concluído.");
   };
-  const pagto = pagamentoDoRascunho(r, HOJE);
-  const NOME = Object.fromEntries(FORMAS.map((f) => [f.id, f.nome])) as Record<FormaPagamento, string>;
 
   return (
     <div className="space-y-4">
@@ -142,6 +144,7 @@ export function MatriculaWizard() {
       <Card title={`Passo ${passo + 1} de ${PASSOS.length} — ${PASSOS[passo].nome}`}>
         {id === "pessoa" && (
           <div className="grid gap-3 sm:grid-cols-2">
+            {!r.orcamentoId && <div className="sm:col-span-2"><button type="button" className={classeTeste} onClick={() => set(comTeste(r))}>Preencher com aluno de teste</button></div>}
             <Campo label="Nome completo *" className="sm:col-span-2"><input className={inputCls} value={r.nome} onChange={(e) => set({ nome: e.target.value })} /></Campo>
             <Campo label="CPF *"><input className={inputCls} {...attrsCpf} value={r.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} /></Campo>
             <Campo label="Data de nascimento *"><input className={inputCls} type="date" value={r.nascimento} onChange={(e) => set({ nascimento: e.target.value })} /></Campo>
@@ -203,12 +206,6 @@ export function MatriculaWizard() {
             <ResumoDaCompra resolvida={resolvida ?? { itens: r.itens, porBloco: [], pendencias: [] }} comercialCents={c.comercial} descontoCents={c.desconto} taxasCents={c.taxas} totalCents={c.total} />
           </div>
         )}
-        {id === "pagamento" && (
-          <div className="space-y-4">
-            <PagamentoEmEtapas total={c.total} value={r} onChange={set} hoje={HOJE} regras={regrasDoRascunho(state, r, HOJE)} />
-            <p className="text-xs text-slate-500">Aqui se registra a condição combinada. O recebimento só é confirmado pelo caixa — Pix ou comprovante não equivalem a confirmação.</p>
-          </div>
-        )}
         {id === "responsaveis" && (
           <div className="space-y-4">
             {([["negociadorId", "Quem negociou? (crédito comercial)"], ["operadorId", "Quem conclui a matrícula?"], ["caixaId", "Quem recebe no caixa?"]] as const).map(([k, l]) => (
@@ -229,7 +226,7 @@ export function MatriculaWizard() {
             <dt className="text-slate-500">Processo</dt><dd>Categoria {r.categoria} · {r.tipoProcesso} · {r.unidade}</dd>
             <dt className="text-slate-500">Itens</dt><dd>{r.itens.map((l) => `${l.qtd > 1 ? `${l.qtd}x ` : ""}${nomeDaLinha(state, l)}`).join("; ")}</dd>
             <dt className="text-slate-500">Valores</dt><dd>Comercial {brl(c.comercialLiquido)} + taxas {brl(c.taxas)} = <strong>{brl(c.total)}</strong></dd>
-            <dt className="text-slate-500">Pagamento</dt><dd>{(pagto.linhas ?? []).map((l) => `${l.entrada ? "Entrada" : l.parcelas > 1 ? `${l.parcelas}x` : "À vista"} ${brl(l.valorCents)} (${NOME[l.forma]})`).join(" + ")}</dd>
+            <dt className="text-slate-500">Pagamento</dt><dd>Definido no próximo passo, no Caixa do aluno.</dd>
             <dt className="text-slate-500">Autoria</dt><dd>Negociador {nomeFunc(state, r.negociadorId)} · operador {nomeFunc(state, r.operadorId)} · caixa {nomeFunc(state, r.caixaId)}</dd>
           </dl>
         )}
@@ -243,9 +240,7 @@ export function MatriculaWizard() {
           <button className={btn2Cls} disabled={passo === 0} onClick={() => { setPasso(passo - 1); setMostrarErros(false); }}>← Voltar</button>
           {id === "revisao"
             ? <button className={btnCls} disabled={erros.length > 0} onClick={concluir}>Concluir matrícula</button>
-            : id === "pagamento" && erros.length > 0
-              ? <p className="max-w-sm self-center text-right text-xs text-slate-500">Para avançar: {erros[0]}</p>
-              : <button className={btnCls} onClick={avancar}>Avançar →</button>}
+            : <button className={btnCls} onClick={avancar}>Avançar →</button>}
         </div>
       </Card>
     </div>

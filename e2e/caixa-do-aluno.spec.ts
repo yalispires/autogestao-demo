@@ -129,3 +129,28 @@ test("só aparecem categoria e câmbio que existem na frota", async ({ page }) =
   await page.getByRole("group", { name: "Categoria", exact: true }).getByRole("button", { name: "Ônibus D" }).click();
   await expect(page.getByRole("group", { name: "Câmbio: Ônibus" }).getByRole("button")).toHaveText(["Manual", "Automático"]);
 });
+
+test("desconto em um item só, na própria linha, e o total acompanha", async ({ page }) => {
+  await comprar(page, { duasCategorias: true });
+  await page.getByLabel(/^Desconto: .*moto/i).fill("5000");
+  await expect(resumo(page)).toContainText("R$ 1.200,00");
+  await page.getByLabel(/^Acréscimo: .*carro/i).fill("1000");
+  await expect(resumo(page)).toContainText("R$ 1.210,00");
+  await toca(page, "Dinheiro");
+  await confirmar(page).click();
+  await expect(destaque(page)).toBeVisible();
+  expect((await daVenda(page)).v).toMatchObject({ comercialCents: 121000, descontoCents: 5000 });
+});
+
+test("promissória sozinha é recusada; com um pagamento agora é aceita", async ({ page }) => {
+  await comprar(page);
+  await toca(page, "Promissória");
+  await expect(resumo(page)).toContainText("precisam de algum pagamento agora");
+  await confirmar(page).click();
+  await expect(page.locator("#baloes").getByRole("alert")).toContainText("algum pagamento agora");
+  expect((await daVenda(page)).v.pagamentoPendente).toBe(true);
+  await page.getByLabel("Valor em Promissória").fill("80000");
+  await toca(page, "Dinheiro");
+  await confirmar(page).click();
+  await expect(destaque(page)).toBeVisible();
+});

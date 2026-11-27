@@ -7,7 +7,7 @@ import { Dinheiro } from "@/components/Dinheiro";
 import { Aviso, btnCls, inputCls, useStore } from "@/components/fase2/store";
 import { contasDeRecebimento, data, useUsuarioAtual } from "@/components/fase3/shared";
 import { cartaoDoRecebimento } from "@/domain/finance";
-import { meioDoCartao, meiosDe, regraDeParcelamento } from "@/domain/meiosPagamento";
+import { entradaMinima, meioDoCartao, meiosDe, regraDeParcelamento } from "@/domain/meiosPagamento";
 import type { LinhaNegociacao } from "@/domain/negociacao";
 import { HOJE } from "@/domain/relogio";
 import type { FormaPagamento } from "@/domain/types";
@@ -23,8 +23,8 @@ const rot = "mb-1 block text-xs font-medium text-slate-600";
 const mini = (on: boolean) => `min-h-10 rounded-xl border px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-orange-600 ${on ? "border-orange-500 bg-orange-50 text-orange-900" : "border-slate-300 bg-white text-slate-700 hover:border-orange-300"}`;
 const limpa = (v: string) => v.replace(/[^\d,]/g, "").slice(0, 10);
 
-export function CarrinhoPagamento({ total, tipoProcesso, onConfirmar }: {
-  total: number; tipoProcesso?: string;
+export function CarrinhoPagamento({ total, tipoProcesso, bloqueio, onConfirmar }: {
+  total: number; tipoProcesso?: string; /** o que impede confirmar antes mesmo do pagamento (ex.: desconto acima da alçada) */ bloqueio?: string;
   /** devolve a mensagem de erro, ou null quando deu certo */ onConfirmar: (linhas: LinhaNegociacao[]) => string | null;
 }) {
   const { state } = useStore();
@@ -58,7 +58,7 @@ export function CarrinhoPagamento({ total, tipoProcesso, onConfirmar }: {
   const cartaoDe = (i: Item) => ({ modo: i.modo === "debito" ? ("debito" as const) : ("credito" as const), parcelas: i.modo === "parcelado" ? i.vezes : 1 });
   const agora: PagoAgora[] = itens.filter((i) => ehAgora(i.forma)).map((i) => ({ forma: i.forma, valorCents: valorDe(i), contaId: contaPara(i.forma), ...(i.forma === "cartao" ? { cartao: cartaoDe(i) } : {}) }));
   const depois: ParaDepois[] = itens.filter((i) => !ehAgora(i.forma)).map((i) => ({ forma: i.forma, valorCents: valorDe(i), parcelas: i.parcelas, primeiroVencimento: i.venc }));
-  const erros = total <= 0 ? ["Não há valor a pagar."] : itens.length === 0 ? ["Escolha como o aluno vai pagar."] : falta > 0 ? [`Falta cobrir ${brl(falta)}.`] : errosDaCondicao(state, total, agora, depois, { tipoProcesso, hoje: HOJE, usuarioId: u.id });
+  const erros = bloqueio ? [bloqueio] : total <= 0 ? ["Não há valor a pagar."] : itens.length === 0 ? ["Escolha como o aluno vai pagar."] : falta > 0 ? [`Falta cobrir ${brl(falta)}.`] : errosDaCondicao(state, total, agora, depois, { tipoProcesso, hoje: HOJE, usuarioId: u.id });
   const naHora = (p: PagoAgora) => {
     if (p.forma === "dinheiro") return true;
     const r = meiosDe(state).baixa[p.forma === "cartao" ? meioDoCartao(p.cartao!) : "pix"];
@@ -136,6 +136,7 @@ export function CarrinhoPagamento({ total, tipoProcesso, onConfirmar }: {
         <p className="flex justify-between gap-3 text-sm"><span>Total da compra</span><strong className="tabular-nums">{brl(total)}</strong></p>
         {itens.length > 0 && <ul className="space-y-1 border-t border-slate-300 pt-2 text-sm">{itens.map((i) => <li key={i.id} className="flex justify-between gap-3"><span>{NOME_DA_FORMA[i.forma]}{!ehAgora(i.forma) ? ` ${i.parcelas}x` : i.forma === "cartao" && i.modo === "parcelado" ? ` ${i.vezes}x no cartão` : ""}</span><span className="tabular-nums">{brl(valorDe(i))}</span></li>)}</ul>}
         {entrada > 0 && entrada < total && <p className="flex justify-between gap-3 border-t border-slate-300 pt-2 text-xs text-slate-600"><span>Entrada (pago agora)</span><span className="tabular-nums">{brl(entrada)}</span></p>}
+        {depois.length > 0 && <p className={`rounded-lg px-2 py-1.5 text-xs ${entrada >= entradaMinima(regra, total) ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>{entrada >= entradaMinima(regra, total) ? "O pagamento de agora já permite promissória e boleto." : (regra.entradaMinimaPct ?? 0) > 0 ? <>Para promissória ou boleto, pagar agora pelo menos <strong>{brl(entradaMinima(regra, total))}</strong> ({regra.entradaMinimaPct}%).</> : "Promissória e boleto precisam de algum pagamento agora."}</p>}
         <div className="h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden><div className={`h-full ${falta < 0 ? "bg-red-600" : falta === 0 && total > 0 ? "bg-emerald-600" : "bg-orange-500"}`} style={{ width: `${total > 0 ? Math.min(100, (coberto / total) * 100) : 0}%` }} /></div>
         <p role="status" className={`flex items-baseline justify-between gap-3 text-sm font-bold ${falta < 0 ? "text-red-700" : falta === 0 ? "text-emerald-800" : "text-amber-900"}`}>
           <span>{falta < 0 ? "Passou do total" : falta === 0 ? "Total coberto" : "Falta"}</span>{falta !== 0 && <span className="text-xl tabular-nums">{brl(Math.abs(falta))}</span>}
