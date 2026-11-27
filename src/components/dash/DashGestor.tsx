@@ -4,11 +4,12 @@ import { comFiltro } from "@/lib/destinos";
 import { useState } from "react";
 import { Chips } from "@/components/ui";
 import { Dinheiro } from "@/components/Dinheiro";
-import { Aviso, btnCls, useIrPara, useStore } from "@/components/fase2/store";
+import { Aviso, btnCls, useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
 import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
 import { useUsuarioAtual } from "@/components/fase3/shared";
-import { funilComercial, resumoVendas, vendasPorResponsavel } from "@/domain/comercial";
+import { funilComercial, resumoVendas, vendasDoPeriodo, vendasPorResponsavel } from "@/domain/comercial";
+import { JanelaDoPainel } from "./JanelaDoPainel";
 import { progressoPessoal } from "@/domain/metas";
 import { METRICAS_UNIDADE, comparativoUnidades, decisoesPendentes, definirMetaVendas, metaDoEscopo, progressoMeta, proporcoesFinanceiras, resumoCaixasUnidade, serieFinanceira, type MetricaUnidade } from "@/domain/dashboards";
 import { fluxoProjetado } from "@/domain/fluxo";
@@ -116,6 +117,8 @@ export function DashGestor() {
   const ant = periodoAnterior(p);
   const filtroAtual = comFiltro(p.id, unidade, p.de, p.ate);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [janela, setJanela] = useState<"ticket" | "faltas" | null>(null);
+  const abrirFicha = useAbrirFicha();
   const unidades = (unidade ? [unidade] : undefined);
   const res = calcularPainel(state, p, { hoje: HOJE, unidade });
   const r = (id: string) => res.find((x) => x.def.id === id)!;
@@ -144,6 +147,13 @@ export function DashGestor() {
   const kpi = (id: string, cor: Cor, icone: string, anel?: { pct: number | null; legenda: string }) => <MetricaDeIndicador r={r(id)} fmt={(x) => fmt(x, x.valor)} onAbrir={abrir(id)} cor={cor} icone={icone} anel={anel} />;
 
   const nomeDe = (id: string) => state.funcionarios.find((x) => x.id === id)?.nome ?? "—";
+  const alunoDe = (id: string) => state.alunos.find((a) => a.id === id);
+  const verFicha = (id: string, aba?: string) => () => { setJanela(null); abrirFicha(id, aba); };
+  const linhasDaJanela = janela === "ticket"
+    ? vendasDoPeriodo(state, f).map((v) => <LinhaItem key={v.id} inteiro rotulo={`Venda de ${alunoDe(v.alunoId)?.nome ?? "—"}. Abrir a ficha`} onClick={verFicha(v.alunoId, "lancamentos")} principal={alunoDe(v.alunoId)?.nome ?? "—"} secundario={`${dm(v.criadaEm)} · ${v.tipo === "matricula_completa" ? "matrícula" : "venda avulsa"} · negociou ${nomeDe(v.negociadorId)}`} direita={<span className="font-semibold tabular-nums">{brl(v.comercialCents)}</span>} />)
+    : janela === "faltas"
+      ? state.agenda.aulas.filter((a) => (a.status === "falta" || a.status === "cancelada") && a.data >= p.de && a.data <= p.ate && (!unidade || alunoDe(a.alunoId)?.unidade === unidade)).sort((a, b) => b.data.localeCompare(a.data) || b.hora.localeCompare(a.hora)).map((a) => <LinhaItem key={a.id} inteiro rotulo={`${alunoDe(a.alunoId)?.nome ?? "—"}, aula de ${dm(a.data)}. Abrir a ficha`} onClick={verFicha(a.alunoId, "pratica")} principal={alunoDe(a.alunoId)?.nome ?? "—"} secundario={`${dm(a.data)} às ${a.hora} · ${nomeDe(a.instrutorId)}${a.cancelamento?.justificativa ? ` · ${a.cancelamento.justificativa}` : ""}`} direita={<span className={`text-xs font-semibold ${a.status === "falta" ? "text-red-700" : "text-amber-700"}`}>{a.status === "falta" ? "falta" : "cancelada"}</span>} />)
+      : [];
   const link = "rounded font-semibold text-orange-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600";
 
   return (
@@ -183,12 +193,12 @@ export function DashGestor() {
         <FaixaMetricas colunas="lg:grid-cols-4">
           {kpi("matriculas", "azul", "users")}
           {kpi("conversao", "laranja", "users", { pct: valorPct("conversao"), legenda: "" })}
-          <Metrica rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => irPara("comercial", filtroAtual)} rotuloAbrir="Abrir o comercial" />
+          <Metrica rotulo="Ticket médio" cor="verde" icone="banknote" valor={vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)} semDado={vendas.ticketMedioCents === null ? "Nenhuma venda no período" : undefined} nota={vendas.ticketMatriculaCents === null ? "por venda" : `matrícula: ${brl(vendas.ticketMatriculaCents)}`} dica="Valor vendido ÷ número de vendas do período." onAbrir={() => setJanela("ticket")} rotuloAbrir="Ver as vendas" />
           {kpi("ocupacao_frota", "ciano", "calendar", { pct: valorPct("ocupacao_frota"), legenda: "dos horários usados" })}
           {kpi("aprov_teorica", "violeta", "clipboard-check", { pct: valorPct("aprov_teorica"), legenda: "" })}
           {kpi("aprov_pratica", "verde", "clipboard-check", { pct: valorPct("aprov_pratica"), legenda: "" })}
           {kpi("parados", "ambar", "users")}
-          <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => irPara("pedagogico", filtroAtual)} rotuloAbrir="Abrir o pedagógico" />
+          <Metrica rotulo="Faltas e cancelamentos" cor="vermelho" icone="calendar" valor={`${faltas.faltas + faltas.canceladas}`} semDado={faltas.faltasPct === null ? "Nenhuma aula com desfecho" : undefined} nota={faltas.faltasPct === null ? undefined : `faltas ${pctTxt(faltas.faltasPct)} · cancelamentos ${pctTxt(faltas.canceladasPct)}`} dica="Aulas com falta do aluno ou canceladas, no período." onAbrir={() => setJanela("faltas")} rotuloAbrir="Ver as aulas" />
         </FaixaMetricas>
       </Secao>
 
@@ -247,6 +257,12 @@ export function DashGestor() {
         { rotulo: "Saldo previsto em 30 dias", valor: brl(proj30.saldoFinal), tom: proj30.saldoFinal < 0 ? "alerta" : "ok" },
       ]} />
 
+      {janela && (
+        <JanelaDoPainel titulo={`${janela === "ticket" ? "Vendas do período" : "Faltas e cancelamentos"} (${linhasDaJanela.length})`} sub={janela === "ticket" ? `${p.rotulo}. Ticket médio: ${vendas.ticketMedioCents === null ? "—" : brl(vendas.ticketMedioCents)}.` : p.rotulo} onFechar={() => setJanela(null)}
+          acao={janela === "ticket" ? { rotulo: "Abrir o comercial", onClick: () => irPara("comercial", filtroAtual) } : { rotulo: "Abrir o pedagógico", onClick: () => irPara("pedagogico", filtroAtual) }}>
+          {linhasDaJanela.length === 0 ? <Vazio>Nada neste período.</Vazio> : <ul className="divide-y divide-slate-100">{linhasDaJanela}</ul>}
+        </JanelaDoPainel>
+      )}
       {sel && <Detalhe r={sel} unidade={unidade ?? ""} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>
   );

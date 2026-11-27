@@ -15,7 +15,7 @@ const media = (total: number, n: number) => (n > 0 ? Math.round(total / n) : nul
 export const entradaDoLead = (l: Lead) => l.historico[0]?.em;
 const primeiraVersao = (o: Orcamento) => o.versoes[0];
 const leadDe = (s: State, o: Orcamento) => s.leads.find((l) => l.id === o.leadId);
-const vendasDoPeriodo = (s: State, f: FiltroComercial) => s.vendas.filter((v) => dentro(v.criadaEm, f) && (!f.unidade || v.unidade === f.unidade));
+export const vendasDoPeriodo = (s: State, f: FiltroComercial) => s.vendas.filter((v) => dentro(v.criadaEm, f) && (!f.unidade || v.unidade === f.unidade));
 
 // ---------------- Funil ----------------
 export interface PassoFunil { id: string; rotulo: string; valor: number; /** % em relação ao passo anterior (null = sem base). */ pctDoAnterior: number | null }

@@ -1,7 +1,7 @@
 "use client";
 import { usePodeAbrir } from "@/components/navegacao";
 import { lerFiltro } from "@/lib/destinos";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Chips, PageHeader } from "@/components/ui";
 import { PERIODOS, comValor, comparar, periodo, periodoAnterior, type BlocoPainel, type PeriodoId, type Valor } from "@/domain/indicadores";
@@ -11,6 +11,7 @@ import { HOJE } from "@/domain/relogio";
 import { addDays, brl } from "@/lib/money";
 import { btn2Cls, inputCls, useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
 import { useEscopoUnidade, useUsuarioAtual } from "@/components/fase3/shared";
+import { JanelaDoPainel } from "@/components/dash/JanelaDoPainel";
 import { COR, GraficoBarras, Legenda, MapaCalor, Moldura, Vazio } from "./graficos";
 
 const BLOCOS: { id: BlocoPainel; titulo: string; icone: string }[] = [
@@ -54,22 +55,15 @@ export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, unidade = "", onFech
   const abrirFicha = useAbrirFicha();
   const irPara = useIrPara();
   const [limite, setLimite] = useState(40);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onFechar(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onFechar]);
   const destino = DESTINO[r.def.id];
   const valorReg = (v?: number) => v === undefined ? null : r.def.medida === "pct" ? null : r.def.medida === "brl" ? brl(v) : null;
   return (
-    <div className="fixed inset-0 z-[65] flex justify-end bg-slate-900/40 backdrop-blur-[2px]" role="dialog" aria-modal aria-label={r.def.nome} onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
+    <JanelaDoPainel titulo={r.def.nome} sub={rotuloPeriodo} onFechar={onFechar}>
+        <div className="space-y-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{rotuloPeriodo}</p>
-            <h2 className="text-lg font-bold text-slate-900">{r.def.nome}</h2>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{r.valor.tipo === "ok" ? fmt(r, r.valor) : r.valor.motivo}</p>
+            <p className="text-2xl font-bold tabular-nums text-slate-900">{r.valor.tipo === "ok" ? fmt(r, r.valor) : r.valor.motivo}</p>
             <p className="text-xs text-slate-500">Antes ({rotuloAnterior}): {r.anterior.tipo === "ok" ? fmt(r, r.anterior) : r.anterior.motivo} · {r.comparacao.texto}</p>
           </div>
-          <button className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" onClick={onFechar} aria-label="Fechar"><Icone nome="x" className="h-5 w-5" /></button>
-        </div>
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <details className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
             <summary className="cursor-pointer font-semibold text-slate-800">Como é calculado</summary>
             <p className="mt-2"><strong>Origem:</strong> {r.def.origem}</p>
@@ -97,8 +91,7 @@ export function Detalhe({ r, rotuloPeriodo, rotuloAnterior, unidade = "", onFech
           )}
           {r.registros.length > limite && <button className={btn2Cls} onClick={() => setLimite(limite + 40)}>Mostrar mais ({r.registros.length - limite})</button>}
         </div>
-      </div>
-    </div>
+    </JanelaDoPainel>
   );
 }
 

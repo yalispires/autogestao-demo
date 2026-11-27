@@ -39,11 +39,15 @@ test("painel: unidade e período seguem para a análise e continuam ao voltar", 
 test("gerente: exames a registrar abre os resultados, e negociações em aberto bate com a lista", async ({ page }) => {
   await abrir(page, "/gerente/painel");
   await page.getByRole("button", { name: /^Exames a registrar/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Lançar os resultados" }).click();
   await abaAtiva(page, "Resultados");
   await abrir(page, "/gerente/painel");
   const cartao = page.getByRole("button", { name: /^Negociações em aberto: \d+/ });
   const n = Number((await cartao.getAttribute("aria-label"))!.match(/: (\d+)/)![1]);
   await cartao.click();
+  const janela = page.getByRole("dialog", { name: `Negociações em aberto (${n})` });
+  await expect(janela.getByRole("listitem")).toHaveCount(n);
+  await janela.getByRole("button", { name: "Abrir a Central de Propostas" }).click();
   await abaAtiva(page, "Acompanhamento");
   await expect(page.getByRole("heading", { name: `Oportunidades (${n})` })).toBeVisible();
 });

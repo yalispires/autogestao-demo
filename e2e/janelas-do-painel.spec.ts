@@ -52,3 +52,25 @@ test("a janela cabe no celular", async ({ page }) => {
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(360);
   expect(caixa.height).toBeLessThanOrEqual(740);
 });
+
+for (const [perfil, regiao, quantos] of [
+  ["gestor", "Resumo financeiro", 6],
+  ["gestor", "Indicadores estratégicos", 8],
+  ["gerente", "Hoje na unidade", 9], // sem "Envelopes a conferir", que precisa de permissão
+] as const) {
+  test(`${perfil}: cada cartão de "${regiao}" abre a janela sem sair do painel`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await abrir(page, `/${perfil}/painel`);
+    const cartoes = page.getByRole("region", { name: regiao }).getByRole("button");
+    await expect(cartoes).toHaveCount(quantos);
+    for (let i = 0; i < quantos; i++) {
+      await cartoes.nth(i).click();
+      const janela = page.getByRole("dialog");
+      await expect(janela, `cartão ${i + 1}`).toBeVisible();
+      expect(await janela.evaluate((d) => getComputedStyle(d, "::backdrop").backdropFilter)).toContain("blur");
+      await expect(page).toHaveURL(new RegExp(`/${perfil}/painel$`));
+      await janela.getByRole("button", { name: "Fechar" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+}

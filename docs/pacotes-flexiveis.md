@@ -98,3 +98,6 @@ Verificação: 601 testes de regras, tipos, lint (0 erros) e montagem; testes de
 
 ## Cartões do "Meu dia" abrem em janela (27/11/2026)
 Os cinco cartões do topo do painel da atendente abrem a lista numa janela sobre a página, com o fundo desfocado (`components/dash/JanelaDoPainel.tsx`, `<dialog>` do navegador). Fecha no X, no Esc ou tocando fora. Tocar em um item leva à tarefa ou à ficha. As listas da própria página continuam.
+
+## Janelas nos painéis do gestor e do gerente (27/11/2026)
+Todos os cartões do topo dos dois painéis abrem a janela central com fundo desfocado. Os números calculados, que abriam uma gaveta lateral, usam a mesma janela (vale também para a tela de indicadores). Ticket médio, faltas e cancelamentos e os cartões do gerente, que trocavam de tela, agora mostram a lista, com um botão no rodapé para a tela completa. "Envelopes a conferir" continua só para quem tem a permissão. Verificação: 601 testes de regras e 203 de navegador.

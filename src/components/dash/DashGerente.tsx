@@ -1,11 +1,14 @@
 "use client";
 import { AlertaCapacidade } from "./AlertaCapacidade";
 import { useAbrirPendencia } from "@/components/navegacao";
-import { aberta, filtrarOportunidades, oportunidadesVisiveis } from "@/domain/propostas";
+import { NOME_ETAPA, aberta, filtrarOportunidades, oportunidadesVisiveis } from "@/domain/propostas";
 import { vencidasParaCobrar } from "@/domain/finance";
 import { useState } from "react";
 import { BotaoEncaixe, GavetaEncaixe } from "./Encaixe";
-import { useIrPara, useStore } from "@/components/fase2/store";
+import { useAbrirFicha, useIrPara, useStore } from "@/components/fase2/store";
+import { JanelaDoPainel } from "./JanelaDoPainel";
+import { envelopesPendentes } from "@/domain/conferencia";
+import { abertoRecebivel } from "@/domain/finance";
 import { Detalhe, fmt } from "@/components/fase6/PainelGestorView";
 import { useFiltroPeriodo } from "@/components/fase6/FiltroPeriodo";
 import { useUsuarioAtual } from "@/components/fase3/shared";
@@ -30,6 +33,9 @@ const CORES_AREA: Cor[] = ["laranja", "azul", "ambar", "violeta", "ciano", "verd
 const CARTAO = "min-w-0 rounded-xl border border-slate-200 bg-white p-4";
 const FUNCAO: Record<string, string> = { gestor: "Gestor", gerente: "Gerente", atendente: "Atendente" };
 
+/** Os cartões do topo que abrem uma lista na janela. */
+type Janela = "negociacoes" | "aulas" | "urgentes" | "vagos" | "resultados" | "cobrancas" | "envelopes";
+
 /** Gestão da unidade: o dia da operação, a equipe e o que precisa ser resolvido. */
 export function DashGerente() {
   const { state } = useStore();
@@ -41,6 +47,8 @@ export function DashGerente() {
   const ant = periodoAnterior(p);
   const [aberto, setAberto] = useState<string | null>(null);
   const [vaga, setVaga] = useState<{ veiculoId: string; data: string; hora: string } | null>(null);
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const abrirFicha = useAbrirFicha();
   const podeEnvelopes = u.pode("conferir_envelopes");
   const res = calcularPainel(state, p, { hoje: HOJE, unidade });
   const r = (id: string) => res.find((x) => x.def.id === id)!;
@@ -56,9 +64,11 @@ export function DashGerente() {
   const meta = progressoMeta(state, { hoje: HOJE, unidade });
   const pend = areas.flatMap((a) => a.itens);
   const urgentes = pend.filter((x) => x.prioridade === "alta").length;
-  const cobrancas = vencidasParaCobrar(state, HOJE, unidade).length;
+  const vencidas = vencidasParaCobrar(state, HOJE, unidade);
+  const cobrancas = vencidas.length;
   const abrirPendencia = useAbrirPendencia();
-  const negociacoes = filtrarOportunidades(oportunidadesVisiveis(state, u.id, HOJE), { unidade }).filter((x) => aberta(x.etapa)).length;
+  const emAberto = filtrarOportunidades(oportunidadesVisiveis(state, u.id, HOJE), { unidade }).filter((x) => aberta(x.etapa));
+  const negociacoes = emAberto.length;
   const nome = eu?.nome.split(" ")[0] ?? "";
   const dia = new Date(`${HOJE}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const prop = proporcoesFinanceiras(state, p, HOJE, unidade);
@@ -68,6 +78,31 @@ export function DashGerente() {
   const maxArea = Math.max(1, ...areas.map((a) => a.total));
   const mediaAbertas = equipe.length ? equipe.reduce((a, x) => a + x.abertas, 0) / equipe.length : 0;
   const sobrecarregado = (x: (typeof equipe)[number]) => x.atrasadas >= 3 || (x.abertas >= 6 && x.abertas > mediaAbertas * 1.5);
+
+  // o conteúdo só é montado para a janela aberta; a contagem usa o mesmo critério do cartão
+  const alunoDe = (id: string) => state.alunos.find((a) => a.id === id);
+  const nomeAluno = (id: string) => alunoDe(id)?.nome ?? "—";
+  const primeiroNomeDe = (id: string) => state.funcionarios.find((x) => x.id === id)?.nome.split(" ")[0] ?? "—";
+  const sair = (ir: () => void) => () => { setJanela(null); ir(); };
+  const conteudo = (j: Janela): { titulo: string; sub: string; vazio: string; tela: { rotulo: string; onClick: () => void }; linhas: React.ReactNode[] } => {
+    switch (j) {
+      case "negociacoes": return { titulo: "Negociações em aberto", sub: "Com ou sem orçamento. Toque para abrir.", vazio: "Nenhuma negociação em aberto.", tela: { rotulo: "Abrir a Central de Propostas", onClick: () => irPara("orcamentos", `orcamentos:abertas:${unidade ?? ""}`) },
+        linhas: emAberto.map((x) => <LinhaItem key={x.lead.id} inteiro rotulo={`Negociação de ${x.lead.nome}. Abrir`} onClick={sair(() => irPara("orcamentos", `orcamentos:ver:${x.lead.id}`))} principal={x.lead.nome} secundario={`${NOME_ETAPA[x.etapa]} · ${primeiroNomeDe(x.responsavelId)}${x.proximoContato ? ` · retorno ${dm(x.proximoContato)}` : ""} · ${x.lead.whatsapp}`} direita={<>{x.totalCents > 0 && <span className="block font-semibold tabular-nums">{brl(x.totalCents)}</span>}{x.atrasada && <span className="block text-[11px] font-semibold text-red-700">retorno atrasado</span>}</>} />) };
+      case "aulas": return { titulo: "Aulas de hoje", sub: "Toque para abrir a ficha do aluno.", vazio: "Nenhuma aula hoje.", tela: { rotulo: "Abrir a agenda", onClick: () => irPara("agenda") },
+        linhas: state.agenda.aulas.filter((a) => a.data === HOJE && a.status !== "cancelada" && (!unidade || alunoDe(a.alunoId)?.unidade === unidade)).sort((a, b) => a.hora.localeCompare(b.hora)).map((a) => <LinhaItem key={a.id} inteiro rotulo={`Aula às ${a.hora}, ${nomeAluno(a.alunoId)}. Abrir a ficha`} onClick={sair(() => abrirFicha(a.alunoId, "pratica"))} aux={a.hora} principal={nomeAluno(a.alunoId)} secundario={`${primeiroNomeDe(a.instrutorId)} · ${a.cidade}`} direita={<span className="text-xs font-semibold text-slate-600">{a.status === "realizada" ? "feita" : a.status === "falta" ? "falta" : "marcada"}</span>} />) };
+      case "urgentes": return { titulo: "Pendências urgentes", sub: "Prioridade alta. Toque para resolver.", vazio: "Nenhuma pendência urgente.", tela: { rotulo: "Abrir pendências", onClick: () => irPara("pendencias", "pendencias:urgentes") },
+        linhas: pend.filter((x) => x.prioridade === "alta").map((x) => <LinhaItem key={x.id} inteiro rotulo={`${x.titulo}. Abrir`} onClick={sair(() => abrirPendencia.abrir(x))} principal={x.titulo} secundario={`${x.alunoId ? `${nomeAluno(x.alunoId)} · ` : ""}${primeiroNomeDe(x.responsavelId)} · prazo ${dm(x.prazo)}${x.descricao ? ` · ${x.descricao}` : ""}`} direita={x.prazo < HOJE ? <span className="text-xs font-semibold text-red-700">atrasada</span> : undefined} />) };
+      case "vagos": return { titulo: "Horários vagos hoje", sub: "Toque em um horário para ver quem quer encaixe.", vazio: "Nenhum horário vago hoje.", tela: { rotulo: "Abrir a agenda", onClick: () => irPara("agenda") },
+        linhas: agenda.mapa.flatMap((v) => v.horarios.filter((h) => h.estado === "livre").map((h) => <LinhaItem key={`${v.veiculoId}${h.hora}`} inteiro rotulo={`${v.nome} às ${h.hora}. Ver quem quer encaixe`} onClick={sair(() => setVaga({ veiculoId: v.veiculoId, data: HOJE, hora: h.hora }))} aux={h.hora} principal={v.nome} />)) };
+      case "resultados": return { titulo: "Exames a registrar", sub: "Provas que já passaram sem resultado.", vazio: "Nenhum resultado para registrar.", tela: { rotulo: "Lançar os resultados", onClick: () => irPara("exames", `exames:resultados:${unidade ?? ""}`) },
+        linhas: state.agenda.exames.filter((e) => e.status === "marcado" && e.data < HOJE && (!unidade || alunoDe(e.alunoId)?.unidade === unidade)).sort((a, b) => a.data.localeCompare(b.data)).map((e) => <LinhaItem key={e.id} inteiro rotulo={`Exame de ${nomeAluno(e.alunoId)} em ${dm(e.data)}. Lançar o resultado`} onClick={sair(() => irPara("exames", `exames:resultados:${unidade ?? ""}`))} aux={dm(e.data).slice(0, 5)} principal={nomeAluno(e.alunoId)} secundario={`${e.tipo === "teorico" ? "Teórico" : e.tipo === "pratico" ? "Prático" : e.tipo}${e.categoria ? ` ${e.categoria}` : ""} · ${e.local || e.cidade}`} />) };
+      case "cobrancas": return { titulo: "Cobranças em atraso", sub: "Parcelas vencidas. Toque para abrir as parcelas do aluno.", vazio: "Nenhuma parcela vencida.", tela: { rotulo: "Abrir no financeiro", onClick: () => irPara("financeiro", `financeiro:receber:vencida:${unidade ?? ""}`) },
+        linhas: [...vencidas].sort((a, b) => a.vencimento.localeCompare(b.vencimento)).map((x) => <LinhaItem key={x.id} inteiro rotulo={`${nomeAluno(x.alunoId)}, ${brl(abertoRecebivel(x))}. Abrir parcelas`} onClick={sair(() => abrirFicha(x.alunoId, "lancamentos"))} principal={nomeAluno(x.alunoId)} secundario={`${x.descricao} · ${alunoDe(x.alunoId)?.telefone ?? ""}`} direita={<><span className="block font-semibold tabular-nums">{brl(abertoRecebivel(x))}</span><span className="block text-[11px] font-semibold text-red-700">venceu {dm(x.vencimento)}</span></>} />) };
+      case "envelopes": return { titulo: "Envelopes a conferir", sub: "Do mais antigo para o mais novo.", vazio: "Nenhum envelope esperando.", tela: { rotulo: "Abrir a conferência", onClick: () => irPara("conferencia") },
+        linhas: envelopesPendentes(state, { hoje: HOJE, dias: 60, unidades }).map((x) => <LinhaItem key={`${x.contaId}${x.data}`} inteiro rotulo={`Envelope de ${x.donoNome} em ${dm(x.data)}. Conferir`} onClick={sair(() => irPara("conferencia"))} aux={dm(x.data).slice(0, 5)} principal={x.donoNome} secundario={`${x.unidade.replace("Unidade ", "")}${x.emAndamento ? " · dia em andamento" : ""}`} />) };
+    }
+  };
+  const lista = janela ? conteudo(janela) : null;
 
   return (
     <div className="space-y-6">
@@ -82,15 +117,15 @@ export function DashGerente() {
           {ind("vendas", "laranja", "shopping-bag", { pct: meta?.pct ?? null, legenda: "da meta deste mês" })}
           {ind("recebimentos", "azul", "wallet", { pct: prop.parcelasPagasPct, legenda: "das parcelas vencidas no período já pagas" })}
           {ind("matriculas", "verde", "users")}
-          <Metrica rotulo="Negociações em aberto" cor="violeta" icone="receipt" valor={String(negociacoes)} nota="com ou sem orçamento" onAbrir={() => irPara("orcamentos", `orcamentos:abertas:${unidade ?? ""}`)} rotuloAbrir="Ver a lista" />
-          <Metrica rotulo="Aulas de hoje" cor="ciano" icone="calendar" valor={String(agenda.aulas)} anel={{ pct: parte(agenda.realizadas, agenda.aulas), legenda: "já feitas" }} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
-          <Metrica rotulo="Pendências urgentes" cor="vermelho" icone="bell" valor={String(urgentes)} anel={{ pct: parte(urgentes, pend.length), legenda: "das pendências abertas" }} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => irPara("pendencias", "pendencias:urgentes")} rotuloAbrir="Abrir as urgentes" />
+          <Metrica rotulo="Negociações em aberto" cor="violeta" icone="receipt" valor={String(negociacoes)} nota="com ou sem orçamento" onAbrir={() => setJanela("negociacoes")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Aulas de hoje" cor="ciano" icone="calendar" valor={String(agenda.aulas)} anel={{ pct: parte(agenda.realizadas, agenda.aulas), legenda: "já feitas" }} nota={`${agenda.realizadas} feita(s) · ${agenda.restantes} por fazer`} onAbrir={() => setJanela("aulas")} rotuloAbrir="Ver a lista" />
+          <Metrica rotulo="Pendências urgentes" cor="vermelho" icone="bell" valor={String(urgentes)} anel={{ pct: parte(urgentes, pend.length), legenda: "das pendências abertas" }} nota={`${pend.length} abertas no total`} tom={urgentes ? "alerta" : undefined} onAbrir={() => setJanela("urgentes")} rotuloAbrir="Ver a lista" />
         </FaixaMetricas>
         <div className="mt-3"><FaixaMetricas colunas={podeEnvelopes ? "lg:grid-cols-4" : "lg:grid-cols-3"}>
-          <Metrica rotulo="Horários vagos hoje" cor="verde" icone="calendar" valor={String(agenda.horariosLivres)} anel={{ pct: parte(agenda.horariosLivres, horariosDoDia), legenda: "da grade de hoje" }} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => irPara("agenda")} rotuloAbrir="Abrir a agenda" />
-          <Metrica rotulo="Exames a registrar" cor="ambar" icone="clipboard-check" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => irPara("exames", `exames:resultados:${unidade ?? ""}`)} rotuloAbrir="Ver os resultados a lançar" />
-          <Metrica rotulo="Cobranças em atraso" cor="vermelho" icone="banknote" valor={String(cobrancas)} anel={{ pct: prop.vencidoPct, legenda: "do valor em aberto já venceu" }} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => irPara("financeiro", `financeiro:receber:vencida:${unidade ?? ""}`)} rotuloAbrir="Abrir as parcelas vencidas" />
-          {podeEnvelopes && <Metrica rotulo="Envelopes a conferir" cor="laranja" icone="clipboard-check" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => irPara("conferencia")} rotuloAbrir="Abrir a conferência" />}
+          <Metrica rotulo="Horários vagos hoje" cor="verde" icone="calendar" valor={String(agenda.horariosLivres)} anel={{ pct: parte(agenda.horariosLivres, horariosDoDia), legenda: "da grade de hoje" }} nota={`${agenda.veiculosAtivos} veículo(s) ativo(s)`} onAbrir={() => setJanela("vagos")} rotuloAbrir="Ver os horários" />
+          <Metrica rotulo="Exames a registrar" cor="ambar" icone="clipboard-check" valor={String(bancas.resultadosARegistrar)} nota="provas que já passaram" tom={bancas.resultadosARegistrar ? "alerta" : undefined} onAbrir={() => setJanela("resultados")} rotuloAbrir="Ver os resultados a lançar" />
+          <Metrica rotulo="Cobranças em atraso" cor="vermelho" icone="banknote" valor={String(cobrancas)} anel={{ pct: prop.vencidoPct, legenda: "do valor em aberto já venceu" }} nota="parcelas vencidas" tom={cobrancas ? "alerta" : undefined} onAbrir={() => setJanela("cobrancas")} rotuloAbrir="Ver as parcelas vencidas" />
+          {podeEnvelopes && <Metrica rotulo="Envelopes a conferir" cor="laranja" icone="clipboard-check" valor={String(caixas.envelopesPendentes)} nota={caixas.envelopesAtrasados ? `${caixas.envelopesAtrasados} com mais de 2 dias` : "nenhum atrasado"} tom={caixas.envelopesAtrasados ? "alerta" : undefined} onAbrir={() => setJanela("envelopes")} rotuloAbrir="Ver os envelopes" />}
         </FaixaMetricas></div>
       </Secao>
 
@@ -207,6 +242,11 @@ export function DashGerente() {
         </Secao>
       </div>
 
+      {lista && (
+        <JanelaDoPainel titulo={`${lista.titulo} (${lista.linhas.length})`} sub={lista.sub} acao={lista.tela} onFechar={() => setJanela(null)}>
+          {lista.linhas.length === 0 ? <Vazio>{lista.vazio}</Vazio> : <ul className="divide-y divide-slate-100">{lista.linhas}</ul>}
+        </JanelaDoPainel>
+      )}
       {vaga && <GavetaEncaixe inicial={vaga} onFechar={() => setVaga(null)} />}
       {sel && <Detalhe r={sel} unidade={unidade} rotuloPeriodo={p.rotulo} rotuloAnterior={ant.rotulo} onFechar={() => setAberto(null)} />}
     </div>
