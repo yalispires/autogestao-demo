@@ -7,7 +7,7 @@
 // Dentro de 2 e 3: preço da unidade vale mais que o geral, e o da modalidade comercial mais que o "todas".
 // O desconto da venda é aplicado uma única vez, depois, sobre o total comercial. Taxas nunca recebem desconto.
 import { NOME_COMERCIAL, idDaAula, nomeDaAula } from "./linhas";
-import { CATEGORIAS_AULA, categoriasDaModalidade, emStandby, nomeModalidade, temCambio } from "./modalidades";
+import { CATEGORIAS_AULA, categoriasDaModalidade, emStandby, nomeModalidade, temCambio, temVeiculo } from "./modalidades";
 import type { AulaContratada, Cambio, ConfigPrecos, LinhaItem, ModalidadeComercial, ModeloPacote, OrigemPreco, PrecoAula, Resultado, State } from "./types";
 
 const erro = (e: string): { ok: false; erro: string } => ({ ok: false, erro: e });
@@ -61,7 +61,8 @@ export const temExameTeorico = (c: ModalidadeComercial) => c === "pacote_inicial
 /** Adição e mudança de categoria só fazem a prova prática; aula avulsa não inclui exame. */
 export const temExamePratico = (c: ModalidadeComercial) => c !== "avulsa";
 
-function erroDaCategoria(s: State, categoria: string, comercial: ModalidadeComercial): string | null {
+function erroDaCategoria(s: State, categoria: string, comercial: ModalidadeComercial, cambio?: Cambio): string | null {
+  if (!emStandby(s, categoria) && categoriasDaModalidade(comercial).includes(categoria) && !temVeiculo(s, categoria, cambio)) return `Não há veículo ativo de ${nomeModalidade(categoria, cambio).replace(" (câmbio a conferir)", "")} na frota.`;
   if (emStandby(s, categoria)) return `${nomeModalidade(categoria, "manual").replace(/ manual$/, "")} está em standby: o gestor libera em Configurações e permissões.`;
   return categoriasDaModalidade(comercial).includes(categoria) ? null : `A categoria ${categoria} não vale para ${NOME_COMERCIAL[comercial].toLowerCase()}.`;
 }
@@ -76,7 +77,7 @@ const gerencia = (s: State, id: string) => { const f = s.funcionarios.find((x) =
 
 /** Bloco → linha com o preço aplicável. Preço digitado exige gerente/gestor. */
 export function montarBloco(s: State, b: BlocoPedido, c: Contexto, exames?: AulaContratada["exames"]): { ok: true; linha: LinhaItem } | { ok: false; erro: string; semPreco?: boolean } {
-  const e = erroDoBloco(b) ?? erroDaCategoria(s, b.categoria, c.comercial);
+  const e = erroDoBloco(b) ?? erroDaCategoria(s, b.categoria, c.comercial, b.cambio);
   if (e) return erro(e);
   const base = { categoria: b.categoria, ...(temCambio(b.categoria) ? { cambio: b.cambio } : {}), quantidade: b.quantidade, comercial: c.comercial, versaoTabela: configPrecos(s).versao, ...(exames && (exames.teorico || exames.pratico) ? { exames } : {}) };
   if (b.precoManualCents !== undefined) {
@@ -137,7 +138,7 @@ export function errosDasLinhas(s: State, itens: LinhaItem[], o: { unidade?: stri
       continue;
     }
     const a = l.aula;
-    const e = erroDoBloco(a) ?? erroDaCategoria(s, a.categoria, a.comercial);
+    const e = erroDoBloco(a) ?? erroDaCategoria(s, a.categoria, a.comercial, a.cambio);
     if (e) return e;
     if (a.exames?.teorico && !temExameTeorico(a.comercial)) return "A prova teórica só vem na primeira habilitação.";
     if (a.exames?.pratico && !temExamePratico(a.comercial)) return "Aula avulsa não inclui exame.";

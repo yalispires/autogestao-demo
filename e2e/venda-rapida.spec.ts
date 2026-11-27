@@ -159,10 +159,8 @@ test("comprar serviços não pede pagamento: conclui, vai ao Caixa do aluno e de
   expect(s1.vendas.slice(0, s0.vendas.length)).toEqual(s0.vendas);
   expect(s1.matriculas.length).toBe(s0.matriculas.length);
   expect(s1.vendas.at(-1).pagamentoPendente).toBe(true);
-  await page.getByLabel("Entrada", { exact: true }).selectOption({ label: "Não, sem entrada" });
-  await page.getByRole("button", { name: "+ Escolher a forma de pagamento" }).click();
-  await page.getByLabel("Forma de pagamento", { exact: true }).selectOption({ label: "Promissória" });
-  await page.getByRole("button", { name: "Confirmar negociação" }).click();
+  await page.getByRole("group", { name: "Adicionar forma de pagamento" }).getByRole("button", { name: "Promissória" }).click();
+  await page.getByRole("button", { name: "Confirmar pagamento" }).click();
   await expect(destaque(page)).toContainText("2 aulas de Carro manual");
   s1 = await estado(page);
   expect(s1.vendas.at(-1).pagamentoPendente).toBe(false);

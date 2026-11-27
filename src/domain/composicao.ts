@@ -1,7 +1,7 @@
 // A composição que o montador edita: blocos de aula (um por tipo) e serviços ou taxas do catálogo. As linhas e os preços
 // são calculados dela a cada vez, então mudar unidade, modalidade ou quantidade atualiza tudo sozinho.
 import { linhasDoModelo, modelosDisponiveis, montarBloco, temExamePratico, temExameTeorico } from "./precos";
-import { categoriasDaModalidade, temCambio } from "./modalidades";
+import { cambiosDaFrota, categoriasDaModalidade, temCambio } from "./modalidades";
 import type { Cambio, LinhaItem, ModalidadeComercial, State } from "./types";
 
 export interface BlocoForm { id: number; categoria: string; cambio?: Cambio; quantidade: number; /** preço digitado, em centavos (gerente ou gestor) */ precoManualCents?: number; /** quem autorizou o preço digitado */ autorizadoPorId?: string }
@@ -33,6 +33,12 @@ export function aplicarModelo(s: State, c: Composicao, modeloId: string, o: { un
   return { ...c, comercial: m.comercial, blocos: m.blocos.map((b, i) => ({ id: i + 1, categoria: b.categoria, cambio: b.cambio, quantidade: b.quantidade })), exames: m.incluiExames, modeloId: m.id };
 }
 
+/** Com um câmbio só na frota para a categoria, não há o que perguntar: ele já vale. */
+export const cambioEfetivo = (s: State, b: Pick<BlocoForm, "categoria" | "cambio">) => {
+  const daFrota = cambiosDaFrota(s, b.categoria);
+  return b.cambio ?? (daFrota.length === 1 ? daFrota[0] : undefined);
+};
+
 export interface LinhaDoBloco { blocoId: number; linha?: LinhaItem; erro?: string; semPreco?: boolean }
 export interface Resolvida { itens: LinhaItem[]; porBloco: LinhaDoBloco[]; /** o que impede de seguir */ pendencias: string[] }
 
@@ -50,8 +56,9 @@ export function resolverComposicao(s: State, c: Composicao, o: { unidade?: strin
   const comExame = new Set<string>();
   let primeiro = true;
   const comercial = c.comercial;
-  c.blocos.forEach((b, i) => {
-    if (!comercial || !usados.includes(b)) return;
+  c.blocos.forEach((original, i) => {
+    if (!comercial || !usados.includes(original)) return;
+    const b = { ...original, cambio: cambioEfetivo(s, original) };
     if (doModelo) { porBloco.push({ blocoId: b.id, linha: doModelo[i] }); return; }
     const chave = `${b.categoria}|${temCambio(b.categoria) ? b.cambio : ""}`;
     if (vistos.has(chave)) { porBloco.push({ blocoId: b.id, erro: "Este tipo de aula já está em outro bloco: some a quantidade lá." }); return; }

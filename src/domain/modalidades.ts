@@ -21,8 +21,13 @@ export function categoriasDaModalidade(comercial: ModalidadeComercial | ""): str
   if (comercial === "pacote_inicial" || comercial === "pacote_simultaneo" || comercial === "adicao") return ["A", "B"];
   return ["A", "B", "D", "E", "C", "ACC", SIMULADOR];
 }
-/** As que aparecem para vender: as da contratação, sem as que estão em standby. */
-export const categoriasDaContratacao = (s: State, comercial: ModalidadeComercial | "") => categoriasDaModalidade(comercial).filter((c) => !emStandby(s, c));
+/** Há veículo ativo para este tipo de aula? Só se vende o que a frota atende. */
+export const temVeiculo = (s: State, categoria: string, cambio?: Cambio) =>
+  s.frota.veiculos.some((v) => v.ativo && v.categoria === categoria && (!cambio || !temCambio(categoria) || (v.automatico ? "automatico" : "manual") === cambio));
+/** Os câmbios que existem na frota para a categoria (manual primeiro). */
+export const cambiosDaFrota = (s: State, categoria: string): Cambio[] => (temCambio(categoria) ? (["manual", "automatico"] as Cambio[]).filter((c) => temVeiculo(s, categoria, c)) : []);
+/** As que aparecem para vender: as da contratação, com veículo cadastrado e fora do standby. */
+export const categoriasDaContratacao = (s: State, comercial: ModalidadeComercial | "") => categoriasDaModalidade(comercial).filter((c) => !emStandby(s, c) && temVeiculo(s, c));
 
 export function definirStandby(s: State, d: { categoria: string; standby: boolean; usuarioId: string; hoje: string }): Resultado {
   if (s.funcionarios.find((f) => f.id === d.usuarioId && f.ativo)?.cargo !== "gestor") return { ok: false, erro: "Só o gestor liga ou desliga categorias." };

@@ -16,6 +16,8 @@ export interface LinhaNegociacao {
   parcelas?: number;
   /** Só para à vista: dar baixa no caixa na hora (vale quando o vencimento é hoje). */
   baixar?: boolean;
+  /** Pagamento no cartão: débito ou crédito e em quantas vezes na maquininha. */ cartao?: { modo: "debito" | "credito"; parcelas: number };
+  /** Conta em que o dinheiro entra (padrão: o caixa de quem recebe ou o banco). */ contaId?: string;
 }
 export interface PreviaParcela { descricao: string; vencimento: string; valorCents: number; forma: FormaPagamento }
 
@@ -23,7 +25,7 @@ export const totalLinhas = (linhas: LinhaNegociacao[]) => linhas.reduce((a, l) =
 
 /** O que vai ser cobrado, linha a linha (usado para “Visualizar parcelas” e para gerar as cobranças). */
 export function previaNegociacao(linhas: LinhaNegociacao[]): PreviaParcela[] {
-  const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || (l.parcelas ?? 1) > 1;
+  const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || l.forma === "boleto" || (l.parcelas ?? 1) > 1; // boleto e promissória são sempre cobrança futura
   const aVista = linhas.filter((l) => !parcelado(l));
   const temProm = linhas.some(parcelado);
   const out: PreviaParcela[] = [];
@@ -82,7 +84,7 @@ export function definirNegociacao(
     st = { ...st, seq: st.seq + 1 };
     novos.push({ id: `R${st.seq}`, vendaId, alunoId: v.alunoId, unidade: v.unidade, descricao: p.descricao, valorCents: p.valorCents, vencimento: p.vencimento, meio: p.forma, pagoCents: 0 });
   }
-  const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || (l.parcelas ?? 1) > 1;
+  const parcelado = (l: LinhaNegociacao) => l.forma === "promissoria" || l.forma === "boleto" || (l.parcelas ?? 1) > 1; // boleto e promissória são sempre cobrança futura
   const aVista = d.linhas.filter((l) => !parcelado(l) && l.vencimento <= d.hoje);
   const proms = d.linhas.filter((l) => !aVista.includes(l));
   const pagamento = {
@@ -108,9 +110,9 @@ export function definirNegociacao(
     const rec = novos.find((r) => r.valorCents === l.valorCents && r.meio === l.forma && r.vencimento === l.vencimento && !baixados.has(r.id));
     if (!rec) continue;
     baixados.add(rec.id);
-    const conta = l.forma === "dinheiro" ? caixa : banco;
+    const conta = st.fin.contas.find((c) => c.id === l.contaId) ?? (l.forma === "dinheiro" ? caixa : banco);
     if (!conta) return erro("Não há caixa ou conta bancária cadastrados para dar baixa.");
-    const r = registrarRecebimento(st, { recebivelId: rec.id, valorCents: rec.valorCents, meio: l.forma, contaId: conta.id, hoje: d.hoje, usuarioId: d.usuarioId });
+    const r = registrarRecebimento(st, { recebivelId: rec.id, valorCents: rec.valorCents, meio: l.forma, contaId: conta.id, hoje: d.hoje, usuarioId: d.usuarioId, ...(l.forma === "cartao" && l.cartao ? { cartao: l.cartao } : {}) });
     if (!r.ok) return r;
     st = r.state;
   }

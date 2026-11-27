@@ -9,15 +9,13 @@ import { Icone } from "@/components/Icone";
 import { Badge, Secao } from "@/components/ui";
 import { calcularOrcamento, registrarVenda } from "@/domain/engine";
 import { carteira, contratoVencido, enviarParaAssinatura, registrarAssinatura } from "@/domain/finance";
-import { devolverCredito, registrarEntrega, removerCredito } from "@/domain/contratados";
+import { devolverCredito, registrarEntrega, removerCredito, removerItemDaCompra } from "@/domain/contratados";
 import { HOJE, agoraTexto } from "@/domain/relogio";
 import type { Aluno, Cambio, ModalidadeComercial, ServicoCredito, Venda } from "@/domain/types";
 import { rotuloCambio, rotuloModalidade } from "@/lib/categorias";
 import { brl, parseBrl } from "@/lib/money";
-import { definirNegociacao, previaNegociacao, type LinhaNegociacao } from "@/domain/negociacao";
-import { errosDoPagamento, estadoVazio, linhasDoPagamento, type EstadoPagamento } from "@/domain/pagamentoEtapas";
-import { PagamentoEmEtapas } from "@/components/fase3/PagamentoEmEtapas";
-import { meiosDe, regraDeParcelamento } from "@/domain/meiosPagamento";
+import { definirNegociacao, type LinhaNegociacao } from "@/domain/negociacao";
+import { CarrinhoPagamento } from "@/components/vendas/CarrinhoPagamento";
 import { QuitarParcelas } from "./QuitarParcelas";
 import { Aviso, btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "@/components/fase2/store";
 import { data, useUsuarioAtual } from "@/components/fase3/shared";
@@ -225,8 +223,7 @@ export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (ve
   const [ajustar, setAjustar] = useState(false);
   const [acrIt, setAcrIt] = useState<Record<number, string>>({});
   const [descIt, setDescIt] = useState<Record<number, string>>({});
-  const [pag, setPag] = useState<EstadoPagamento>(estadoVazio());
-  const [previa, setPrevia] = useState(false);
+  const [removendo, setRemovendo] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
 
   const itensDaCompra = venda.itens.map((l, i) => { const c = itemDaLinha(state, l); return { i, nome: c?.nome ?? l.itemId, taxa: c?.grupo === "taxa", qtd: l.qtd, valor: (c?.precoCents ?? 0) * l.qtd }; });
@@ -234,19 +231,21 @@ export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (ve
   const desconto = itensDaCompra.reduce((s, x) => s + (x.taxa ? 0 : parseBrl(descIt[x.i] ?? "")), 0);
   const comercial = venda.comercialCents + acrescimo - desconto;
   const total = comercial + venda.taxasCents;
-  const regras = { regra: regraDeParcelamento(state, state.matriculas.find((m) => m.vendaId === venda.id)?.tipoProcesso), minVenc: u.pode("retroativo") ? undefined : HOJE };
-  const erros = errosDoPagamento(total, pag, regras);
-  // A entrada é recebida agora no caixa; as demais partes viram cobranças futuras.
-  const linhas: LinhaNegociacao[] = linhasDoPagamento(pag, HOJE).map((l) => ({ valorCents: l.valorCents, forma: l.forma, vencimento: l.vencimento, parcelas: l.parcelas > 1 ? l.parcelas : undefined, baixar: !!l.entrada }));
-  const confirmar = () => {
+  const tipoProcesso = state.matriculas.find((m) => m.vendaId === venda.id)?.tipoProcesso;
+  const confirmar = (linhas: LinhaNegociacao[]) => {
     const r = run((s) => definirNegociacao(s, venda.id, { acrescimoCents: acrescimo, descontoCents: desconto, linhas, usuarioId: u.id, hoje: HOJE }));
-    setMsg(r.ok ? "" : r.erro);
-    if (r.ok) { avisar("Venda registrada com sucesso. Confira abaixo os detalhes financeiros."); onPago?.(venda.id); }
+    if (!r.ok) return r.erro;
+    avisar("Venda registrada com sucesso. Confira abaixo os detalhes financeiros.");
+    onPago?.(venda.id);
+    return null;
   };
-  const temBaixa = linhas.some((l) => l.baixar);
-  const regraPix = meiosDe(state).baixa.pix;
-  const pixNaHora = regraPix.modo === "automatica" && regraPix.dias === 0;
-  const aguarda = linhas.some((l) => l.baixar && (l.forma === "cartao" || (l.forma === "pix" && !pixNaHora)));
+  const remover = (indice: number) => {
+    const ultimo = venda.itens.length === 1;
+    const r = run((s) => removerItemDaCompra(s, { vendaId: venda.id, indice, usuarioId: u.id, hoje: HOJE }));
+    setMsg(r.ok ? "" : r.erro);
+    setRemovendo(null);
+    if (r.ok) { setAcrIt({}); setDescIt({}); avisar(ultimo ? "Compra cancelada: não sobrou nenhum item." : "Item removido e valores atualizados."); }
+  };
 
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.04] sm:p-5">
@@ -255,7 +254,15 @@ export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (ve
         {itensDaCompra.map((x) => (
           <li key={x.i} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>({x.qtd} unidade{x.qtd > 1 ? "s" : ""}) — <strong className="font-medium">{x.nome.toUpperCase()}</strong>{x.taxa && <span className="ml-1 text-[11px] text-slate-500">taxa: repasse ao órgão</span>}</span>
-            <span className="font-medium tabular-nums">{brl(x.valor)}</span>
+            <span className="flex items-center gap-3">
+              <span className="font-medium tabular-nums">{brl(x.valor)}</span>
+              {removendo === x.i ? (
+                <span className="flex items-center gap-2">
+                  <button type="button" className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => remover(x.i)}>{venda.itens.length === 1 ? "Sim, cancelar a compra" : "Sim, remover"}</button>
+                  <button type="button" className="text-xs underline" onClick={() => setRemovendo(null)}>Manter</button>
+                </span>
+              ) : <button type="button" className="text-xs font-semibold text-red-700 underline" aria-label={`Remover item: ${x.nome}`} onClick={() => { setRemovendo(x.i); setMsg(""); }}>Remover</button>}
+            </span>
           </li>
         ))}
       </ul>
@@ -279,31 +286,8 @@ export function DefinirPagamento({ venda, onPago }: { venda: Venda; onPago?: (ve
         </div>
       )}
 
-      <PagamentoEmEtapas total={total} value={pag} onChange={(p) => setPag({ ...pag, ...p })} hoje={HOJE} regras={regras} />
-
-      {erros.length === 0 && (
-        <div className="space-y-2">
-          <button type="button" className={btn2Cls} onClick={() => setPrevia(!previa)}>{previa ? "Ocultar parcelas" : "Visualizar as cobranças desta negociação"}</button>
-          {previa && (
-            <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-900/[0.08]">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-100"><tr><th className={th}>Cobrança</th><th className={th}>Vencimento</th><th className={`${th} text-right`}>Valor</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {previaNegociacao(linhas).map((x, k) => <tr key={k}><td className="px-2 py-2">{x.descricao}</td><td className="px-2 py-2">{data(x.vencimento)}</td><td className="px-2 py-2 text-right tabular-nums">{brl(x.valorCents)}</td></tr>)}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {temBaixa && erros.length === 0 && <p className="text-xs text-slate-600">A entrada é baixada no caixa ao confirmar. {aguarda ? <span className="text-amber-800">{pixNaHora ? "O cartão segue" : "Pix e cartão seguem"} a regra de baixa dos Meios de pagamento e podem ficar <strong>aguardando baixa</strong>.</span> : null}</p>}
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
-        <Aviso msg={msg} />
-        {erros.length === 0
-          ? <button className={btnCls} onClick={confirmar}>{temBaixa ? "Confirmar e dar baixa" : "Confirmar negociação"}</button>
-          : <p className="max-w-sm text-right text-xs text-slate-500">Para confirmar: {erros[0]}</p>}
-      </div>
+      <Aviso msg={msg} />
+      <CarrinhoPagamento total={total} tipoProcesso={tipoProcesso} onConfirmar={confirmar} />
     </div>
   );
 }

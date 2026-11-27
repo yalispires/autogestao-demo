@@ -5,7 +5,8 @@ import { conferirExame, requisitosExame, veiculoAutorizadoParaExame } from "./ag
 import { composicaoVazia, resolverComposicao, trocarComercial } from "./composicao";
 import { registrarVenda } from "./engine";
 import { itemDaLinha } from "./linhas";
-import { categoriasDaContratacao, definirStandby } from "./modalidades";
+import { cambiosDaFrota, categoriasDaContratacao, definirStandby } from "./modalidades";
+import { removerItemDaCompra } from "./contratados";
 import { comPadroes } from "../lib/persistencia";
 import { carteira, confirmarMovimento, creditosDescobertos, estornar, registrarRecebimento, saldoConta } from "./finance";
 import { htmlRelatorioFinanceiro } from "../lib/relatorioFinanceiro";
@@ -328,7 +329,9 @@ describe("categorias por contratação, standby e exames", () => {
     expect(categoriasDaContratacao(base, "avulsa")).toEqual(["A", "B", "D", "E"]);
     expect(definirStandby(base, { categoria: "C", standby: false, usuarioId: "F2", hoje: HOJE }).ok).toBe(false);
     const s = must(definirStandby(base, { categoria: "C", standby: false, usuarioId: "F1", hoje: HOJE }));
-    expect(monta("mudanca", "C", s).ok).toBe(true);
+    expect(falha(monta("mudanca", "C", s))).toMatch(/Não há veículo/); // liberada, mas sem caminhão na frota
+    const caminhao = { ...s.frota.veiculos[0], id: "VEC", categoria: "C", tipo: "carro" as const, automatico: false };
+    expect(monta("mudanca", "C", { ...s, frota: { ...s.frota, veiculos: [...s.frota.veiculos, caminhao] } }).ok).toBe(true);
   });
   it("nada vem escolhido: sem a contratação não há bloco, e cada uma pergunta a categoria", () => {
     expect(composicaoVazia("").blocos).toEqual([]);
@@ -381,5 +384,60 @@ describe("aulas antigas de teste viram manuais", () => {
     // depois de feito, um crédito sem câmbio que apareça não é mudado sozinho
     const depois = comPadroes({ ...s, fin: semCambio.fin });
     expect(depois.fin.creditos.every((c) => !c.cambio)).toBe(true);
+  });
+});
+
+describe("o que se vende vem da frota", () => {
+  const ctx = { unidade: "Unidade Centro", hoje: HOJE, usuarioId: "F2" };
+  const onibusAuto = { ...base.frota.veiculos.find((v) => v.categoria === "D")!, id: "VEDA", automatico: true };
+  const comAuto: State = { ...base, frota: { ...base.frota, veiculos: [...base.frota.veiculos, onibusAuto] } };
+  const bloco = { ...composicaoVazia("mudanca"), blocos: [{ id: 1, categoria: "D", quantidade: 5, precoManualCents: 50000, autorizadoPorId: "F2" }] };
+  it("só com ônibus manual, não há o que perguntar: o bloco já vale como manual", () => {
+    expect(cambiosDaFrota(base, "D")).toEqual(["manual"]);
+    const r = resolverComposicao(base, bloco, ctx);
+    expect(r.itens[0].aula).toMatchObject({ categoria: "D", cambio: "manual" });
+    expect(falha(montarBloco(base, { categoria: "D", cambio: "automatico", quantidade: 5, precoManualCents: 50000 }, { ...ctx, comercial: "mudanca" }))).toMatch(/Não há veículo/);
+  });
+  it("cadastrado um ônibus automático, a opção aparece e passa a ser perguntada", () => {
+    expect(cambiosDaFrota(comAuto, "D")).toEqual(["manual", "automatico"]);
+    expect(resolverComposicao(comAuto, bloco, ctx).itens).toHaveLength(0);
+    expect(resolverComposicao(comAuto, bloco, ctx).pendencias.join(" ")).toMatch(/manual ou automático/);
+  });
+  it("veículo desativado sai das opções", () => {
+    const sem: State = { ...base, frota: { ...base.frota, veiculos: base.frota.veiculos.map((v) => (v.categoria === "D" ? { ...v, ativo: false } : v)) } };
+    expect(categoriasDaContratacao(sem, "mudanca")).toEqual(["E"]);
+  });
+});
+
+describe("remover item no Caixa do aluno", () => {
+  const compra = (itens: LinhaItem[], comercial: "avulsa" | "pacote_simultaneo" = "avulsa") => must(registrarVenda(base, { tipo: comercial === "avulsa" ? "venda_rapida" : "matricula_completa", aluno: pessoa, itens, descontoCents: 0, negociadorId: "F3", participantesIds: [], operadorId: "F3", caixaId: "F3", hoje: HOJE, unidade: "Unidade Centro", ...(comercial === "avulsa" ? {} : { categoria: "AB", tipoProcesso: "Primeira habilitação" }), aguardarPagamento: true }));
+  const itens = () => resolverComposicao(base, { ...composicaoVazia("avulsa"), blocos: [{ id: 1, categoria: "B", cambio: "manual" as const, quantidade: 5 }], extras: [{ itemId: "A2", qtd: 1 }, { itemId: "T1", qtd: 1 }] }, { unidade: "Unidade Centro", hoje: HOJE, usuarioId: "F3" }).itens;
+  const tirar = (s: State, indice: number) => removerItemDaCompra(s, { vendaId: s.vendas.at(-1)!.id, indice, usuarioId: "F3", hoje: HOJE });
+  it("recalcula valor, créditos e repasse da taxa, e anota na ficha", () => {
+    let s = compra(itens());
+    s = must(tirar(s, 2)); // a taxa
+    expect(s.vendas.at(-1)).toMatchObject({ comercialCents: 53000, taxasCents: 0 });
+    expect(s.fin.repasses.filter((r) => r.vendaId === s.vendas.at(-1)!.id)).toHaveLength(0);
+    s = must(tirar(s, 0)); // as aulas
+    expect(s.fin.creditos.filter((c) => c.vendaId === s.vendas.at(-1)!.id)).toHaveLength(0);
+    expect(s.vendas.at(-1)!.comercialCents).toBe(8000);
+    expect(s.alunos.find((a) => a.id === s.vendas.at(-1)!.alunoId)!.anotacoes!.at(-1)!.texto).toMatch(/Item removido/);
+  });
+  it("tirando o último, a compra é cancelada sem sobrar cobrança, crédito ou matrícula", () => {
+    const linhas = resolverComposicao(base, { ...composicaoVazia("pacote_simultaneo"), blocos: [{ id: 1, categoria: "B", cambio: "manual" as const, quantidade: 5 }, { id: 2, categoria: "A", cambio: "manual" as const, quantidade: 5 }] }, { unidade: "Unidade Centro", hoje: HOJE, usuarioId: "F3" }).itens;
+    let s = compra(linhas, "pacote_simultaneo");
+    const id = s.vendas.at(-1)!.id;
+    s = must(tirar(s, 0)); // o primeiro bloco levava a prova teórica: ela passa para o que ficou
+    expect(s.fin.creditos.filter((c) => c.vendaId === id).map((c) => c.servico).sort()).toEqual(["aula_pratica", "exame_teorico"].concat(s.fin.creditos.some((c) => c.vendaId === id && c.servico === "exame_pratico") ? ["exame_pratico"] : []).sort());
+    expect(s.fin.creditos.some((c) => c.vendaId === id && c.servico === "exame_teorico")).toBe(true);
+    s = must(tirar(s, 0));
+    expect(s.vendas.some((v) => v.id === id)).toBe(false);
+    expect(s.matriculas.some((m) => m.vendaId === id)).toBe(false);
+    expect(s.fin.creditos.some((c) => c.vendaId === id)).toBe(false);
+    expect(s.fin.recebiveis.some((r) => r.vendaId === id)).toBe(false);
+  });
+  it("depois de definir o pagamento não remove mais", () => {
+    const s = must(vender(base, itens(), [dinheiro(45000 + 8000 + 30000)]));
+    expect(falha(tirar(s, 0))).toMatch(/antes de definir o pagamento/);
   });
 });

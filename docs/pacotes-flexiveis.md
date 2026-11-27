@@ -76,3 +76,11 @@ Substituem o que está acima onde houver diferença.
 - **Dados antigos:** aulas sem câmbio passam a **manuais**, uma vez só, ao abrir o sistema; cópia anterior em `autogestao:dados:v1:antes-das-aulas-manuais`. Créditos sem categoria continuam a conferir. Itens de catálogo antigos não são alterados.
 
 Verificação: 584 testes de regras, montagem e lint sem erros, 191 testes de navegador (três partes, todos os 14 arquivos), 79 telas em 7 larguras sem achados.
+
+## Ajustes finos (27/11/2026)
+- **A frota define o que se vende:** categoria e câmbio só aparecem se houver veículo ativo. Com um câmbio só, ele já vem marcado. Vale para todas as contratações, vendas e propostas. Categoria em standby continua escondida mesmo com veículo; categoria liberada sem veículo também.
+- **Remover item no Caixa do aluno:** só em compra com pagamento pendente, sem cobranças, que não veio de proposta, sem crédito usado ou convertido, sem taxa já repassada e sem contrato assinado. Pede confirmação, recalcula valores e créditos e anota na ficha. Removendo o último item, a compra é cancelada.
+- **Pagamento em carrinho (Caixa do aluno):** substitui a pergunta da entrada. Tocar em uma forma a adiciona com o valor que falta; dinheiro, Pix e cartão são pagos agora (a soma é a entrada), promissória e boleto são parcelas futuras, com os limites de Meios de pagamento. A matrícula completa continua com o passo antigo.
+- Boleto passou a ser sempre cobrança futura (nome "Boleto 1/1", nunca recebe baixa na venda).
+
+Verificação: 590 testes de regras, tipos, lint e montagem sem erros, testes de navegador em três partes (novo arquivo `e2e/caixa-do-aluno.spec.ts`), 79 telas em 7 larguras sem achados.
