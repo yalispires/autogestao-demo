@@ -1,7 +1,8 @@
 "use client";
 import { IconeVeiculo } from "@/components/IconeVeiculo";
 import Link from "next/link";
-import { Circle, CircleCheck, CircleDot, CircleMinus } from "lucide-react";
+import { Check } from "lucide-react";
+import { IconeEtapa } from "@/components/ficha/IconeEtapa";
 import { Badge, Card } from "@/components/ui";
 import { todasPendencias } from "@/domain/pendencias";
 import { etapasDoAluno, type EstadoEtapa } from "@/domain/processo";
@@ -35,29 +36,53 @@ export function PendenciasResumo({ max = 6 }: { max?: number }) {
   );
 }
 
-const ICON: Record<EstadoEtapa, { I: typeof Circle; cls: string; nome: string }> = {
-  feito: { I: CircleCheck, cls: "text-emerald-700", nome: "concluída" }, atual: { I: CircleDot, cls: "text-orange-700", nome: "próximo passo" },
-  pendente: { I: Circle, cls: "text-slate-400", nome: "pendente" }, nao_aplica: { I: CircleMinus, cls: "text-slate-400", nome: "não se aplica" },
+// cada etapa tem o seu desenho; a situação vem da cor, do selo no canto e do texto (nunca só da cor)
+const SITUACAO: Record<EstadoEtapa, { nome: string; quadro: string; texto: string }> = {
+  feito: { nome: "Concluída", quadro: "bg-emerald-100 text-emerald-800 [--furo:#d1fae5]", texto: "text-emerald-800" },
+  atual: { nome: "Próximo passo", quadro: "bg-orange-700 text-white ring-4 ring-orange-200 [--furo:var(--marca-700)]", texto: "font-bold text-orange-800" },
+  pendente: { nome: "Pendente", quadro: "border border-slate-300 bg-white text-slate-500", texto: "text-slate-500" },
+  nao_aplica: { nome: "Não se aplica", quadro: "border border-dashed border-slate-300 bg-slate-50 text-slate-400 [--furo:#f6f8fa]", texto: "text-slate-500" },
 };
-/** Etapas do processo do aluno, calculadas do que de fato aconteceu. */
+
+/** Etapas do processo do aluno, calculadas do que de fato aconteceu: uma trilha em linha na tela larga, em coluna no celular. */
 export function EtapasAluno({ alunoId, titulo = "Etapa do meu processo", compacto }: { alunoId: string; titulo?: string; compacto?: boolean }) {
   const { state } = useStore();
   const etapas = etapasDoAluno(state, alunoId);
   if (etapas.length === 0) return compacto ? null : <Card title={titulo}><p className="text-sm text-slate-500">Sem matrícula completa.</p></Card>;
   const feitas = etapas.filter((e) => e.estado === "feito" || e.estado === "nao_aplica").length;
-  const lista = (
-    <ol className={compacto ? "flex flex-wrap gap-x-4 gap-y-1 text-xs" : "space-y-2 text-sm"}>
-      {etapas.map((e) => (
-        <li key={e.id} className="flex items-center gap-1.5" title={e.detalhe}>
-          {(() => { const { I, cls, nome } = ICON[e.estado]; return <><I className={`${compacto ? "h-3.5 w-3.5" : "h-[18px] w-[18px]"} shrink-0 ${cls}`} aria-hidden /><span className="sr-only">{nome}: </span></>; })()}
-          <span className={e.estado === "feito" || e.estado === "nao_aplica" ? "text-slate-500" : "font-medium"}>{e.nome}{e.detalhe && e.estado !== "nao_aplica" && !compacto ? <span className="text-xs font-normal text-slate-500"> — {e.detalhe}</span> : null}</span>
-          {e.estado === "atual" && <Badge tom="marca">Próximo passo</Badge>}
-        </li>
-      ))}
+  const trilha = (
+    <ol aria-label="Andamento do processo, etapa por etapa" className={compacto ? "flex flex-col lg:grid lg:grid-cols-8" : "flex flex-col"}>
+      {etapas.map((e, k) => {
+        const s = SITUACAO[e.estado];
+        const ligacao = e.estado === "feito" || e.estado === "nao_aplica" ? "bg-emerald-300" : "bg-slate-200";
+        return (
+          <li key={e.id} aria-current={e.estado === "atual" ? "step" : undefined} className={`relative flex gap-3 pb-4 last:pb-0 ${compacto ? "lg:flex-col lg:items-center lg:gap-1.5 lg:px-1 lg:pb-0 lg:text-center" : ""}`}>
+            {k < etapas.length - 1 && <span aria-hidden className={`absolute left-6 top-12 bottom-0 w-0.5 ${ligacao} ${compacto ? "lg:bottom-auto lg:left-[calc(50%+1.75rem)] lg:top-6 lg:h-0.5 lg:w-[calc(100%-3.5rem)]" : ""}`} />}
+            <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-xl ${s.quadro}`}>
+              <IconeEtapa id={e.id} />
+              {e.estado === "feito" && <span aria-hidden className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-emerald-700 text-white ring-2 ring-white"><Check className="h-3 w-3" strokeWidth={3.5} /></span>}
+            </span>
+            <span className="min-w-0">
+              <span className={`block text-pretty leading-snug ${compacto ? "text-sm lg:text-xs" : "text-sm"} ${e.estado === "atual" ? "font-bold text-slate-900" : e.estado === "nao_aplica" ? "text-slate-500" : "font-semibold text-slate-700"}`}>{e.nome}</span>
+              <span className={`block text-xs ${s.texto}`}>{s.nome}</span>
+              {e.detalhe && e.estado !== "nao_aplica" && <span className={`block text-xs text-slate-500 ${compacto ? "lg:hidden" : ""}`}>{e.detalhe}</span>}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
-  if (compacto) return <div className="space-y-1"><p className="text-xs font-medium text-slate-600">Andamento do processo · {feitas} de {etapas.length}</p>{lista}</div>;
-  return <Card title={titulo}>{lista}</Card>;
+  if (compacto) {
+    const atual = etapas.find((e) => e.estado === "atual");
+    return (
+      <section aria-label="Andamento do processo" className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+        <p className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-base font-semibold text-apoio-800">Andamento do processo</strong><span className="text-sm text-slate-600">{feitas} de {etapas.length} etapas</span></p>
+        {trilha}
+        {atual && <p className="rounded-lg bg-orange-100 px-3 py-2 text-sm text-orange-900"><strong>Próximo passo:</strong> {atual.nome}{atual.detalhe ? `. ${atual.detalhe}` : ""}</p>}
+      </section>
+    );
+  }
+  return <Card title={titulo}>{trilha}</Card>;
 }
 
 /** Aulas de um instrutor nos próximos dias (a visão completa do portal do instrutor é a Fase 5). */

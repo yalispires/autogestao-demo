@@ -4,9 +4,9 @@ import { matriculaEmAberto } from "@/domain/types";
 import { useEffect, useRef, useState } from "react";
 import { useUsuarioAtual } from "@/components/fase3/shared";
 import { QuestionarioInteresse } from "@/components/dash/QuestionarioInteresse";
-import { Camera, Copy } from "lucide-react";
+import { Camera, Copy, Clock } from "lucide-react";
 import { Icone } from "@/components/Icone";
-import { Abas, Badge, Mais } from "@/components/ui";
+import { Abas, Badge } from "@/components/ui";
 import { podeAgendarAula } from "@/domain/agenda";
 import { definirFotoAluno } from "@/domain/cadastro";
 import { abertoRecebivel, contratoVencido, podeAgendar } from "@/domain/finance";
@@ -159,12 +159,12 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
 
       <ResumoDaFicha aluno={aluno} onIr={(a) => { setAba(a); setAcao(0); setAgendarEm(undefined); setComprar(undefined); }} />
 
-      <Mais resumo="Andamento do processo"><EtapasAluno alunoId={aluno.id} compacto /></Mais>
+      <EtapasAluno alunoId={aluno.id} compacto />
 
       {(!fin.ok || !pratica.ok) && (
         <div className="space-y-1">
           {!fin.ok && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"><Icone nome="ban" className="h-4 w-4 shrink-0" /> {fin.motivo}</p>}
-          {!pratica.ok && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">⏳ {pratica.motivo}</p>}
+          {!pratica.ok && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900"><Clock className="mr-1 inline h-4 w-4 align-text-bottom" aria-hidden /> {pratica.motivo}</p>}
         </div>
       )}
 

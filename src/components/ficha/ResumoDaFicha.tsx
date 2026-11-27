@@ -1,10 +1,9 @@
 "use client";
-// O que se precisa saber do aluno antes de abrir qualquer aba: dinheiro, aulas, próximos compromissos e o próximo passo.
-import { CalendarClock, ClipboardCheck, Flag, Ticket, Wallet } from "lucide-react";
+// O que se precisa saber do aluno antes de abrir qualquer aba: dinheiro, aulas e próximos compromissos.
+import { CalendarClock, ClipboardCheck, Ticket, Wallet } from "lucide-react";
 import { useStore } from "@/components/fase2/store";
 import { data } from "@/components/fase3/shared";
 import { abertoRecebivel, carteira } from "@/domain/finance";
-import { etapasDoAluno } from "@/domain/processo";
 import { HOJE } from "@/domain/relogio";
 import type { Aluno } from "@/domain/types";
 import { brl } from "@/lib/money";
@@ -21,7 +20,6 @@ export function ResumoDaFicha({ aluno, onIr }: { aluno: Aluno; onIr: (aba: AbaDe
   const disponiveis = aulas.reduce((a, l) => a + l.disponivel, 0), aguardando = aulas.reduce((a, l) => a + l.bloqueado, 0);
   const aula = state.agenda.aulas.filter((a) => a.alunoId === aluno.id && a.status === "agendada" && a.data >= HOJE).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))[0];
   const exame = state.agenda.exames.filter((e) => e.alunoId === aluno.id && e.status === "marcado" && e.data >= HOJE).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))[0];
-  const passo = etapasDoAluno(state, aluno.id).find((e) => e.estado === "atual");
 
   const itens: { id: string; rotulo: string; valor: string; nota: string; icone: typeof Wallet; aba: AbaDestino; tom?: "alerta" | "atencao" }[] = [
     semPagamento ? { id: "fin", rotulo: "Financeiro", valor: "Definir pagamento", nota: "há compra no Caixa do aluno", icone: Wallet, aba: "financeiro", tom: "atencao" }
@@ -46,7 +44,6 @@ export function ResumoDaFicha({ aluno, onIr }: { aluno: Aluno; onIr: (aba: AbaDe
           </li>
         ))}
       </ul>
-      {passo && <p className="flex flex-wrap items-center gap-2 rounded-xl bg-orange-100 px-3 py-2 text-sm text-orange-900"><Flag className="h-4 w-4 shrink-0" aria-hidden /> <span><strong>Próximo passo do processo:</strong> {passo.nome}{passo.detalhe ? `. ${passo.detalhe}` : ""}</span></p>}
     </div>
   );
 }

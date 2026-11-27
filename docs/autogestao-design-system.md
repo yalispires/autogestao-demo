@@ -101,3 +101,6 @@ Quem nunca viu entende onde está, o que é mais importante e o que fazer? O tí
 
 ## Ícones de veículo
 Os emojis de veículo foram trocados por desenhos próprios em `components/IconeVeiculo.tsx` (moto, carro, caminhão, ônibus, carreta, ciclomotor e simulador): mesma grade 48×32, mesmo traço, na cor da empresa. Use `SeloVeiculo` em listas e `IconeVeiculo` junto ao texto. Em lista suspensa vai o nome do tipo. Ver `docs/ui-2.0/icones-veiculos.png`.
+
+## Andamento do aluno
+`EtapasAluno` (em `fase4/Resumos.tsx`) é uma trilha: em linha na tela larga, em coluna no celular, sempre à vista na ficha e no portal do aluno. Cada etapa tem um desenho próprio (`ficha/IconeEtapa.tsx`, grade 32×32, mesma família dos veículos). Situação por cor, selo e texto: concluída (verde com marca), próximo passo (primária), pendente (cinza), não se aplica (tracejado). Etapa nova precisa de desenho próprio.
