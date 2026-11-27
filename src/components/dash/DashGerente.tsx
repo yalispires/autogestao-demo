@@ -1,4 +1,5 @@
 "use client";
+import { AlertaCapacidade } from "./AlertaCapacidade";
 import { useAbrirPendencia } from "@/components/navegacao";
 import { aberta, filtrarOportunidades, oportunidadesVisiveis } from "@/domain/propostas";
 import { vencidasParaCobrar } from "@/domain/finance";
@@ -73,6 +74,8 @@ export function DashGerente() {
       <CabecalhoPainel titulo="Gestão da unidade" saudacao={`${saudacao}, ${nome}`} contexto={`${unidade ? unidade.replace("Unidade ", "") : "Todas as unidades"} · ${dia}`}>
         {barra}
       </CabecalhoPainel>
+
+      <AlertaCapacidade unidade={unidade || undefined} />
 
       <Secao id="m-resumo" titulo={p.id === "hoje" ? "Hoje na unidade" : p.rotulo} sub={`Comparando com ${ant.rotulo}. Meta e aulas usam sempre o mês e o dia de hoje.`} solta>
         <FaixaMetricas colunas="lg:grid-cols-3">

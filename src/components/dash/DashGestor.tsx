@@ -1,4 +1,5 @@
 "use client";
+import { AlertaCapacidade } from "./AlertaCapacidade";
 import { comFiltro } from "@/lib/destinos";
 import { useState } from "react";
 import { Chips } from "@/components/ui";
@@ -151,6 +152,8 @@ export function DashGestor() {
         {barra}
         <p className="text-xs text-slate-500">Comparando com {ant.rotulo}. Nada aqui é lucro: só vendas, caixa e competência.</p>
       </CabecalhoPainel>
+
+      <AlertaCapacidade unidade={unidade || undefined} />
 
       <Secao id="g-resumo" titulo="Resumo financeiro" solta>
         <FaixaMetricas colunas="lg:grid-cols-3">

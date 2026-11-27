@@ -1,5 +1,8 @@
 // Fase 6, bloco 5 — Relatórios financeiros. Cada relatório é uma tabela pura (colunas + linhas + totais + resumo),
 // usada igualmente pela tela, pela exportação CSV e pela impressão em PDF. Dinheiro em centavos.
+import { demandaPorModalidade } from "./demanda";
+import { NOME_COMERCIAL, itemDaLinha } from "./linhas";
+import { nomeModalidade } from "./modalidades";
 import { nomeDaCategoria } from "./despesas";
 import { diasNoPeriodo } from "./indicadores";
 import { pagoAte } from "./painel";
@@ -16,7 +19,7 @@ export interface Relatorio {
   resumo: { rotulo: string; valor: string }[];
   observacao?: string;
 }
-export type RelatorioId = "vendas" | "recebimentos" | "despesas" | "a_receber" | "a_pagar" | "inadimplencia" | "saldos" | "repasses";
+export type RelatorioId = "vendas" | "recebimentos" | "despesas" | "a_receber" | "a_pagar" | "inadimplencia" | "saldos" | "repasses" | "aulas_tipo" | "aulas_frota";
 export interface CatalogoRelatorio { id: RelatorioId; nome: string; descricao: string; tipo: "periodo" | "posicao" }
 export const RELATORIOS: CatalogoRelatorio[] = [
   { id: "vendas", nome: "Vendas", tipo: "periodo", descricao: "Vendas comerciais do período, com as taxas estaduais à parte." },
@@ -27,6 +30,8 @@ export const RELATORIOS: CatalogoRelatorio[] = [
   { id: "inadimplencia", nome: "Inadimplência por faixa de atraso", tipo: "posicao", descricao: "Quanto cada aluno deve vencido, em faixas de dias de atraso." },
   { id: "saldos", nome: "Saldos das contas", tipo: "posicao", descricao: "Saldo confirmado de cada caixa, cofre e banco. Não é lucro." },
   { id: "repasses", nome: "Taxas a repassar (Detran)", tipo: "periodo", descricao: "Taxas estaduais das vendas do período: pagas e pendentes de repasse." },
+  { id: "aulas_tipo", nome: "Aulas vendidas por tipo", tipo: "periodo", descricao: "Aulas vendidas por categoria, câmbio e modalidade (pacote inicial, simultâneo, avulsas...), com o valor e o recebido." },
+  { id: "aulas_frota", nome: "Aulas a dar x vagas da frota", tipo: "posicao", descricao: "Créditos por tipo de aula comparados com os horários livres dos próximos 14 dias." },
 ];
 export const FAIXAS_ATRASO: { id: string; rotulo: string; de: number; ate: number }[] = [
   { id: "f1", rotulo: "1 a 15 dias", de: 1, ate: 15 }, { id: "f2", rotulo: "16 a 30 dias", de: 16, ate: 30 }, { id: "f3", rotulo: "31 a 60 dias", de: 31, ate: 60 },
@@ -180,8 +185,56 @@ function relSaldos(s: State, f: FiltroRelatorio): Relatorio {
   };
 }
 
+// ---------------- Aulas por tipo ----------------
+function relAulasPorTipo(s: State, f: FiltroRelatorio): Relatorio {
+  const grupos = new Map<string, { tipo: string; comercial: string; aulas: number; vendas: Set<string>; valor: number; recebido: number }>();
+  for (const v of s.vendas.filter((x) => dentro(x.criadaEm, f) && un(f, x.unidade))) {
+    const bruto = v.comercialCents + v.descontoCents, total = v.comercialCents + v.taxasCents;
+    const pago = soma(s.fin.recebiveis.filter((r) => r.vendaId === v.id && !r.extra), (r) => r.pagoCents);
+    for (const l of v.itens) {
+      const it = itemDaLinha(s, l);
+      const aulas = it?.creditos?.filter((c) => c.servico === "aula_pratica") ?? [];
+      const todas = soma(aulas, (c) => c.qtd);
+      if (!it || todas === 0) continue;
+      // o desconto da venda se reparte entre os itens; o valor da linha se divide entre os tipos de aula dela
+      const liquido = bruto > 0 ? (it.precoCents * l.qtd * v.comercialCents) / bruto : 0;
+      for (const c of aulas) {
+        const tipo = nomeModalidade(c.categoria ?? "?", c.cambio);
+        const comercial = l.aula ? NOME_COMERCIAL[l.aula.comercial] : it.grupo === "pacote" ? "Pacote cadastrado" : "Aulas avulsas";
+        const k = `${tipo}|${comercial}`;
+        const g = grupos.get(k) ?? { tipo, comercial, aulas: 0, vendas: new Set<string>(), valor: 0, recebido: 0 };
+        const parte = (liquido * c.qtd) / todas;
+        g.aulas += c.qtd * l.qtd; g.vendas.add(v.id); g.valor += parte; g.recebido += total > 0 ? (pago * parte) / total : 0;
+        grupos.set(k, g);
+      }
+    }
+  }
+  const l = [...grupos.values()].sort((a, b) => a.tipo.localeCompare(b.tipo, "pt-BR") || a.comercial.localeCompare(b.comercial, "pt-BR"));
+  const aulas = soma(l, (x) => x.aulas), valor = soma(l, (x) => Math.round(x.valor)), rec = soma(l, (x) => Math.round(x.recebido));
+  const conv = (s.fin.conversoes ?? []).filter((c) => dentro(c.em, f));
+  return {
+    ...base("aulas_tipo", f),
+    colunas: [col("tipo", "Tipo de aula"), col("com", "Modalidade"), col("aulas", "Aulas", "num"), col("vendas", "Vendas", "num"), col("valor", "Valor vendido", "brl"), col("rec", "Recebido relacionado", "brl")],
+    linhas: l.map((x) => [x.tipo, x.comercial, x.aulas, x.vendas.size, Math.round(x.valor), Math.round(x.recebido)]),
+    totais: ["Total", null, aulas, null, valor, rec],
+    resumo: [{ rotulo: "Aulas vendidas", valor: String(aulas) }, { rotulo: "Valor das aulas", valor: brl(valor) }, { rotulo: "Recebido relacionado", valor: brl(rec) }, { rotulo: "Conversões no período", valor: `${conv.length} (${soma(conv, (c) => c.quantidade)} aulas)` }],
+    observacao: "Valor e recebido de cada tipo são rateados pelo valor líquido do item. Pacote cadastrado com exames inclui os exames no valor.",
+  };
+}
+function relAulasFrota(s: State, f: FiltroRelatorio): Relatorio {
+  const l = demandaPorModalidade(s, { hoje: f.ate, unidade: f.unidade || undefined });
+  const faltam = l.filter((x) => x.falta);
+  return {
+    ...base("aulas_frota", f),
+    colunas: [col("tipo", "Tipo de aula"), col("ct", "Contratadas", "num"), col("lib", "Liberadas", "num"), col("res", "Reservadas", "num"), col("uso", "Utilizadas", "num"), col("disp", "Disponíveis para marcar", "num"), col("conv", "Convertidas", "num"), col("vei", "Veículos", "num"), col("vagas", "Vagas em 14 dias", "num"), col("sit", "Situação")],
+    linhas: l.map((x) => [x.nome, x.contratadas, x.liberadas, x.reservadas, x.utilizadas, x.disponiveis, x.convertidas, x.veiculos, x.vagas, x.falta ? (x.veiculos === 0 ? "Sem veículo deste tipo" : "Faltam horários") : "Cabe na frota"]),
+    resumo: [{ rotulo: "Aulas disponíveis para marcar", valor: String(soma(l, (x) => x.disponiveis)) }, { rotulo: "Tipos com falta de horário", valor: faltam.length ? faltam.map((x) => x.nome).join(", ") : "nenhum" }],
+    observacao: "Vagas = horários livres dos veículos nos próximos 14 dias de funcionamento, sem considerar a agenda de cada instrutor. Créditos antigos a conferir ficam fora.",
+  };
+}
+
 const GERADORES: Record<RelatorioId, (s: State, f: FiltroRelatorio) => Relatorio> = {
-  vendas: relVendas, recebimentos: relRecebimentos, despesas: relDespesas, a_receber: relAReceber, a_pagar: relAPagar, inadimplencia: relInadimplencia, saldos: relSaldos, repasses: relRepasses,
+  vendas: relVendas, recebimentos: relRecebimentos, despesas: relDespesas, a_receber: relAReceber, a_pagar: relAPagar, inadimplencia: relInadimplencia, saldos: relSaldos, repasses: relRepasses, aulas_tipo: relAulasPorTipo, aulas_frota: relAulasFrota,
 };
 export function gerarRelatorio(s: State, id: RelatorioId, f: FiltroRelatorio): Relatorio {
   const de = f.de <= f.ate ? f.de : f.ate, ate = f.de <= f.ate ? f.ate : f.de;

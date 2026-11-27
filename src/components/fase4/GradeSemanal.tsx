@@ -1,8 +1,9 @@
 "use client";
+import { nomeModalidade } from "@/domain/modalidades";
 import { ChevronLeft, ChevronRight, MapPin, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui";
-import { MOTIVOS_DESMARCAR, alternativasAula, conferirAula, conferirMover, estadoSemAulaId, podeRetroativo, agendarAula, alternarBloqueio, alternarBloqueioInstrutor, aulaComecou, avisoInstrutor, bloquearDia, cancelarAula, celulaGrade, cidadesDoInstrutor, desfazerPresenca, horariosDaGrade, moverAula, moverAulas, registrarPresenca, type Celula } from "@/domain/agenda";
+import { MOTIVOS_DESMARCAR, alternativasAula, alunosParaVeiculo, conferirAula, conferirMover, estadoSemAulaId, podeRetroativo, agendarAula, alternarBloqueio, alternarBloqueioInstrutor, aulaComecou, avisoInstrutor, bloquearDia, cancelarAula, celulaGrade, cidadesDoInstrutor, desfazerPresenca, horariosDaGrade, moverAula, moverAulas, registrarPresenca, type Celula } from "@/domain/agenda";
 import { tiposBloqueio } from "@/domain/cadastro";
 import { addMonths } from "@/domain/finance";
 import { estadiasDoVeiculo, localizacaoVeiculo } from "@/domain/frota";
@@ -97,6 +98,27 @@ function Minitela({ titulo, subtitulo, onFechar, children }: { titulo: string; s
 const rotulo = (t: string) => <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t}</span>;
 
 /** Grade semanal de um veículo (como a do sistema atual): marcar, arrastar para remarcar, presença rápida e bloqueios por tipo. */
+/** Começou pelo horário: lista só quem tem aula deste tipo de veículo; quem está impedido aparece com o motivo. */
+function EscolherAluno({ veiculoId, quando, onEscolher, onFechar }: { veiculoId: string; quando: string; onEscolher: (alunoId: string) => void; onFechar: () => void }) {
+  const { state } = useStore();
+  const [q, setQ] = useState("");
+  const { podem, impedidos } = alunosParaVeiculo(state, veiculoId, HOJE);
+  const filtra = <T extends { nome: string }>(l: T[]) => l.filter((x) => x.nome.toLowerCase().includes(q.trim().toLowerCase()));
+  const v = state.frota.veiculos.find((x) => x.id === veiculoId)!;
+  const tipo = nomeModalidade(v.categoria, v.automatico ? "automatico" : "manual");
+  return (
+    <Minitela titulo={`Quem vai fazer a aula? ${quando}`} onFechar={onFechar}>
+      <div className="space-y-3 p-4">
+        <p className="text-sm text-slate-700">{v.modelo} {v.placa.slice(-4)}: <strong>{tipo}</strong></p>
+        <input autoFocus className={inputCls} aria-label="Pesquisar aluno pelo nome" placeholder="Nome do aluno…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {filtra(podem).length === 0 && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">Nenhum aluno com aula de {tipo} liberada{q ? " com esse nome" : ""}.</p>}
+        <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">{filtra(podem).map((a) => <li key={a.id}><button type="button" className="flex w-full justify-between gap-3 px-2 py-2.5 text-left text-sm hover:bg-orange-50" onClick={() => onEscolher(a.id)}><strong>{a.nome}</strong><span className="shrink-0 text-xs text-slate-600">{a.livres} aula(s) disponível(is)</span></button></li>)}</ul>
+        {filtra(impedidos).length > 0 && <details className="text-xs text-slate-600"><summary className="cursor-pointer font-semibold">{filtra(impedidos).length} aluno(s) com esse tipo de aula, mas impedidos agora</summary><ul className="mt-1 space-y-1">{filtra(impedidos).map((a) => <li key={a.id}><strong>{a.nome}:</strong> {a.motivo}</li>)}</ul></details>}
+      </div>
+    </Minitela>
+  );
+}
+
 export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: string }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
@@ -123,6 +145,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [novaHora, setNovaHora] = useState("");
   const [todas, setTodas] = useState(false);
+  const [escolherAluno, setEscolherAluno] = useState<{ data: string; hora: string; quando: string } | null>(null);
 
   const dias = Array.from({ length: state.config.mostrarDomingo ? 7 : 6 }, (_, i) => addDays(semana, i));
   const horas = horariosDaGrade(state, veiculo.id, "padrao");
@@ -152,11 +175,11 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
   const fechar = () => { setSelAula(null); setInfo(null); setLivre(""); setErroPrazo(null); setNovaHora(""); setTodas(false); };
   const comConfirmacao = (aviso: string | null, acao: (confirmado: boolean) => void) => { if (aviso) setConfirmar({ msg: aviso, acao: () => acao(true) }); else acao(false); };
 
-  const marcar = (data: string, hora: string, quando: string) => {
+  const marcar = (data: string, hora: string, quando: string, escolhido = alunoId) => {
     // confere a agenda toda (aluno, instrutor em qualquer veículo, veículo, bloqueios, viagens) e mostra todos os impedimentos
-    const lista = conferirAula(state, { alunoId, instrutorId: instrutor, veiculoId: veiculo.id, data, hora, hoje: HOJE, usuarioId: u.id, confirmarOutraCidade: true });
-    if (lista.length) { setImpedimentos({ titulo: `Não dá para marcar ${quando}`, lista, grupos: gruposMarcar({ alunoId, instrutorId: instrutor, veiculoId: veiculo.id, data, hora, hoje: HOJE, usuarioId: u.id }) }); return; }
-    marcarConfirmado(data, hora, quando);
+    const lista = conferirAula(state, { alunoId: escolhido, instrutorId: instrutor, veiculoId: veiculo.id, data, hora, hoje: HOJE, usuarioId: u.id, confirmarOutraCidade: true });
+    if (lista.length) { setImpedimentos({ titulo: `Não dá para marcar ${quando}`, lista, grupos: gruposMarcar({ alunoId: escolhido, instrutorId: instrutor, veiculoId: veiculo.id, data, hora, hoje: HOJE, usuarioId: u.id }) }); return; }
+    marcarConfirmado(data, hora, quando, escolhido);
   };
   /** Saídas de um clique quando a marcação não deu: outro instrutor, outro horário ou outro carro. */
   const gruposMarcar = (d: { alunoId: string; instrutorId: string; veiculoId: string; data: string; hora: string; hoje: string; usuarioId: string }): GrupoAlternativas[] => {
@@ -172,9 +195,9 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
       { titulo: "Outro carro, mesmo dia e horário", vazio: "Nenhum outro carro está livre neste horário.", itens: alt.veiculos.map((v) => { const vv = state.frota.veiculos.find((x) => x.id === v.id); return { chave: v.id, rotulo: vv ? `${vv.modelo} ${vv.placa.slice(-4)}` : v.id, nota: nomeIns(v.instrutorId), onClick: marcarCom({ veiculoId: v.id, instrutorId: v.instrutorId }, `Aula marcada no ${vv?.modelo ?? "outro carro"} com ${nomeIns(v.instrutorId)}.`) }; }) },
     ];
   };
-  const marcarConfirmado = (data: string, hora: string, quando: string) => comConfirmacao(avisoInstrutor(state, instrutor, veiculo.id, data, hora), (confirmado) => {
-    const r = run((s) => agendarAula(s, { alunoId, instrutorId: instrutor, veiculoId: veiculo.id, data, hora, hoje: HOJE, usuarioId: u.id, confirmarOutraCidade: confirmado }));
-    avisar(r.ok, r.ok ? `Aula marcada: ${nomeAluno(alunoId)} · ${quando} · ${nomeIns(instrutor)}.` : r.erro);
+  const marcarConfirmado = (data: string, hora: string, quando: string, escolhido: string) => comConfirmacao(avisoInstrutor(state, instrutor, veiculo.id, data, hora), (confirmado) => {
+    const r = run((s) => agendarAula(s, { alunoId: escolhido, instrutorId: instrutor, veiculoId: veiculo.id, data, hora, hoje: HOJE, usuarioId: u.id, confirmarOutraCidade: confirmado }));
+    avisar(r.ok, r.ok ? `Aula marcada: ${nomeAluno(escolhido)} · ${quando} · ${nomeIns(instrutor)}.` : r.erro);
   });
 
   const gruposMover = (a: Aula, data: string, hora: string): GrupoAlternativas[] => {
@@ -222,7 +245,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
       return;
     }
     if (c.tipo === "livre") {
-      if (!alunoId) { avisar(false, "Escolha o aluno na barra acima antes de marcar."); return; }
+      if (!alunoId) { setEscolherAluno({ data, hora, quando }); return; } // começando pelo horário: mostra quem pode usar este veículo
       marcar(data, hora, quando);
       return;
     }
@@ -317,7 +340,7 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
       {instrutor && !daqui(instrutor) && modo === "marcar" && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{nomeIns(instrutor)} é de {cidadesDoInstrutor(state, instrutor).join(", ") || "outra cidade"}. Ao marcar aqui em {cidadeSemana}, o sistema pede confirmação.</p>}
       {modo === "marcar" && (alunoId
         ? <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-900">Marcando para <strong>{nomeAluno(alunoId)}</strong>: clique num horário livre (✔). Para remarcar, <strong>arraste</strong> o nome do aluno para outro horário livre.</p>
-        : <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Escolha o aluno na barra acima para marcar. Sem aluno dá para consultar, arrastar aulas e lançar presença.</p>)}
+        : <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Clique num horário livre para ver os alunos que têm aula deste tipo de veículo, ou escolha o aluno na barra acima.</p>)}
       {modo === "bloquear" && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">Clique num horário para bloquear como <strong>{tipo?.nome ?? "bloqueado"}</strong> ({alvo === "veiculo" ? "este veículo" : nomeIns(instrutor)}). Clique de novo para liberar.{alvo === "veiculo" ? " Clique no nome do dia para bloquear o dia inteiro." : ""}</p>}
       {semanaPassada && <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">Esta semana já passou: só consulta. Lançar ou alterar em data passada exige a permissão “Lançar em datas passadas”.</p>}
       {retro && dias.some((d) => d < HOJE) && <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">Dias que já passaram: você pode lançar e alterar aulas (retroativo). Fica registrado quem fez.</p>}
@@ -377,6 +400,8 @@ export function GradeSemanal({ veiculo, alunoId }: { veiculo: Veiculo; alunoId: 
       <p className="text-[11px] text-slate-400">✔ livre · nome = aula (arraste para remarcar; a caixinha marca presença quando chega o horário) · roxo = aluno ocupado em outro veículo · vermelho = bloqueio ou instrutor em outra cidade · cinza = categoria não cadastrada para o aluno</p>
 
       {toast && <Aviso msg={toast.t} ok={toast.ok} />}
+
+      {escolherAluno && <EscolherAluno veiculoId={veiculo.id} quando={escolherAluno.quando} onFechar={() => setEscolherAluno(null)} onEscolher={(id) => { const e = escolherAluno; setEscolherAluno(null); marcar(e.data, e.hora, e.quando, id); }} />}
 
       {impedimentos && (
         <ImpedimentosModal titulo={impedimentos.titulo} lista={impedimentos.lista} grupos={impedimentos.grupos} onFechar={() => setImpedimentos(null)} />

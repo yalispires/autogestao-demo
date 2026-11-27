@@ -23,10 +23,10 @@ async function novoOrcamento(page: Page, nome: string, servico: RegExp | string,
   await page.getByLabel("Unidade *").selectOption({ index: 1 });
   await page.getByLabel("Como soube do CFC *").selectOption({ label: "Instagram" });
   await page.getByLabel(/Data de validade/).fill(emDias(20));
-  const lista = page.getByLabel(/Serviço pretendido/);
+  const lista = page.getByLabel(/Serviço ou taxa/);
   const valor = await lista.locator("option").filter({ hasText: servico }).first().getAttribute("value");
   await lista.selectOption(valor!);
-  await page.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await page.getByRole("button", { name: "Novo orçamento", exact: true }).last().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   return page.getByRole("dialog");
@@ -57,7 +57,7 @@ test("central: os orçamentos aparecem sem pesquisar, e a busca só complementa"
 
 test("jornada: novo orçamento entra no acompanhamento, aprovar não vende, e o serviço avulso converte uma vez só", async ({ page }) => {
   const nome = "Jornada Completa";
-  const ficha = await novoOrcamento(page, nome, /SIMULADO/);
+  const ficha = await novoOrcamento(page, nome, /simulado/i);
   await ficha.getByRole("button", { name: "Já enviei ao cliente" }).click();
   await expect(page.locator("#baloes").getByText(/primeiro retorno já está agendado/)).toBeVisible();
   let d = await daPessoa(page, nome);
@@ -71,20 +71,25 @@ test("jornada: novo orçamento entra no acompanhamento, aprovar não vende, e o 
   expect(d.s.vendas.length).toBe(vendasAntes);
 
   await ficha.getByRole("button", { name: "Converter em venda" }).click();
-  await ficha.getByRole("button", { name: "Confirmar a venda" }).dblclick();
-  await expect(ficha.getByText(/registrada e ligada à proposta/)).toBeVisible();
+  await ficha.getByRole("button", { name: "Dinheiro", exact: true }).click();
+  await ficha.getByRole("button", { name: "Confirmar venda" }).dblclick();
+  // abre o financeiro do aluno da venda, com ela em destaque
+  await expect(page).toHaveURL(/\/alunos\?aluno=/);
+  await expect(page.getByRole("region", { name: "Venda recém-registrada" })).toBeVisible();
+  const feita = (await estado(page)).vendas.at(-1); // CPF já cadastrado: abre a ficha do aluno reaproveitado
+  await expect(page).toHaveURL(new RegExp(`aluno=${feita.alunoId}(&|$)`));
   d = await daPessoa(page, nome);
   expect(d.s.vendas.length).toBe(vendasAntes + 1);
   expect(d.orcs[0].status).toBe("convertido");
   expect(d.lead.etapa).toBe("convertido");
-  await page.keyboard.press("Escape");
+  await abrir(page, "/gestor/orcamentos");
   await page.getByRole("tab", { name: "Acompanhamento" }).click();
   await expect(page.getByRole("region", { name: /Convertidos/ }).getByText(nome)).toBeVisible();
   await expect(page.getByRole("button", { name: `Abrir ${nome}` })).toHaveCount(1);
 });
 
 test("pacote: a conversão abre a matrícula já preenchida com a proposta", async ({ page }) => {
-  const ficha = await novoOrcamento(page, "Pacote Preenchido", /PACOTE CATEGORIA B/, "15350946056");
+  const ficha = await novoOrcamento(page, "Pacote Preenchido", /pacote categoria b/i, "15350946056");
   await maisOpcoes(ficha, "Converter em venda");
   await ficha.getByLabel("O cliente viu esta proposta e aceitou.").check();
   await ficha.getByRole("button", { name: "Registrar aceite" }).click();
@@ -96,7 +101,7 @@ test("pacote: a conversão abre a matrícula já preenchida com a proposta", asy
 
 test("contato, retorno e recusa: pendência única, motivo obrigatório e reabertura", async ({ page }) => {
   const nome = "Retorno E Recusa";
-  const ficha = await novoOrcamento(page, nome, /SIMULADO/);
+  const ficha = await novoOrcamento(page, nome, /simulado/i);
   await maisOpcoes(ficha, "Agendar retorno");
   await ficha.getByLabel("Data do retorno").fill(emDias(0));
   await ficha.getByRole("button", { name: "Agendar", exact: true }).click();
@@ -120,14 +125,14 @@ test("contato, retorno e recusa: pendência única, motivo obrigatório e reaber
 });
 
 test("orçamento sem CPF é aceito", async ({ page }) => {
-  await novoOrcamento(page, "Sem Cpf Agora", /SIMULADO/, "");
+  await novoOrcamento(page, "Sem Cpf Agora", /simulado/i, "");
   const d = await daPessoa(page, "Sem Cpf Agora");
   expect(d.orcs).toHaveLength(1);
 });
 
 test("revisões: a mesma oportunidade guarda as versões", async ({ page }) => {
   const nome = "Tres Versoes";
-  const ficha = await novoOrcamento(page, nome, /SIMULADO/);
+  const ficha = await novoOrcamento(page, nome, /simulado/i);
   // logo depois de salvar, a tela mostra só o envio; "Voltar" devolve a negociação
   await expect(ficha.getByRole("button", { name: /Nova versão/ })).toHaveCount(0);
   await ficha.getByRole("button", { name: /Voltar para a negociação/ }).click();

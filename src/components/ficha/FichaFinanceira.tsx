@@ -1,16 +1,20 @@
 "use client";
+import { Montador, ResumoDaCompra } from "@/components/vendas/Montador";
+import { PagamentoDireto } from "@/components/vendas/PagamentoDireto";
+import { useChaveDeEnvio, useVendaConcluida } from "@/components/vendas/concluir";
+import { composicaoVazia, resolverComposicao, type Composicao } from "@/domain/composicao";
+import { venderComPagamento, type PagoAgora, type ParaDepois } from "@/domain/vendaCompleta";
 import { itemDaLinha } from "@/domain/linhas";
 import { Dinheiro } from "@/components/Dinheiro";
 import { useState } from "react";
 import { Icone } from "@/components/Icone";
-import { Abas, Badge, Chips, Secao, Stepper } from "@/components/ui";
-import { itensAtivos, resumoInclui } from "@/domain/catalogo";
-import { calcularOrcamento, registrarVenda } from "@/domain/engine";
+import { Badge, Secao } from "@/components/ui";
+import { calcularOrcamento } from "@/domain/engine";
 import { carteira, contratoVencido, enviarParaAssinatura, registrarAssinatura } from "@/domain/finance";
 import { devolverCredito, registrarEntrega, removerCredito } from "@/domain/contratados";
 import { HOJE, agoraTexto } from "@/domain/relogio";
-import type { Aluno, GrupoCatalogo, LinhaItem, ServicoCredito, Venda } from "@/domain/types";
-import { rotuloCambio, rotuloCategoria, rotuloModalidade } from "@/lib/categorias";
+import type { Aluno, Cambio, ModalidadeComercial, ServicoCredito, Venda } from "@/domain/types";
+import { rotuloCambio, rotuloModalidade } from "@/lib/categorias";
 import { brl, parseBrl } from "@/lib/money";
 import { definirNegociacao, previaNegociacao, type LinhaNegociacao } from "@/domain/negociacao";
 import { errosDoPagamento, estadoVazio, linhasDoPagamento, type EstadoPagamento } from "@/domain/pagamentoEtapas";
@@ -156,94 +160,53 @@ export function TabContratado({ aluno }: { aluno: Aluno }) {
 }
 
 // ---------------------------------------------------------------- Comprar serviços
-const NOME_SUB: Record<GrupoCatalogo, string> = { pacote: "Adicionar pacote de serviço", avulso: "Adicionar item de serviço", taxa: "Adicionar taxa" };
 const PROCESSOS = ["Primeira habilitação", "Adição de categoria", "Mudança de categoria"];
-const SUBABAS: { id: GrupoCatalogo; label: string; icone: string }[] = [
-  { id: "pacote", label: "Pacotes de serviço", icone: "ticket" }, { id: "avulso", label: "Itens avulsos", icone: "shopping-bag" }, { id: "taxa", label: "Taxas estaduais", icone: "landmark" },
-];
+const processoDe = (c: ModalidadeComercial) => (c === "adicao" ? PROCESSOS[1] : c === "mudanca" ? PROCESSOS[2] : PROCESSOS[0]);
 
-/** Compra de serviços: escolhe pacotes, itens avulsos e/ou taxas; ao cadastrar, segue para o Caixa do aluno (onde se define como será pago). */
-export function TabComprar({ aluno, onComprado }: { aluno: Aluno; onComprado?: () => void }) {
-  const { state, run, avisar } = useStore();
+/** Compra de aulas, serviços e taxas: mesma tela da venda rápida (montar e pagar), sem alterar compras anteriores. */
+export function TabComprar({ aluno, comercialInicial = "avulsa", blocoInicial }: { aluno: Aluno; comercialInicial?: ModalidadeComercial; blocoInicial?: { categoria: string; cambio?: Cambio } }) {
+  const { state, run } = useStore();
   const u = useUsuarioAtual();
-  const [sub, setSub] = useState<GrupoCatalogo>("pacote");
-  const [cat, setCat] = useState("");
-  const [escolhido, setEscolhido] = useState("");
-  const [itens, setItens] = useState<LinhaItem[]>([]);
+  const concluida = useVendaConcluida();
+  const [comp, setComp] = useState<Composicao>(() => { const c = composicaoVazia(comercialInicial); return blocoInicial ? { ...c, blocos: [{ id: 1, quantidade: 0, ...blocoInicial }] } : c; });
   const vendedores = state.funcionarios.filter((f) => f.ativo && f.cargo !== "instrutor");
   const [por, setPor] = useState(""); // obrigatório e sem escolha prévia
-  const [processo, setProcesso] = useState(PROCESSOS[0]);
-  const [catMat, setCatMat] = useState("");
-  const [msg, setMsg] = useState<{ t: string; ok: boolean }>({ t: "", ok: false });
+  const [processo, setProcesso] = useState("");
+  const chaveDeEnvio = useChaveDeEnvio();
 
-  const todos = itensAtivos(state, sub);
-  const categorias = [...new Set(todos.map((c) => c.categoria).filter(Boolean))] as string[];
-  const lista = todos.filter((c) => !cat || !c.categoria || c.categoria === cat);
-  const qtdDe = (id: string) => itens.find((i) => i.itemId === id)?.qtd ?? 0;
-  const setQtd = (itemId: string, qtd: number) => setItens((cur) => qtd <= 0 ? cur.filter((x) => x.itemId !== itemId) : cur.some((x) => x.itemId === itemId) ? cur.map((x) => x.itemId === itemId ? { ...x, qtd } : x) : [...cur, { itemId, qtd }]);
-  const item = (id: string) => state.catalogo.find((c) => c.id === id);
-  const pacote = itens.map((l) => item(l.itemId)).find((c) => c?.grupo === "pacote");
-  const categoriaMat = pacote?.categoria || catMat;
+  const resolvida = resolverComposicao(state, comp, { unidade: aluno.unidade, hoje: HOJE, usuarioId: u.id });
   const cargo = state.funcionarios.find((f) => f.id === por)?.cargo ?? "atendente";
-  const total = calcularOrcamento(state, itens, 0, 0, 1, cargo).total;
+  const calc = calcularOrcamento(state, resolvida.itens, 0, 0, 1, cargo);
+  // pacote abre processo de habilitação (matrícula); aula avulsa, serviço e taxa não
+  const pacotes = resolvida.itens.filter((l) => itemDaLinha(state, l)?.grupo === "pacote");
+  const abreMatricula = pacotes.length > 0;
+  const categorias = [...new Set(pacotes.flatMap((l) => (l.aula ? [l.aula.categoria] : [...(itemDaLinha(state, l)?.categoria ?? "")])))].filter((c) => c === "A" || c === "B");
+  const categoria = categorias.length === 2 ? "AB" : categorias[0] ?? pacotes[0]?.aula?.categoria ?? itemDaLinha(state, pacotes[0] ?? { itemId: "", qtd: 1 })?.categoria ?? "";
+  const tipoProcesso = processo || processoDe(comp.comercial);
+  const bloqueio = resolvida.pendencias[0] ?? (!por ? "selecione quem vendeu." : abreMatricula && !categoria ? "o pacote precisa ter categoria." : undefined);
 
-  const cadastrar = () => {
-    const r = run((s) => registrarVenda(s, {
-      tipo: pacote ? "matricula_completa" : "venda_rapida", aluno: { nome: aluno.nome, cpf: aluno.cpf, telefone: aluno.telefone, unidade: aluno.unidade }, itens, descontoCents: 0,
+  const confirmar = (agora: PagoAgora[], depois: ParaDepois[]) => {
+    const r = run((s) => venderComPagamento(s, {
+      tipo: abreMatricula ? "matricula_completa" : "venda_rapida", aluno: { nome: aluno.nome, cpf: aluno.cpf, telefone: aluno.telefone, unidade: aluno.unidade }, itens: resolvida.itens, descontoCents: 0,
       negociadorId: por, participantesIds: [], operadorId: u.id, caixaId: u.id, hoje: HOJE, unidade: aluno.unidade,
-      categoria: pacote ? categoriaMat : undefined, tipoProcesso: pacote ? processo : undefined, aguardarPagamento: true,
+      categoria: abreMatricula ? categoria : undefined, tipoProcesso: abreMatricula ? tipoProcesso : undefined, agora, depois, chave: chaveDeEnvio(),
     }));
-    if (!r.ok) { setMsg({ t: r.erro, ok: false }); return; }
-    setMsg({ t: "", ok: true }); setItens([]);
-    avisar("Compra cadastrada. Agora defina como será paga.");
-    onComprado?.();
+    if (!r.ok) return r.erro;
+    const venda = r.state.vendas.find((v) => v.id === r.id)!;
+    concluida(venda.alunoId, venda.id);
+    return null;
   };
 
   return (
     <div className="space-y-4">
-      <Abas label="O que o aluno vai comprar" value={sub} onChange={(s) => { setSub(s); setCat(""); setEscolhido(""); }} options={SUBABAS} />
-      <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-        <label className="block text-xs font-medium text-slate-500">Categoria
-          <select className={`${inputCls} mt-1`} value={cat} onChange={(e) => { setCat(e.target.value); setEscolhido(""); }}>
-            <option value="">Todas</option>
-            {categorias.map((c) => <option key={c} value={c}>{rotuloCategoria(c)}</option>)}
-          </select>
-        </label>
-        <label className="block text-xs font-medium text-slate-500">{NOME_SUB[sub]}
-          <select className={`${inputCls} mt-1`} value={escolhido} onChange={(e) => setEscolhido(e.target.value)} disabled={lista.length === 0}>
-            <option value="">{lista.length === 0 ? "Nenhum item cadastrado" : "<selecione>"}</option>
-            {lista.map((c) => <option key={c.id} value={c.id}>{c.nome.toUpperCase()}{c.categoria ? ` / Categoria: ${c.categoria}` : ""}</option>)}
-          </select>
-        </label>
-        <button className={btnCls} disabled={!escolhido} onClick={() => { setQtd(escolhido, qtdDe(escolhido) + 1); setEscolhido(""); }}>Adicionar</button>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+        <Montador value={comp} onChange={setComp} resolvida={resolvida} unidade={aluno.unidade} />
+        <ResumoDaCompra resolvida={resolvida} comercialCents={calc.comercial} descontoCents={0} taxasCents={calc.taxas} totalCents={calc.total}>
+          <label className="block pt-1"><span className="mb-1 block text-xs font-medium text-slate-600">Contratado por *</span><select className={inputCls} value={por} onChange={(e) => setPor(e.target.value)}><option value="">Selecione…</option>{vendedores.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select></label>
+          {abreMatricula && <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Tipo de processo (abre a matrícula)</span><select className={inputCls} value={tipoProcesso} onChange={(e) => setProcesso(e.target.value)}>{PROCESSOS.map((x) => <option key={x}>{x}</option>)}</select></label>}
+        </ResumoDaCompra>
       </div>
-      {lista.length === 0 && <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Gestor/gerente cadastram em menu Serviços e preços.</p>}
-      {escolhido && (() => { const c = item(escolhido); return c ? (
-        <div className="rounded-2xl bg-orange-50 px-4 py-3 text-sm ring-1 ring-orange-200/70">
-          <div className="flex flex-wrap items-center justify-between gap-2"><strong>{c.nome}</strong><span className="font-bold tabular-nums">{brl(c.precoCents)}</span></div>
-          {c.creditos && c.creditos.length > 0 && <p className="mt-1 text-xs text-orange-900">Inclui: {resumoInclui(c)}</p>}
-          {c.grupo === "taxa" && <p className="mt-1 text-xs text-orange-900">Valor repassado ao órgão.</p>}
-        </div>) : null; })()}
-
-      <div className="space-y-3 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-900/[0.05]">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Resumo da compra</p>
-        {itens.length === 0
-          ? <p className="text-sm text-slate-500">Escolha um item na lista e clique em Adicionar.</p>
-          : <ul className="divide-y divide-slate-200/70 text-sm">{itens.map((l) => { const c = item(l.itemId); return <li key={l.itemId} className="flex flex-wrap items-center justify-between gap-2 py-2"><span className="min-w-0 flex-1"><span className="font-medium">{c?.nome}</span>{c?.creditos?.length ? <span className="block text-[11px] text-slate-500">Inclui: {resumoInclui(c)}</span> : null}</span><Stepper nome={c?.nome ?? "item"} value={l.qtd} onChange={(q) => setQtd(l.itemId, q)} /><span className="w-24 text-right font-medium tabular-nums">{brl((c?.precoCents ?? 0) * l.qtd)}</span><button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setQtd(l.itemId, 0)}>Remover</button></li>; })}</ul>}
-        {pacote && (
-          <div className="space-y-2">
-            <Secao titulo="Tipo de processo"><Chips small label="Tipo de processo" value={processo} onChange={setProcesso} options={PROCESSOS.map((x) => ({ id: x, label: x }))} /></Secao>
-            {!pacote.categoria && <Secao titulo="Categoria da matrícula"><Chips small label="Categoria" value={catMat} onChange={setCatMat} options={["A", "B", "AB", "C", "D", "E"].map((x) => ({ id: x, label: x }))} /></Secao>}
-          </div>
-        )}
-        <Secao titulo="Contratado por *"><Chips small label="Contratado por" value={por || null} onChange={setPor} options={vendedores.map((f) => ({ id: f.id, label: f.nome }))} /></Secao>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3">
-          <div><p className="text-2xl font-bold tabular-nums">{brl(total)}</p><p className="text-xs text-slate-500">A forma de pagamento você define no próximo passo (Caixa do aluno).</p></div>
-          {!por && itens.length > 0 && <span className="self-center text-xs text-slate-600">Selecione quem vendeu para cadastrar.</span>}
-          <button className={btnCls} disabled={itens.length === 0 || !por || (!!pacote && !categoriaMat)} onClick={cadastrar}>Cadastrar</button>
-        </div>
-        {msg.t && <Aviso msg={msg.t} ok={msg.ok} />}
-      </div>
+      <PagamentoDireto total={calc.total} tipoProcesso={abreMatricula ? tipoProcesso : undefined} bloqueio={bloqueio} onConfirmar={confirmar} />
     </div>
   );
 }

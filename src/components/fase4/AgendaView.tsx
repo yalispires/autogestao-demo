@@ -48,7 +48,8 @@ export function AgendaView() {
   const [abaLocal, setAba] = useState<"grades" | "rapido" | null>(null);
   const aba = abaLocal ?? (intencao === "agenda:rapido" ? "rapido" : "grades");
   const [aberto, setAberto] = useState<string | null>(null);
-  const visiveis = veiculosVisiveis(state, u.id);
+  // com o aluno escolhido, os veículos que ele pode usar vêm primeiro
+  const visiveis = [...veiculosVisiveis(state, u.id)].sort((a, b) => (alunoId ? Number(!!bloqueioCategoria(state, alunoId, a)) - Number(!!bloqueioCategoria(state, alunoId, b)) : 0));
   const todos = state.frota.veiculos.filter((v) => v.ativo);
 
   return (
@@ -77,8 +78,9 @@ export function AgendaView() {
               <div key={v.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
                 <button type="button" onClick={() => setAberto(abertoAqui ? null : v.id)} aria-expanded={abertoAqui} className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50">
                   <span className="text-sm"><strong>{nomeVeiculo(v)}</strong> <span className="text-xs text-slate-500">cat. {v.categoria}{v.categoria !== "SIMULADOR" ? ` · ${v.automatico ? "automático" : "manual"}` : ""} · padrão: {nomeInstrutor(state, state.frota.vinculos.find((x) => x.veiculoId === v.id)?.instrutorId ?? "")}</span></span>
-                  <span className="flex items-center gap-2">{bc && <Badge tom="media">{bc.tipo === "categoria" ? "categoria não cadastrada" : "sem saldo"}</Badge>}{est && <Badge tom="media">em {est.cidade} {est.de.slice(8, 10)}/{est.de.slice(5, 7)}{est.ate ? ` a ${est.ate.slice(8, 10)}/${est.ate.slice(5, 7)}` : ""}</Badge>}<Badge tom={loc.emTransito ? "media" : "info"}>{loc.emTransito ? "em viagem" : loc.cidade}</Badge><span className="flex items-center gap-1 text-xs font-medium text-orange-700">{abertoAqui ? "Fechar" : "Abrir"} {abertoAqui ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span></span>
+                  <span className="flex items-center gap-2">{bc && <Badge tom="media">{bc.tipo === "categoria" ? "não contratado" : "sem saldo"}</Badge>}{est && <Badge tom="media">em {est.cidade} {est.de.slice(8, 10)}/{est.de.slice(5, 7)}{est.ate ? ` a ${est.ate.slice(8, 10)}/${est.ate.slice(5, 7)}` : ""}</Badge>}<Badge tom={loc.emTransito ? "media" : "info"}>{loc.emTransito ? "em viagem" : loc.cidade}</Badge><span className="flex items-center gap-1 text-xs font-medium text-orange-700">{abertoAqui ? "Fechar" : "Abrir"} {abertoAqui ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span></span>
                 </button>
+                {abertoAqui && bc && <p className="border-t border-slate-100 bg-amber-50 px-4 py-2 text-sm text-amber-950">{bc.msg}</p>}
                 {abertoAqui && <div className="border-t border-slate-100 p-4"><GradeSemanal veiculo={v} alunoId={alunoId} /></div>}
               </div>
             );

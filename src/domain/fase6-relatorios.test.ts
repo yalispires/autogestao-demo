@@ -16,8 +16,8 @@ const cp = (id: string, venc: string, v: number, x: Partial<ContaPagar> = {}): C
 const limpo = (fin: Partial<State["fin"]> = {}, p: Partial<State> = {}): State => ({ ...seed, vendas: [], ...p, fin: { ...seed.fin, movimentos: [], recebiveis: [], contasPagar: [], repasses: [], contas: [{ id: "CX1", nome: "Caixa", tipo: "caixa", saldoInicialCents: 0, donoId: "F3", unidade: UN }, { id: "BCO1", nome: "Banco", tipo: "banco", saldoInicialCents: 100000 }], ...fin } });
 
 describe("relatórios financeiros", () => {
-  it("catálogo tem os 8 relatórios e todos geram tabela coerente com os dados de exemplo", () => {
-    expect(RELATORIOS).toHaveLength(8);
+  it("catálogo tem os 10 relatórios e todos geram tabela coerente com os dados de exemplo", () => {
+    expect(RELATORIOS).toHaveLength(10);
     for (const c of RELATORIOS) {
       const r = gerarRelatorio(seed, c.id, F);
       expect(r.linhas.every((l) => l.length === r.colunas.length)).toBe(true);

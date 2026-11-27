@@ -646,3 +646,7 @@ Auditoria do sistema com correção de integridade dos dados e do dinheiro, dest
 ## Meios de pagamento, datas, balões e horários do aluno (26/11/2026)
 
 Ver `docs/meios-de-pagamento-e-datas.md`.
+
+## Pacotes flexíveis e venda rápida (27/11/2026)
+
+Ver `docs/pacotes-flexiveis.md`.

@@ -9,7 +9,8 @@ import { podeAgendarAula } from "@/domain/agenda";
 import { definirFotoAluno } from "@/domain/cadastro";
 import { abertoRecebivel, contratoVencido, podeAgendar } from "@/domain/finance";
 import { HOJE } from "@/domain/relogio";
-import type { Aluno } from "@/domain/types";
+import type { Aluno, Cambio } from "@/domain/types";
+import { CreditosPorModalidade } from "./CreditosPorModalidade";
 import { prepararFoto } from "@/lib/foto";
 import { cpfSemPontuacao, formatCpf } from "@/lib/money";
 import { inputCls, useStore } from "@/components/fase2/store";
@@ -56,10 +57,14 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
   const { state, run, intencao, setIntencao } = useStore();
   const arq = useRef<HTMLInputElement>(null);
   const [erroFoto, setErroFoto] = useState("");
-  const [aba, setAba] = useState<Aba>(() => { const i = intencao?.startsWith("ficha:") ? intencao.slice(6) : ""; return ABAS.some((x) => x.id === i) ? (i as Aba) : "cadastro"; });
+  const [aba, setAba] = useState<Aba>(() => { const i = intencao?.startsWith("ficha:") ? intencao.split(":")[1] : ""; return ABAS.some((x) => x.id === i) ? (i as Aba) : "cadastro"; });
+  const [destaque] = useState(() => (intencao?.startsWith("ficha:") ? intencao.split(":")[2] : undefined));
   useEffect(() => { if (intencao?.startsWith("ficha:")) setIntencao(null); }, [intencao, setIntencao]); // vale só para a abertura
   const [docs, setDocs] = useState(false);
   const [aQuitar, setAQuitar] = useState<string[]>([]);
+  // atalhos que saem das aulas por tipo: agendar já no veículo certo, comprar mais do mesmo tipo
+  const [agendarEm, setAgendarEm] = useState<string | undefined>(undefined);
+  const [comprar, setComprar] = useState<{ categoria: string; cambio?: Cambio } | undefined>(undefined);
   const quem = useUsuarioAtual();
   const foneWhats = aluno.telefone.replace(/\D/g, "");
   const [acao, setAcao] = useState(0); // muda a cada atalho para reabrir o formulário da aba
@@ -168,7 +173,7 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
           <select id="secao-ficha" className={`${inputCls} !rounded-2xl !py-3 font-semibold`} value={aba} onChange={(e) => { setAba(e.target.value as Aba); setAcao(0); }}>{ABAS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
         </div>
         <div className="hidden min-w-0 flex-1 md:block">
-        <Abas label="Seções da ficha" value={aba} onChange={(v) => { setAba(v); setAcao(0); }} options={ABAS.map((x) => x.id === "lancamentos" ? { ...x, label: <span className={estadoLanc === "atraso" ? "text-red-600" : estadoLanc === "quitado" ? "text-emerald-600" : ""}>{x.label}</span> } : x)} />
+        <Abas label="Seções da ficha" value={aba} onChange={(v) => { setAba(v); setAcao(0); setAgendarEm(undefined); setComprar(undefined); }} options={ABAS.map((x) => x.id === "lancamentos" ? { ...x, label: <span className={estadoLanc === "atraso" ? "text-red-600" : estadoLanc === "quitado" ? "text-emerald-600" : ""}>{x.label}</span> } : x)} />
         </div>
         <a
           href={foneWhats ? `https://wa.me/55${foneWhats}` : undefined} target="_blank" rel="noreferrer"
@@ -181,11 +186,11 @@ export function FichaAluno({ aluno, onFechar }: { aluno: Aluno; onFechar: () => 
 
       <div key={`${aba}-${acao}`}>
         {aba === "cadastro" && <TabCadastro aluno={aluno} />}
-        {aba === "pratica" && <div className="space-y-4"><QuestionarioInteresse alunoId={aluno.id} usuarioId={quem.id} /><TabPratica aluno={aluno} abrirAgenda={acao > 0} /></div>}
+        {aba === "pratica" && <div className="space-y-4"><QuestionarioInteresse alunoId={aluno.id} usuarioId={quem.id} /><TabPratica aluno={aluno} abrirAgenda={acao > 0} modalidade={agendarEm} /></div>}
         {aba === "exames" && <TabExames aluno={aluno} abrirForm={acao > 0} />}
-        {aba === "contratado" && <TabContratado aluno={aluno} />}
-        {aba === "comprar" && <TabComprar aluno={aluno} onComprado={() => { setAba("financeiro"); setAcao(0); }} />}
-        {aba === "lancamentos" && <TabLancamentos aluno={aluno} onIr={(a) => { setAba(a); setAcao(0); }} onQuitar={(ids) => { setAQuitar(ids); setAba("financeiro"); setAcao(0); }} />}
+        {aba === "contratado" && (<div className="space-y-4"><CreditosPorModalidade aluno={aluno} onAgendar={(m) => { setAgendarEm(m); setAba("pratica"); setAcao((n) => n + 1); }} onComprar={(b) => { setComprar(b); setAba("comprar"); setAcao(0); }} onFinanceiro={() => { setAba("lancamentos"); setAcao(0); }} /><TabContratado aluno={aluno} /></div>)}
+        {aba === "comprar" && <TabComprar aluno={aluno} blocoInicial={comprar} />}
+        {aba === "lancamentos" && <TabLancamentos aluno={aluno} destaque={destaque} onIr={(a) => { setAba(a); setAcao(0); }} onQuitar={(ids) => { setAQuitar(ids); setAba("financeiro"); setAcao(0); }} />}
         {aba === "financeiro" && <TabFinanceiro aluno={aluno} aQuitar={aQuitar} onSairDaQuitacao={() => setAQuitar([])} onIr={(a) => { setAba(a); setAcao(0); }} />}
       </div>
     </section>

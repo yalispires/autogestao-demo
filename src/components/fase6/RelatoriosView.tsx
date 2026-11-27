@@ -17,9 +17,9 @@ import { useEscopoUnidade, useUsuarioAtual } from "@/components/fase3/shared";
 const dataHora = (t: string) => `${t.slice(8, 10)}/${t.slice(5, 7)}/${t.slice(0, 4)} ${t.slice(11)}`;
 
 export function RelatoriosView() {
-  const { state, run } = useStore();
+  const { state, run, intencao } = useStore();
   const u = useUsuarioAtual();
-  const [id, setId] = useState<RelatorioId>("vendas");
+  const [id, setId] = useState<RelatorioId>(() => { const x = intencao?.startsWith("relatorios:") ? intencao.split(":")[1] : ""; return RELATORIOS.some((r) => r.id === x) ? (x as RelatorioId) : "vendas"; });
   const [per, setPer] = useState<PeriodoId>("mes");
   const [pers, setPers] = useState({ de: addDays(HOJE, -30), ate: HOJE });
   const [unidadeSel, setUnidade] = useState("");

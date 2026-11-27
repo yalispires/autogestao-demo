@@ -3,31 +3,6 @@ import { abrir, comDemo, estado } from "./util";
 
 test.beforeEach(async ({ page }) => { await comDemo(page); });
 
-test("venda rápida: vende um item avulso para um aluno cadastrado", async ({ page }) => {
-  await abrir(page, "/gestor/venda-rapida");
-  const antes = (await estado(page)).vendas.length;
-  // A venda rápida abre só com a 1ª pergunta; cada etapa aparece quando a anterior está respondida.
-  await expect(page.getByText("O que está vendendo?")).toHaveCount(0);
-  await page.getByLabel("Tipo de cliente", { exact: true }).selectOption({ label: "Aluno já cadastrado" });
-  await page.getByPlaceholder(/Nome, CPF ou ID/).fill("*");
-  await page.getByRole("button", { name: /Joana Alves/ }).first().click();
-  await expect(page.getByText("O que está vendendo?")).toBeVisible();
-  await expect(page.getByText("Contratado por")).toHaveCount(0);
-  await page.getByLabel("Tipo de item", { exact: true }).selectOption({ label: "Item de serviço" });
-  await page.getByLabel("Item de serviço").selectOption({ label: "SIMULADO IMPRESSO — R$ 80,00" });
-  await page.getByRole("button", { name: "Adicionar" }).click();
-  // quem vendeu começa sem escolha e é obrigatório
-  await expect(page.getByRole("button", { name: "Registrar venda" })).toBeDisabled();
-  await expect(page.getByText("Selecione quem vendeu para registrar.")).toBeVisible();
-  await page.getByLabel("Contratado por", { exact: true }).selectOption({ label: "Marcos" });
-  await page.getByRole("button", { name: "Registrar venda" }).click();
-  await expect.poll(async () => (await estado(page)).vendas.length).toBe(antes + 1);
-  const v = (await estado(page)).vendas.at(-1);
-  expect(v.tipo).toBe("venda_rapida");
-  expect(v.comercialCents).toBe(8000);
-  expect(v.pagamentoPendente).toBe(true); // a forma de pagamento é definida no caixa do aluno
-});
-
 test("orçamento: cadastra com CPF válido e aparece na lista", async ({ page }) => {
   await abrir(page, "/gestor/orcamentos");
   const n0 = (await estado(page)).orcamentos.length;
@@ -38,8 +13,8 @@ test("orçamento: cadastra com CPF válido e aparece na lista", async ({ page })
   await page.getByLabel("Unidade *").selectOption({ index: 1 });
   await page.getByLabel("Como soube do CFC *").selectOption({ label: "Instagram" });
   await page.getByLabel(/Data de validade/).fill("2026-12-31");
-  await page.getByLabel(/Serviço pretendido/).selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByLabel(/Serviço ou taxa/).selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await page.getByRole("button", { name: "Novo orçamento" }).last().click();
   await expect.poll(async () => (await estado(page)).orcamentos.length).toBe(n0 + 1);
   expect((await estado(page)).leads.some((l: { nome: string }) => l.nome === "Teste Automatizado")).toBe(true);
@@ -55,8 +30,8 @@ test("orçamento recusa CPF inválido", async ({ page }) => {
   await page.getByLabel("Unidade *").selectOption({ index: 1 });
   await page.getByLabel("Como soube do CFC *").selectOption({ label: "Instagram" });
   await page.getByLabel(/Data de validade/).fill("2026-12-31");
-  await page.getByLabel(/Serviço pretendido/).selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByLabel(/Serviço ou taxa/).selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await page.getByRole("button", { name: "Novo orçamento" }).last().click();
   expect((await estado(page)).orcamentos.length).toBe(n0);
 });

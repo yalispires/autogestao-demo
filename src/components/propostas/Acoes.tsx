@@ -1,12 +1,14 @@
 "use client";
+import { PagamentoDireto } from "@/components/vendas/PagamentoDireto";
+import { useChaveDeEnvio, useVendaConcluida } from "@/components/vendas/concluir";
+import { converterComPagamento } from "@/domain/vendaCompleta";
 import { itemDaLinha } from "@/domain/linhas";
 // Formulários curtos usados dentro da ficha da oportunidade: contato, retorno, encerramento, envio e conversão em venda.
 import { useState } from "react";
 import { Chips } from "@/components/ui";
-import { DefinirPagamento } from "@/components/ficha/FichaFinanceira";
 import { btn2Cls, btnCls, inputCls, useIniciarMatricula, useStore } from "@/components/fase2/store";
 import { useUsuarioAtual } from "@/components/fase3/shared";
-import { converterOrcamento, mensagemWhatsApp } from "@/domain/engine";
+import { mensagemWhatsApp } from "@/domain/engine";
 import {
   CANAIS, RESULTADOS, agendarRetorno, apresentarProposta, aprovarProposta, encerrarOportunidade, historicoDaPessoa, registrarContato, regrasComerciais,
   somarDiasUteis, sugerirRetorno, valoresDaVersao, versaoVigente, type ResultadoContato,
@@ -140,7 +142,7 @@ export function EnviarForm({ lead, orc, feito }: { lead: Lead; orc: Orcamento; f
 
 /**
  * Conversão em venda pelos fluxos que já existem: pacote segue para a Matrícula completa (já preenchida);
- * serviço avulso é registrado como na Venda rápida e o pagamento é definido em seguida.
+ * serviço avulso é pago aqui mesmo, como na venda rápida, e abre o financeiro do aluno.
  */
 export function ConverterForm({ lead, propostas, inicial, feito, onRevalidar }: { lead: Lead; propostas: Orcamento[]; inicial?: string; feito: Feito; onRevalidar: (orcId: string) => void }) {
   const { state, run } = useStore();
@@ -151,18 +153,10 @@ export function ConverterForm({ lead, propostas, inicial, feito, onRevalidar }: 
   const [orcId, setOrcId] = useState(aprovada?.id ?? inicial ?? vivas[0]?.id ?? "");
   const [aceitou, setAceitou] = useState(false);
   const [pessoa, setPessoa] = useState({ nome: lead.nome, cpf: lead.cpf ? maskCpf(lead.cpf) : "" });
-  const [vendaId, setVendaId] = useState("");
-  const venda = state.vendas.find((v) => v.id === vendaId);
+  const concluida = useVendaConcluida();
+  const chaveDeEnvio = useChaveDeEnvio();
   const orc = vivas.find((o) => o.id === orcId);
 
-  if (venda) {
-    return (
-      <div className={caixa}>
-        <p role="status" className="font-semibold text-emerald-700">Venda {venda.id} registrada e ligada à proposta.</p>
-        {venda.pagamentoPendente ? <><p className="text-sm">Agora defina como será paga (o mesmo passo da venda rápida):</p><DefinirPagamento venda={venda} /></> : <p className="text-sm">Pagamento definido. O recebimento é confirmado no caixa.</p>}
-      </div>
-    );
-  }
   if (!orc) return <div className={caixa}><p className="text-sm">Não há proposta disponível para converter. Faça um orçamento primeiro.</p></div>;
 
   const v = versaoVigente(orc);
@@ -198,11 +192,13 @@ export function ConverterForm({ lead, propostas, inicial, feito, onRevalidar }: 
               <label className="block"><span className={rotulo}>Nome</span><input className={inputCls} value={aluno?.nome ?? pessoa.nome} disabled={!!aluno} onChange={(e) => setPessoa({ ...pessoa, nome: e.target.value })} /></label>
               <label className="block"><span className={rotulo}>CPF * (obrigatório para a venda)</span><input className={inputCls} {...attrsCpf} value={pessoa.cpf} onChange={(e) => setPessoa({ ...pessoa, cpf: maskCpf(e.target.value) })} /></label>
             </div>
-            <button type="button" className={btnCls} onClick={() => {
-              let nova = "";
-              const ok = feito(run((s) => { const r = converterOrcamento(s, orc.id, { aluno: { nome: aluno?.nome ?? pessoa.nome, cpf: pessoa.cpf, telefone: lead.whatsapp, unidade: lead.unidade }, operadorId: u.id, caixaId: u.id, categoria: lead.categoria, tipoProcesso: "Primeira habilitação", hoje: HOJE, unidade: lead.unidade, aguardarPagamento: true }); if (r.ok) nova = r.id ?? ""; return r; }), "Venda registrada sem redigitar a proposta.");
-              if (ok) setVendaId(nova);
-            }}>Confirmar a venda</button>
+            <PagamentoDireto total={c.total} rotuloConfirmar="Confirmar venda" bloqueio={!aluno && (pessoa.nome.trim().length < 3 || pessoa.cpf.length < 14) ? "informe nome e CPF." : undefined} onConfirmar={(agora, depois) => {
+              const r = run((s) => converterComPagamento(s, orc.id, { aluno: { nome: aluno?.nome ?? pessoa.nome, cpf: aluno?.cpf ?? pessoa.cpf, telefone: aluno?.telefone ?? lead.whatsapp, unidade: aluno?.unidade ?? lead.unidade }, operadorId: u.id, caixaId: u.id, hoje: HOJE, unidade: lead.unidade, agora, depois, chave: chaveDeEnvio() }));
+              if (!r.ok) return r.erro;
+              const feitaAgora = r.state.vendas.find((x) => x.id === r.id)!;
+              concluida(feitaAgora.alunoId, feitaAgora.id);
+              return null;
+            }} />
           </>)}
         </>)}
       <p className="text-xs text-slate-500">Aceite não é venda nem recebimento. Hoje é {dm(HOJE)}; propostas valem por {regrasComerciais(state).validadeDias} dias por padrão (até {dm(addDays(HOJE, regrasComerciais(state).validadeDias))}).</p>

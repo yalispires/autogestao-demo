@@ -1,26 +1,68 @@
-# Pacotes flexíveis, créditos por modalidade e venda rápida
+# Pacotes flexíveis, créditos por tipo de aula e venda rápida (27/11/2026)
 
-Ramo `feature/flexible-packages-quick-sales`, a partir de `feature/pagamentos-e-datas` (b27a6fe, versão anterior recuperável).
+Ramo `feature/flexible-packages-quick-sales`, a partir de `feature/pagamentos-e-datas` (b27a6fe, versão anterior recuperável). Local, sem envio ao GitHub.
 
-## ESTADO: INTERROMPIDO NO MEIO (limite de uso). Só as regras; as telas novas NÃO existem.
+## Como era e o que foi corrigido
+- Crédito de aula sem câmbio valia em qualquer veículo; os pacotes padrão não diziam o câmbio.
+- A aula não guardava qual crédito usou: o cancelamento devolvia na primeira compra compatível.
+- Algumas telas mostravam o preço atual do catálogo no lugar do vendido.
+- A venda rápida registrava e pedia o pagamento em outra etapa, com a entrada vazia.
 
-Feito (regras): `modalidades.ts`, crédito de aula só no mesmo câmbio, aula guarda o crédito reservado e devolve na mesma linha;
-`linhas.ts` e `precos.ts` (tabela, modelos, precedência, conferência do preço no domínio, retrato do preço na venda);
-`vendaCompleta.ts` (venda + pagamento atômicos, chave contra envio repetido); `conversao.ts` (conversão e conferência de crédito antigo);
-alerta de aulas sem pagamento que as cubra.
+## Arquitetura
+| Parte | Arquivo |
+|---|---|
+| Tipo de aula (categoria + câmbio, id estável, vindo do veículo) | `domain/modalidades.ts` |
+| Linha de venda: item do catálogo ou bloco montado, com retrato do preço | `domain/linhas.ts` |
+| Tabela de preços, modelos, precedência e conferência do preço | `domain/precos.ts` |
+| Composição editada pelo montador | `domain/composicao.ts` |
+| Venda + pagamento atômicos, chave contra envio repetido | `domain/vendaCompleta.ts` |
+| Conversão manual/automático e conferência de crédito antigo | `domain/conversao.ts` |
+| Saldo por tipo / demanda x frota | `domain/creditos.ts`, `domain/demanda.ts` |
+| Montador e pagamento (telas) | `components/vendas/` |
 
-Verificado: `tsc` sem erros; 536 testes de regras aprovados. Os arquivos novos `precos.ts`, `vendaCompleta.ts` e `conversao.ts` AINDA NÃO TÊM TESTES PRÓPRIOS.
-Lint, build e testes de navegador não foram rodados depois destas mudanças.
+O montador é um só: venda rápida, compra na ficha, matrícula completa e orçamento. A conversão de proposta de serviço usa a mesma tela de pagamento.
 
-ATENÇÃO: neste ramo, crédito de aula antigo sem câmbio fica bloqueado e ainda não há tela para conferir.
+## Preços (precedência)
+1. preço fechado do modelo (só com os blocos do modelo); 2. promoção vigente na quantidade exata; 3. tabela na quantidade exata (unidade vale mais que geral, modalidade mais que "Todas"); 4. quantidade sem preço: política escolhida (padrão: aula avulsa × quantidade); 5. preço digitado por gerente/gestor, registrado. Desconto uma vez, sobre os serviços; taxas sem desconto.
+**A tabela inicial só tem a aula avulsa de carro (R$ 90) e moto (R$ 70)**, valores que já existiam, para os dois câmbios. Não há desconto por quantidade. C, D, E e simulador exigem preço autorizado.
 
-Falta: testes das regras novas; montador de pacotes; telas de preços e modelos; venda rápida com pagamento na mesma tela;
-ir ao financeiro do aluno após vender; ficha por modalidade, conferência e conversão; agenda começando pelo veículo; relatórios;
-dados de demonstração; revisão visual; testes completos.
+## Créditos
+- Só o mesmo tipo de aula. Compra mais antiga primeiro. A aula guarda o crédito e devolve na mesma linha.
+- Liberação: regra já existente, proporcional ao pago confirmado, sem arredondar para cima; a parte das taxas não libera aula.
+- Crédito antigo sem câmbio fica **a conferir** (bloqueado) até a gerência conferir na ficha. Antes de gravar no formato novo, o sistema guarda cópia em `autogestao:dados:v1:antes-dos-pacotes` (sem tela para restaurar).
+- Aulas usadas ou marcadas acima do liberado (ex.: estorno) geram pendência; nada é desmarcado.
+- Conversão: só mesma categoria, só aulas não usadas nem marcadas, gerente/gestor, com motivo. Origem: valor líquido proporcional do bloco (compra sem bloco: preço de tabela). Diferença a pagar vira cobrança à parte e o destino só libera paga; a favor do aluno vira pendência.
 
-Decisões e achados:
-- Taxas na liberação: mantida a regra existente (pagamento dividido na proporção; a parte das taxas não libera aula). Alternativa a decidir: quitar as taxas primeiro (libera menos e afetava o crédito de exame).
-- Catálogo ilustrativo: aulas dos pacotes padrão declaradas manuais. Tabela inicial só com a aula avulsa A e B, com os valores que já existiam.
-- O bloqueio de fechamento de caixa com Pix pendente, citado no pedido, não existe no código.
-- Pagamento direcionado a um item específico (§15.2) não foi implementado.
-- Cliques da venda rápida ANTES: 20 cliques em 13 interações (à vista em dinheiro), sem contar a navegação até o financeiro.
+## Venda rápida: cliques (medidos no navegador, mesma venda de 1 serviço, à vista em dinheiro)
+| | Cliques | Ações | Financeiro do aluno |
+|---|---:|---:|---|
+| Antes | 20 | 13 | navegar à parte |
+| Depois | 9 | 7 | abre sozinho |
+
+(Lista suspensa conta 2 cliques; campo de texto, 1.)
+
+## Verificação
+- `tsc` sem erros; lint 0 erros (93 avisos antigos); montagem do sistema concluída.
+- Testes de regras: 576 aprovados.
+- Navegador: 188 aprovados em três partes; depois foi acrescentado o teste da matrícula completa até o fim, aprovado.
+- 79 telas em 7 larguras (360 a 1920) sem rolagem lateral, campo sem rótulo ou botão sem nome.
+- Testes antigos alterados porque a regra mudou: veículo manual onde as aulas são manuais; fluxo novo de venda e conversão; 10 relatórios em vez de 8. `e2e/fixtures/demo.json` passou a informar o câmbio.
+
+## Skills
+`frontend-design` e `impeccable` carregadas (contexto do produto e piso de qualidade lidos; o verificador automático rodou nos arquivos novos). Regras de `web-design-guidelines` buscadas na fonte e usadas na construção; **não houve auditoria formal linha a linha**. Revisão visual por capturas corrigiu: resumo de pagamento enganoso, atalhos vazios e categoria pré-marcada. `relatorio-padrao` seguido nos dois relatórios novos (usam o modelo financeiro existente).
+
+## Não feito ou parcial
+- **Matrícula completa** usa o montador e abre o financeiro, mas o passo de pagamento é o antigo (combina a condição; o recebimento é feito depois no financeiro do aluno).
+- Pagamento direcionado a um item específico (§15.2): não implementado.
+- Bloqueio de fechamento de caixa com Pix pendente (§11.2, "preservar"): **não existe no código**; nada foi criado.
+- Comprovante anexado ao Pix/cartão e recibo: não há (modelo do recibo pendente).
+- Configurações comerciais em telas separadas (Preços e modelos; Meios de pagamento); as regras de liberação e conversão são fixas, sem configuração.
+- Uma empresa só. Concorrência entre computadores e idempotência real dependem de servidor; a proteção vale neste navegador. A reserva do último crédito foi testada em sequência.
+- Atalhos de agendamento passam todos pela mesma regra do domínio, mas nem cada botão tem teste de navegador. O teste da agenda pelo veículo cobre a lista vazia (carro automático).
+- Cancelamento de venda inteira continua inexistente.
+
+## Decisões pendentes
+- Preços reais por quantidade, modalidade e câmbio.
+- Taxas na liberação: manter proporcional ou quitar taxas primeiro.
+- Pix com baixa automática (escolha anterior do dono) libera aula na hora, apesar de o pedido dizer para não confirmar só por escolher Pix: segue a regra de Meios de pagamento.
+- Valor de origem na conversão de pacotes antigos.

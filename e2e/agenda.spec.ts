@@ -3,7 +3,8 @@ import { abrir, comDemo, estado } from "./util";
 
 test.beforeEach(async ({ page }) => { await comDemo(page); });
 
-async function abrirGrade(page: Page, aluno: string, veiculo = /HB20/) {
+// os dados de exemplo trazem aulas manuais: a grade padrão é a de um carro manual (o HB20 é automático)
+async function abrirGrade(page: Page, aluno: string, veiculo = /MOBI/) {
   await abrir(page, "/gestor/agenda");
   await page.getByPlaceholder(/Nome, CPF ou ID/).fill("*");
   await page.getByText(aluno).first().click();
@@ -26,7 +27,7 @@ test("agenda: marca uma aula num horário livre e desmarca", async ({ page }) =>
   await page.getByRole("button", { name: "✔" }).first().click();
   await expect.poll(async () => (await estado(page)).agenda.aulas.filter((a: { status: string }) => a.status === "agendada").length).toBe(n0 + 1);
   const aula = (await estado(page)).agenda.aulas.at(-1);
-  expect(aula).toMatchObject({ status: "agendada", instrutorId: expect.any(String), veiculoId: "VE1" });
+  expect(aula).toMatchObject({ status: "agendada", instrutorId: expect.any(String), veiculoId: "VE2" });
   // desmarcar: clica na aula marcada (nome do aluno) com a ação padrão "Marcar / desmarcar"
   await page.getByRole("button", { name: /Caio/ }).first().click();
   await page.getByText("A pedido do aluno", { exact: true }).locator("xpath=..").getByRole("button", { name: "Desmarcar" }).click();

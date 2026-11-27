@@ -1,7 +1,7 @@
 // Venda e pagamento numa única operação: ou entra tudo (venda, itens, cobranças, recebimentos, créditos), ou nada.
 // A "chave de envio" faz o mesmo envio repetido (duplo clique, tentativa de novo) devolver a venda já criada.
 import { addDays, brl } from "../lib/money";
-import { registrarVenda, type DadosVenda } from "./engine";
+import { converterOrcamento, registrarVenda, type DadosVenda } from "./engine";
 import { registrarRecebimento } from "./finance";
 import { ehFormaDePagar, errosDeParcelamento, regraDeParcelamento } from "./meiosPagamento";
 import { barraDataPassada } from "./permissoes";
@@ -62,13 +62,31 @@ export function venderComPagamento(s: State, d: DadosVendaCompleta): Resultado {
   const { agora, depois, chave, ...dados } = d;
   const r = registrarVenda(s, { ...dados, aguardarPagamento: true });
   if (!r.ok) return r;
-  const venda = r.state.vendas.find((v) => v.id === r.id)!;
+  return pagarVendaNova(r.state, r.id!, { agora, depois, chave, operadorId: d.operadorId, hoje: d.hoje, tipoProcesso: d.tipo === "matricula_completa" ? d.tipoProcesso : undefined });
+}
+
+/** Proposta convertida e paga numa operação só. A conversão já é única por proposta. */
+export function converterComPagamento(s: State, orcId: string, d: Parameters<typeof converterOrcamento>[2] & { agora: PagoAgora[]; depois: ParaDepois[]; chave: string }): Resultado {
+  const repetida = s.vendas.find((v) => v.chaveEnvio === d.chave);
+  if (repetida) return { ok: true, state: s, id: repetida.id };
+  const { agora, depois, chave, ...dados } = d;
+  const jaExistia = s.orcamentos.find((o) => o.id === orcId)?.vendaId;
+  if (jaExistia) return erro("Esta proposta já foi convertida em venda.");
+  const r = converterOrcamento(s, orcId, { ...dados, aguardarPagamento: true });
+  if (!r.ok) return r;
+  return pagarVendaNova(r.state, r.id!, { agora, depois, chave, operadorId: d.operadorId, hoje: d.hoje, tipoProcesso: d.tipoProcesso });
+}
+
+/** Cria as cobranças da venda recém-registrada e recebe o que foi pago agora. Qualquer recusa descarta a venda inteira. */
+function pagarVendaNova(s: State, vendaId: string, d: { agora: PagoAgora[]; depois: ParaDepois[]; chave: string; operadorId: string; hoje: string; tipoProcesso?: string }): Resultado {
+  const { agora, depois, chave } = d;
+  const venda = s.vendas.find((v) => v.id === vendaId)!;
   const total = venda.comercialCents + venda.taxasCents;
   const saldo = total - agora.reduce((a, p) => a + p.valorCents, 0);
-  const falta = errosDaCondicao(r.state, total, agora, saldo > 0 ? depois : [], { tipoProcesso: d.tipo === "matricula_completa" ? d.tipoProcesso : undefined, hoje: d.hoje, usuarioId: d.operadorId });
+  const falta = errosDaCondicao(s, total, agora, saldo > 0 ? depois : [], { tipoProcesso: d.tipoProcesso, hoje: d.hoje, usuarioId: d.operadorId });
   if (falta.length) return erro(falta[0]);
 
-  let st = r.state;
+  let st = s;
   const novos: Recebivel[] = [];
   const cobrar = (descricao: string, valorCents: number, vencimento: string, meio: FormaPagamento) => {
     st = { ...st, seq: st.seq + 1 };

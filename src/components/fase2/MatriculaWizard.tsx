@@ -1,9 +1,13 @@
 "use client";
-import { itemDaLinha } from "@/domain/linhas";
+import { composicaoVazia, resolverComposicao } from "@/domain/composicao";
+import { COMERCIAIS, nomeDaLinha } from "@/domain/linhas";
+import { useUsuarioAtual } from "@/components/fase3/shared";
+import { Montador, ResumoDaCompra } from "@/components/vendas/Montador";
+import { useVendaConcluida } from "@/components/vendas/concluir";
 import { Dinheiro } from "@/components/Dinheiro";
 import { Aviso } from "@/components/fase2/store";
 import { useState } from "react";
-import { Card, Chips, ItemTile, Secao, Simulado, PageHeader } from "@/components/ui";
+import { Card, Chips, Secao, Simulado, PageHeader } from "@/components/ui";
 import { CampoBusca, MaisResultados, useBusca } from "@/components/Busca";
 import { filtrarPorBusca } from "@/lib/busca";
 import { HOJE } from "@/domain/relogio";
@@ -16,7 +20,7 @@ import { attrsCpf, attrsTelefone, maskCpf, maskTelefone } from "@/lib/mask";
 import { unidadesLista } from "@/domain/cadastro";
 import { CampoCep, CampoNaturalidade } from "@/components/CamposLocalidade";
 import { UFS_BR } from "@/lib/localidades";
-import { btn2Cls, btnCls, inputCls, nomeFunc, useIrPara, useStore } from "./store";
+import { btn2Cls, btnCls, inputCls, nomeFunc, useStore } from "./store";
 import { PagamentoEmEtapas } from "@/components/fase3/PagamentoEmEtapas";
 
 
@@ -24,12 +28,20 @@ function Campo({ label, children, className = "" }: { label: string; children: R
   return <label className={`block text-xs text-slate-500 ${className}`}>{label}{children}</label>;
 }
 
+/** O montador começa pelo processo escolhido: AB é simultâneo (carro e moto). */
+function composicaoDoProcesso(r: Rascunho) {
+  const comercial = r.tipoProcesso === "Adição de categoria" ? "adicao" : r.tipoProcesso === "Mudança de categoria" ? "mudanca" : r.categoria === "AB" ? "pacote_simultaneo" : "pacote_inicial";
+  const c = composicaoVazia(comercial);
+  return comercial !== "pacote_simultaneo" && r.categoria !== "AB" ? { ...c, blocos: [{ id: 1, categoria: r.categoria, quantidade: 0 }] } : c;
+}
+
 export function MatriculaWizard() {
   const { state, run, rascunho, setRascunho } = useStore();
   const [passo, setPasso] = useState(0);
   const [alcancado, setAlcancado] = useState(0);
   const [erroFinal, setErroFinal] = useState("");
-  const irPara = useIrPara();
+  const concluida = useVendaConcluida();
+  const eu = useUsuarioAtual();
   const [mostrarErros, setMostrarErros] = useState(false);
   const busca = useBusca(state.leads.filter((l) => l.etapa !== "convertido" && l.etapa !== "perdido"), (l) => [l.nome, l.whatsapp, l.id]);
 
@@ -74,13 +86,16 @@ export function MatriculaWizard() {
   }
 
   // ---------- Roteiro ----------
-  const r = rascunho;
+  const travado = !!rascunho.orcamentoId; // itens vêm do orçamento
+  const composicao = rascunho.composicao ?? composicaoDoProcesso(rascunho);
+  const resolvida = travado ? null : resolverComposicao(state, composicao, { unidade: rascunho.unidade, hoje: HOJE, usuarioId: eu.id });
+  // os itens saem do montador a cada tela: trocar a unidade ou o preço na tabela nunca deixa valor velho
+  const r: Rascunho = resolvida ? { ...rascunho, itens: resolvida.itens } : rascunho;
   const set = (p: Partial<Rascunho>) => setRascunho({ ...r, ...p });
   const id: PassoId = PASSOS[passo].id;
-  const erros = validarPasso(state, id, r, HOJE);
+  const erros = [...validarPasso(state, id, r, HOJE), ...(id === "pacote" && resolvida ? resolvida.pendencias : [])];
   const c = totais(state, r);
   const ativos = state.funcionarios.filter((x) => x.ativo);
-  const travado = !!r.orcamentoId; // itens vêm do orçamento
   const alunoExistente = state.alunos.find((a) => a.cpf === r.cpf.replace(/\D/g, ""));
 
   const avancar = () => {
@@ -90,14 +105,11 @@ export function MatriculaWizard() {
   const concluir = () => {
     const res = run((s) => finalizarMatricula(s, r, HOJE));
     if (!res.ok) { setErroFinal(res.erro); return; }
-    // Matrícula concluída: vai direto para a emissão do contrato dessa matrícula.
-    const venda = res.state.vendas.find((v) => v.id === res.id);
-    const contrato = res.state.fin.contratos.find((ct) => ct.matriculaId === venda?.matriculaId);
+    // Matrícula concluída: abre o financeiro do aluno (o contrato fica a um clique, no destaque da venda).
+    const venda = res.state.vendas.find((v) => v.id === res.id)!;
     setRascunho(null); setErroFinal("");
-    irPara("contratos", contrato ? `contrato:${contrato.id}` : undefined);
+    concluida(venda.alunoId, venda.id);
   };
-  const setQtd = (itemId: string, qtd: number) =>
-    set({ itens: qtd <= 0 ? r.itens.filter((x) => x.itemId !== itemId) : r.itens.some((x) => x.itemId === itemId) ? r.itens.map((x) => x.itemId === itemId ? { ...x, qtd } : x) : [...r.itens, { itemId, qtd }] });
   const pagto = pagamentoDoRascunho(r, HOJE);
   const NOME = Object.fromEntries(FORMAS.map((f) => [f.id, f.nome])) as Record<FormaPagamento, string>;
 
@@ -161,30 +173,27 @@ export function MatriculaWizard() {
           </div>
         )}
         {id === "pacote" && (
-          <div>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-              {state.catalogo.filter((i) => i.ativo !== false).filter((x) => x.tipoVenda === "matricula_completa" || x.grupo === "avulso").map((x) => (
-                <ItemTile key={x.id} nome={x.nome} precoCents={x.precoCents} tag={x.grupo === "taxa" ? "repasse" : undefined} disabled={travado}
-                  qtd={r.itens.find((i) => i.itemId === x.id)?.qtd ?? 0} onChange={(q) => setQtd(x.id, q)} />
-              ))}
-            </div>
-            <div className="mt-4 space-y-2">
-              <p className="text-xs text-slate-500">Desconto</p>
-              {travado ? <p className="text-sm">{brl(c.desconto)} (vem do orçamento)</p> : (
+          <div className="space-y-4">
+            {travado ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">Serviços e preços vêm da proposta.</p> : (
+              <Montador value={composicao} onChange={(x) => set({ composicao: x })} resolvida={resolvida!} unidade={r.unidade} modalidades={COMERCIAIS.filter((x) => x !== "avulsa")} />
+            )}
+            {!travado && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-500">Desconto</p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Chips small label="Desconto" value={parseBrl(r.desconto) === 0 ? "0" : parseBrl(r.desconto) === Math.round(c.comercial * 0.05) ? "5" : parseBrl(r.desconto) === Math.round(c.comercial * 0.1) ? "10" : null}
                     onChange={(v) => set({ desconto: v === "0" ? "" : toInput(Math.round((c.comercial * Number(v)) / 100)) })} options={[{ id: "0", label: "Sem" }, { id: "5", label: "5%" }, { id: "10", label: "10%" }]} />
                   <Dinheiro className={`${inputCls} !w-28`} placeholder="Outro R$" aria-label="Desconto em reais" value={r.desconto} onChange={(e) => set({ desconto: e.target.value })} />
                 </div>
-              )}
-              {c.precisaAprovacao && !travado && (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-                  <p className="mb-1 text-sm text-amber-900">Fora da alçada: quem aprova?</p>
-                  <Chips small label="Aprovador" value={r.aprovadorId || null} onChange={(v) => set({ aprovadorId: v })} options={ativos.filter((x) => x.cargo === "gerente" || x.cargo === "gestor").map((x) => ({ id: x.id, label: primeiroNome(x.nome) }))} />
-                </div>
-              )}
-            </div>
-            <p className="mt-3 text-sm">Comercial {brl(c.comercialLiquido)} · Taxas (repasse) {brl(c.taxas)} · <strong>Total {brl(c.total)}</strong></p>
+                {c.precisaAprovacao && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+                    <p className="mb-1 text-sm text-amber-900">Fora da alçada: quem aprova?</p>
+                    <Chips small label="Aprovador" value={r.aprovadorId || null} onChange={(v) => set({ aprovadorId: v })} options={ativos.filter((x) => x.cargo === "gerente" || x.cargo === "gestor").map((x) => ({ id: x.id, label: primeiroNome(x.nome) }))} />
+                  </div>
+                )}
+              </div>
+            )}
+            <ResumoDaCompra resolvida={resolvida ?? { itens: r.itens, porBloco: [], pendencias: [] }} comercialCents={c.comercial} descontoCents={c.desconto} taxasCents={c.taxas} totalCents={c.total} />
           </div>
         )}
         {id === "pagamento" && (
@@ -211,7 +220,7 @@ export function MatriculaWizard() {
             <dt className="text-slate-500">Contato</dt><dd>{r.telefone}{r.email ? ` · ${r.email}` : ""}</dd>
             <dt className="text-slate-500">Endereço</dt><dd>{r.rua}, {r.numero}{r.complemento ? ` (${r.complemento})` : ""} — {r.bairro}, {r.cidade}/{r.uf} · CEP {r.cep}</dd>
             <dt className="text-slate-500">Processo</dt><dd>Categoria {r.categoria} · {r.tipoProcesso} · {r.unidade}</dd>
-            <dt className="text-slate-500">Itens</dt><dd>{r.itens.map((l) => `${l.qtd}x ${itemDaLinha(state, l)?.nome}`).join("; ")}</dd>
+            <dt className="text-slate-500">Itens</dt><dd>{r.itens.map((l) => `${l.qtd > 1 ? `${l.qtd}x ` : ""}${nomeDaLinha(state, l)}`).join("; ")}</dd>
             <dt className="text-slate-500">Valores</dt><dd>Comercial {brl(c.comercialLiquido)} + taxas {brl(c.taxas)} = <strong>{brl(c.total)}</strong></dd>
             <dt className="text-slate-500">Pagamento</dt><dd>{(pagto.linhas ?? []).map((l) => `${l.entrada ? "Entrada" : l.parcelas > 1 ? `${l.parcelas}x` : "À vista"} ${brl(l.valorCents)} (${NOME[l.forma]})`).join(" + ")}</dd>
             <dt className="text-slate-500">Autoria</dt><dd>Negociador {nomeFunc(state, r.negociadorId)} · operador {nomeFunc(state, r.operadorId)} · caixa {nomeFunc(state, r.caixaId)}</dd>

@@ -1,4 +1,5 @@
 "use client";
+import { modalidadeDoVeiculo } from "@/domain/modalidades";
 import { Fragment, useState } from "react";
 import { Icone } from "@/components/Icone";
 import { Badge, Card, Chips, Secao, Simulado } from "@/components/ui";
@@ -39,13 +40,13 @@ const TOM_AULA: Record<StatusAula, "info" | "ok" | "alta" | "baixa"> = { agendad
 const TOM_EXAME: Record<StatusExame, "info" | "ok" | "alta" | "media" | "baixa"> = { marcado: "info", aprovado: "ok", reprovado: "alta", ausente: "media", desmarcado: "baixa" };
 
 // ---------------------------------------------------------------- Prática
-export function TabPratica({ aluno, abrirAgenda }: { aluno: Aluno; abrirAgenda: boolean }) {
+export function TabPratica({ aluno, abrirAgenda, modalidade }: { aluno: Aluno; abrirAgenda: boolean; /** tipo de aula escolhido na ficha: abre já nos veículos dele */ modalidade?: string }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
   const [aberto, setAberto] = useState(abrirAgenda);
-  const [modo, setModo] = useState<"sugestoes" | "manual">("sugestoes");
+  const [modo, setModo] = useState<"sugestoes" | "manual">(modalidade ? "manual" : "sugestoes");
   const [dia, setDia] = useState(diasAFrente(state, 2)[1] ?? HOJE);
-  const [veiculoId, setVeiculoId] = useState("");
+  const [veiculoId, setVeiculoId] = useState(() => (modalidade ? state.frota.veiculos.find((v) => v.ativo && modalidadeDoVeiculo(v) === modalidade && !bloqueioCategoria(state, aluno.id, v))?.id ?? "" : ""));
   const [instrutor, setInstrutor] = useState("");
   const [hora, setHora] = useState("");
   const [erroPrazo, setErroPrazo] = useState<{ id: string; msg: string } | null>(null);
@@ -65,7 +66,8 @@ export function TabPratica({ aluno, abrirAgenda }: { aluno: Aluno; abrirAgenda: 
   const fin = podeAgendar(state, aluno.id, HOJE);
   const regra = podeAgendarAula(state, aluno.id);
   const bloqueio = !fin.ok ? fin.motivo : !regra.ok ? regra.motivo : sd.livres < 1 ? "Sem aulas liberadas em nenhuma categoria (verifique os pagamentos)." : null;
-  const veiculos = state.frota.veiculos.filter((v) => v.ativo && !bloqueioCategoria(state, aluno.id, v)); // só os de categorias cadastradas e com saldo
+  const veiculos = state.frota.veiculos.filter((v) => v.ativo && !bloqueioCategoria(state, aluno.id, v) && (!modalidade || modalidadeDoVeiculo(v) === modalidade)); // só os compatíveis com o que o aluno tem
+  const incompativeis = state.frota.veiculos.filter((v) => v.ativo).map((v) => ({ v, motivo: bloqueioCategoria(state, aluno.id, v)?.msg })).filter((x) => x.motivo);
   const vinc = state.frota.vinculos.find((x) => x.veiculoId === veiculoId)?.instrutorId ?? "";
   const ins = instrutor || vinc;
   const [confirmou, setConfirmou] = useState("");
@@ -116,6 +118,7 @@ export function TabPratica({ aluno, abrirAgenda }: { aluno: Aluno; abrirAgenda: 
             {modo === "manual" && (<>
               <Secao n={1} titulo="Qual dia?"><Chips small label="Dia" value={dia} onChange={(d) => { setDia(d); setHora(""); }} options={diasAFrente(state, 7).map((d) => ({ id: d, label: diaLabel(d) }))} /></Secao>
               <Secao n={2} titulo="Qual veículo?"><Chips small label="Veículo" value={veiculoId || null} onChange={(v) => { setVeiculoId(v); setInstrutor(""); setHora(""); }} options={veiculos.map((v) => ({ id: v.id, label: nomeCurto(v) }))} /></Secao>
+              {incompativeis.length > 0 && <details className="text-xs text-slate-600"><summary className="cursor-pointer font-semibold">Por que {incompativeis.length} veículo(s) não aparecem?</summary><ul className="mt-1 space-y-1">{incompativeis.map(({ v, motivo }) => <li key={v.id}><strong>{nomeCurto(v)}:</strong> {motivo}</li>)}</ul></details>}
               {veiculoId && <Secao n={3} titulo="Com qual instrutor?"><Chips small label="Instrutor" value={ins || null} onChange={setInstrutor} options={instrutores.map((i) => ({ id: i.id, label: `${primeiroNome(i.nome)}${i.id === vinc ? " (do veículo)" : ""}` }))} /></Secao>}
               {veiculoId && ins && (
                 <Secao n={4} titulo="Que horário?">

@@ -1,4 +1,5 @@
 "use client";
+import { nomeDaLinha, precoDaLinha } from "@/domain/linhas";
 import { itemDaLinha } from "@/domain/linhas";
 import { Fragment, useState } from "react";
 import { Banknote, CreditCard, FileSignature, Zap } from "lucide-react";
@@ -10,7 +11,7 @@ import { HOJE } from "@/domain/relogio";
 import type { Aluno, FormaPagamento, Recebivel } from "@/domain/types";
 import { janelaImpressao, esc, NOTA_MODELO } from "@/lib/impressao";
 import { brl } from "@/lib/money";
-import { Aviso, btn2Cls, btnCls, useStore } from "@/components/fase2/store";
+import { Aviso, btn2Cls, btnCls, useIrPara, useStore } from "@/components/fase2/store";
 import { ReceberPanel, data, useUsuarioAtual } from "@/components/fase3/shared";
 import { Anotacoes } from "./Anotacoes";
 
@@ -24,9 +25,10 @@ const COR: Record<Situacao, string> = {
 const th = "px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-300";
 
 /** Lançamentos do aluno: todas as cobranças, com cores por situação, totais e atalhos (cobrança, renegociação, contrato, concluir processo). */
-export function TabLancamentos({ aluno, onIr, onQuitar }: { aluno: Aluno; onIr: (aba: "contratado") => void; onQuitar: (recebiveisIds: string[]) => void }) {
+export function TabLancamentos({ aluno, destaque, onIr, onQuitar }: { aluno: Aluno; /** venda recém-registrada */ destaque?: string; onIr: (aba: "contratado" | "pratica") => void; onQuitar: (recebiveisIds: string[]) => void }) {
   const { state, run } = useStore();
   const u = useUsuarioAtual();
+  const irPara = useIrPara();
   const [sel, setSel] = useState<string[] | null>(null); // null = fora do modo de seleção
   const [receber, setReceber] = useState<string | null>(null);
   const [ver, setVer] = useState<string | null>(null);
@@ -66,8 +68,36 @@ export function TabLancamentos({ aluno, onIr, onQuitar }: { aluno: Aluno; onIr: 
   };
   const cobranca = `Olá, ${aluno.nome.split(" ")[0]}. Identificamos ${vencidas.length} parcela(s) vencida(s), somando ${brl(venc$)}. Podemos ajudar a regularizar?`;
 
+  const nova = destaque ? state.vendas.find((v) => v.id === destaque && v.alunoId === aluno.id) : undefined;
+  const daNova = nova ? recs.filter((r) => r.vendaId === nova.id && situacao(r) !== "renegociada") : [];
+  const pagoNova = daNova.reduce((a, r) => a + r.pagoCents, 0);
+  const aguardaNova = daNova.reduce((a, r) => a + Math.min(abertoRecebivel(r), pendenteDe(state, r.id)), 0);
+  const saldoNova = daNova.reduce((a, r) => a + aReceber(r), 0);
+
   return (
     <div className="space-y-4">
+      {nova && (
+        <section aria-label="Venda recém-registrada" className="space-y-3 rounded-2xl border-2 border-orange-500 bg-white p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-base font-bold text-slate-900">Venda {nova.id} registrada em {data(nova.criadaEm)}</h3>
+            <p className="text-sm text-slate-600">Contratado: <strong className="text-slate-900 tabular-nums">{brl(nova.comercialCents + nova.taxasCents)}</strong></p>
+          </div>
+          <ul className="space-y-0.5 text-sm">{nova.itens.map((l) => <li key={l.itemId} className="flex flex-wrap justify-between gap-2"><span>{l.qtd > 1 ? `${l.qtd}x ` : ""}{nomeDaLinha(state, l)}</span><span className="tabular-nums">{brl(precoDaLinha(state, l))}</span></li>)}</ul>
+          <dl className="grid grid-cols-3 gap-3 border-t border-slate-200 pt-2 text-sm">
+            <div><dt className="text-xs text-slate-600">Pago e confirmado</dt><dd className="font-bold tabular-nums text-emerald-800">{brl(pagoNova)}</dd></div>
+            <div><dt className="text-xs text-slate-600">Aguardando baixa</dt><dd className="font-bold tabular-nums">{brl(aguardaNova)}</dd></div>
+            <div><dt className="text-xs text-slate-600">Saldo a receber</dt><dd className="font-bold tabular-nums">{brl(saldoNova)}</dd></div>
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btn2Cls} onClick={() => onIr("contratado")}>Ver aulas contratadas</button>
+            <button type="button" className={btn2Cls} onClick={() => onIr("pratica")}>Agendar aula</button>
+            {state.fin.contratos.some((c) => c.matriculaId === nova.matriculaId && nova.matriculaId) && <button type="button" className={btn2Cls} onClick={() => irPara("contratos", `contrato:${state.fin.contratos.find((c) => c.matriculaId === nova.matriculaId)!.id}`)}>Abrir o contrato</button>}
+            {daNova.some((r) => r.meio === "promissoria" && abertoRecebivel(r) > 0) && <button type="button" className={btn2Cls} onClick={() => imprimirPromissorias(daNova.filter((r) => r.meio === "promissoria" && abertoRecebivel(r) > 0))}>Imprimir promissórias desta venda</button>}
+            {pagoNova > 0 && <button type="button" className={btn2Cls} onClick={() => setMsg({ t: "O modelo do recibo ainda será configurado.", ok: true })}>Recibo</button>}
+          </div>
+          <p className="text-xs text-slate-600">As parcelas desta venda estão contornadas na lista abaixo.</p>
+        </section>
+      )}
       <div className="overflow-hidden rounded-2xl bg-slate-800 shadow-lg ring-1 ring-slate-900/10">
         <p className="px-4 py-2.5 text-center text-sm font-semibold text-white">Lançamentos do aluno</p>
         <div className="overflow-x-auto bg-white">
@@ -84,7 +114,7 @@ export function TabLancamentos({ aluno, onIr, onQuitar }: { aluno: Aluno; onIr: 
                 const livre = abertoRecebivel(r);
                 return (
                   <Fragment key={r.id}>
-                    <tr className={`border-b border-slate-100 ${COR[sit]}`}>
+                    <tr data-venda={r.vendaId} className={`border-b border-slate-100 ${COR[sit]} ${r.vendaId === destaque ? "outline-2 -outline-offset-2 outline-orange-500" : ""}`}>
                       {sel && <td className="px-2 py-2">{aReceber(r) > 0 && <input type="checkbox" className="h-4 w-4 accent-orange-600" aria-label={`Selecionar ${r.descricao}, vencimento ${data(r.vencimento)}`} checked={sel.includes(r.id)} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} />}</td>}
                       <td className="px-2 py-2"><Forma className="h-4 w-4 text-slate-500" aria-label={NOME_FORMA[r.meio]} /></td>
                       <td className="px-2 py-2 tabular-nums">{nUm}/{totalPorVenda(r.vendaId)}</td>

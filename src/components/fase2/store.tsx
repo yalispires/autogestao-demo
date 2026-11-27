@@ -103,6 +103,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFalha("ilegivel");
     }
+    // dados de antes dos pacotes flexíveis: guarda uma cópia recuperável antes de gravar no formato novo
+    if (salvo && texto && !/"precos":\{"versao"/.test(texto)) {
+      try { if (!localStorage.getItem(`${CHAVE_SALVO}:antes-dos-pacotes`)) localStorage.setItem(`${CHAVE_SALVO}:antes-dos-pacotes`, texto); } catch { /* sem espaço: segue sem a cópia */ }
+    }
     gravadoRef.current = texto;
     lerEndereco(); // abrir direto, atualizar a página ou abrir em outra aba mantém o filtro do endereço
     // Gera as despesas recorrentes dos próximos 60 dias (sem duplicar) e registra na auditoria como "sistema".
@@ -163,7 +167,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return r;
   }, [porId, sincronizar, aplicar]);
   const recomecar = (s: State) => { ilegivelRef.current = ""; aplicar(s); };
-  return <StoreCtx.Provider value={{ state, run, avisar, ultimaAcao, pronto, falhaDados, textoIlegivel: () => ilegivelRef.current, navegacao, irCom, atores, setAtor: (perfil, id) => setAtores((a) => ({ ...a, [perfil]: id })), reset: () => recomecar(BASE), carregarDemo: () => { void import("@/domain/seed").then((m) => recomecar(comPadroes(m.seed))).catch(() => undefined); },
+  return <StoreCtx.Provider value={{ state, run, avisar, ultimaAcao, pronto, falhaDados, textoIlegivel: () => ilegivelRef.current, navegacao, irCom, atores, setAtor: (perfil, id) => setAtores((a) => ({ ...a, [perfil]: id })), reset: () => recomecar(BASE), carregarDemo: () => { void Promise.all([import("@/domain/seed"), import("@/domain/seed-cenarios")]).then(([m, c]) => recomecar(c.comCenariosDePacotes(comPadroes(m.seed), HOJE))).catch(() => undefined); },
     exportar: () => JSON.stringify({ app: "autogestao", versao: 1, salvoEm: new Date().toISOString(), dados: state }, null, 1),
     importar: (json: string) => {
       try {

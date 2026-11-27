@@ -88,6 +88,22 @@ export function bloqueioCategoria(s: State, alunoId: string, v: Veiculo): { tipo
   return null;
 }
 
+/** Começando pelo veículo: quem tem aula deste tipo para usar. Quem tem o tipo mas está impedido aparece com o motivo. */
+export function alunosParaVeiculo(s: State, veiculoId: string, hoje: string) {
+  const v = s.frota.veiculos.find((x) => x.id === veiculoId);
+  const podem: { id: string; nome: string; livres: number }[] = [], impedidos: { id: string; nome: string; motivo: string }[] = [];
+  if (!v) return { podem, impedidos };
+  const comCredito = new Set(s.fin.creditos.filter((c) => c.servico === "aula_pratica" && creditoServe(c, v)).map((c) => c.alunoId));
+  for (const a of s.alunos) {
+    if (!comCredito.has(a.id)) continue;
+    const livres = carteira(s, a.id).filter((l) => l.servico === "aula_pratica" && creditoServe(l, v)).reduce((x, l) => x + l.disponivel, 0);
+    const regra = podeAgendarAula(s, a.id), fin = podeAgendar(s, a.id, hoje), tipo = bloqueioCategoria(s, a.id, v);
+    const motivo = tipo?.msg ?? (!fin.ok ? fin.motivo : !regra.ok ? regra.motivo : undefined);
+    if (motivo) impedidos.push({ id: a.id, nome: a.nome, motivo }); else podem.push({ id: a.id, nome: a.nome, livres });
+  }
+  return { podem: podem.sort((a, b) => a.nome.localeCompare(b.nome)), impedidos: impedidos.sort((a, b) => a.nome.localeCompare(b.nome)) };
+}
+
 export interface DadosAula {
   alunoId: string; instrutorId: string; veiculoId: string; data: string; hora: string; hoje: string; usuarioId: string;
   /** A atendente confirmou marcar com instrutor de outra cidade (ou que estará viajando). */

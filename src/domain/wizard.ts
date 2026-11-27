@@ -1,3 +1,4 @@
+import type { Composicao } from "./composicao";
 import { itemDaLinha } from "./linhas";
 import { formatCpf, parseBrl } from "../lib/money";
 import { ALCADA_DESCONTO_PCT, calcularOrcamento, converterOrcamento, registrarVenda, temMatriculaAtiva } from "./engine";
@@ -24,6 +25,7 @@ export const FORMAS: { id: FormaPagamento; nome: string }[] = [
 ];
 
 export interface Rascunho extends EstadoPagamento {
+  /** Escolhas do montador; os itens saem daqui a cada tela. Matrícula vinda de proposta não usa. */ composicao?: Composicao;
   leadId?: string; orcamentoId?: string; unidade: string;
   nome: string; cpf: string; nascimento: string; telefone: string; email: string;
   nomeMae: string; nomePai: string; nacionalidade: string; naturalEstado: string; naturalCidade: string;
